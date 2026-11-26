@@ -95,7 +95,7 @@ const ELinkRenderer = (() => {
         const terms="小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至".split(" "),seconds=[0,1272283,2547462,3828568,5117483,6416376,7726093,9047327,10379235,11721860,13072410,14428379,15787551,17145937,18501082,19850188,21190911,22520708,23839844,25146961,26443845,27730671,29010666,30284551];
         const today=Date.UTC(t.year,t.month-1,t.day);let found;
         for(const year of [t.year,t.year+1]){const yy=year-2020,leap=yy?Math.floor((yy-1)/4)+1:0;for(let i=0;i<24;i++){const day=Math.floor((451804+20950*yy-leap*86400+seconds[i])/86400),days=Math.round((Date.UTC(year,0,1)+day*86400000-today)/86400000);if(days>=0){found=[terms[i],days?days+"天后":"今日"];break;}}if(found)break;}
-        const [name,countdown]=found,width=Array.from(countdown,ch=>glyphs[12][ch].width).reduce((a,b)=>a+b,0),x=212-Math.floor((36+width)/2);draw(name,18,101,x);draw(countdown,12,106,x+36);
+        const [name,countdown]=found,width=Array.from(countdown,ch=>glyphs[12][ch].width).reduce((a,b)=>a+b,0),x=212-Math.floor((36+width)/2);draw(name,18,101,x,true);draw(countdown,12,106,x+36);
         return P.quantize(ctx.getImageData(0,0,250,122).data).frame;
     }
     return {render,png,metadata,noticeBattery,font,dateColumn};

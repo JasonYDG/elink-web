@@ -1,4 +1,8 @@
-# ELINK Web 1.1.34
+# ELINK Web 1.1.35
+
+固件 **1.5.34** 将图片日历右下角的节气名称改为红色。「今日」和倒计时用黑色显示。[打开控制台](https://jasonydg.github.io/elink-web/?v=1.1.35) · [查看点阵预览](https://jasonydg.github.io/elink-web/page-photo-calendar.png?v=1.5.34)
+
+## Web 1.1.34
 
 固件 **1.5.33** 更新 250 × 122 黑白红屏的中文点阵。图片日历使用同一风格的星期、农历、节气和倒计时，月历、时钟、提醒与大字日历的中文也同步更新。[打开控制台](https://jasonydg.github.io/elink-web/?v=1.1.34) · [图片日历前后对比及升级说明](https://github.com/JasonYDG/elink-web/tree/main/firmware-updates/1.5.33)
 
