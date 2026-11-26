@@ -1,7 +1,9 @@
 """Host preview of the firmware photo-date column; never used as device clock data."""
 import datetime
+import json
+from functools import lru_cache
 from PIL import Image
-from bitmap_fonts import text_mask
+from bitmap_fonts import FONT_ROOT, text_mask
 from lunar import lunar_fields
 from render import quantize
 
@@ -19,6 +21,17 @@ def next_term(day):
             if days>=0:return name,'今日' if not days else f'{days}天后'
     raise ValueError('节气日期超出范围')
 
+@lru_cache(maxsize=1)
+def photo_artwork():
+    data=json.loads((FONT_ROOT/'simhei-photo-days.json').read_bytes())
+    masks=[Image.frombytes('1',(s['w'],s['h']),bytes.fromhex(s['bits'])) for s in data['sprites']]
+    return data['days'],masks
+
+def paint_day(image,day):
+    days,masks=photo_artwork()
+    for index,x,y in days[day-1]:
+        image.paste((190,0,0),(x,y),masks[index])
+
 def date_column(day):
     if not 2020<=day.year<=2051:raise ValueError('日期须在2020..2051年范围内')
     im=Image.new('RGB',(250,122),'white')
@@ -27,8 +40,10 @@ def date_column(day):
         x=212-mask.width//2 if x is None else x
         im.paste((190,0,0) if red else (0,0,0),(x,y),mask)
     draw(day.strftime('%Y/%m'),12,2)
-    draw(f'{day.day:02}',44,15,185,red=True)
-    draw('星期'+'一二三四五六日'[day.weekday()],18,62,185)
+    paint_day(im,day.day)
+    im.paste((0,0,0),(174,58,250,78))
+    weekday=text_mask('星期'+'一二三四五六日'[day.weekday()],18)
+    im.paste((255,255,255),(185,60),weekday)
     _,month,number=lunar_fields(day)
     label={10:'初十',20:'二十',30:'三十'}.get(number)
     if label is None:label=('初' if number<10 else '十' if number<20 else '廿')+'一二三四五六七八九'[number%10-1]
