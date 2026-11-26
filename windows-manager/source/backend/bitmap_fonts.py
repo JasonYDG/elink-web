@@ -1,5 +1,5 @@
 """ELINK Screen Bold bitmap cells, shared by host and device rendering."""
-import gzip,hashlib,json,sys
+import gzip,hashlib,json,re,sys
 from functools import lru_cache
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont,ImageChops
@@ -21,6 +21,27 @@ def row_mask(width,height,rows):
 
 def font_meta(name):
     return json.loads((FONT_ROOT/'preview-fonts.json').read_text('utf-8'))[name]
+
+@lru_cache(maxsize=2)
+def calendar_strike(size):
+    """Native Han cells only. Both BDF strikes keep their designed baseline."""
+    meta=font_meta('wqy'+str(size))
+    packed=(FONT_ROOT/meta['local_file']).read_bytes()
+    if hashlib.sha256(packed).hexdigest()!=meta['local_sha256']:
+        raise ValueError('文泉驿字库校验失败')
+    text=gzip.decompress(packed).decode('utf-8')
+    records=re.finditer(r'\nENCODING (\d+)\s+SWIDTH[^\n]+\s+DWIDTH (\d+) 0\s+BBX ([^\n]+)\nBITMAP\s+([0-9A-Fa-f\s]+?)\s+ENDCHAR',text)
+    result={}
+    for match in records:
+        cp=int(match[1])
+        if not (0x3400<=cp<=0x9fff or 0xf900<=cp<=0xfaff) or int(match[2])!=size:continue
+        w,h,x,y=map(int,match[3].split())
+        top=(10 if size==12 else 14)-y-h
+        if min(x,top)<0 or x+w>size or top+h>size:continue
+        glyph=Image.frombytes('1',(w,h),bytes.fromhex(match[4]))
+        cell=Image.new('1',(size,size));cell.paste(glyph,(x,top))
+        result[chr(cp)]=cell.tobytes()
+    return result
 
 @lru_cache(maxsize=4)
 def font_source(height):
@@ -105,19 +126,37 @@ def ui_cjk_cells():
         result[ch]=Image.frombytes('1',(18,18),bits)
     return result
 
+@lru_cache(maxsize=1)
+def lcd_owners():
+    result={};left,right=6,43
+    for y in range(3,63):
+        for x in range(left,right+1):
+            k=None
+            if y<=8:
+                k=(0 if x-left>=y-3 else 5) if x<=left+5 else (0 if right-x>=y-3 else 1) if x>=right-5 else 0
+            elif y>=57:
+                k=(3 if x-left>=62-y else 4) if x<=left+5 else (3 if right-x>=62-y else 2) if x>=right-5 else 3
+            elif 30<=y<=35:
+                edge=(5,4,3,3,4,5)[y-30]
+                k=(6 if x-left>=edge else 5 if y<=32 else 4) if x<=left+5 else (6 if right-x>=edge else 1 if y<=32 else 2) if x>=right-5 else 6
+            elif x<=left+5:k=5 if y<30 else 4
+            elif x>=right-5:k=1 if y<30 else 2
+            if k is None:continue
+            # Keep the outer corner bevels while the interior ends meet on a diagonal.
+            if (x-left<6 and y<=8 and x-left+y-3<2) or (right-x<6 and y<=8 and right-x+y-3<2) or (x-left<6 and y>=57 and x-left+62-y<2) or (right-x<6 and y>=57 and right-x+62-y<2):continue
+            result[x,y]=k
+    return result
+
 def lcd_cell(ch):
-    """Fixed 50x66 seven-segment bitmap, without font outlines or antialiasing."""
-    cell=Image.new('1',(28 if ch==':' else 50,66));draw=ImageDraw.Draw(cell)
+    """Native seven segments meet at mitred joints; every pixel has one owner."""
+    cell=Image.new('1',(28 if ch==':' else 50,66))
     if ch==':':
+        draw=ImageDraw.Draw(cell)
         for y in (14,38):draw.rectangle((10,y,17,y+6),fill=1)
-        return cell
-    # Standard bevelled segments: six-pixel stems, short flat tips and a white gap at every joint.
-    def horizontal(y):return ((10,y),(39,y),(41,y+2),(41,y+3),(39,y+5),(10,y+5),(8,y+3),(8,y+2))
-    def vertical(x,y):return ((x+2,y),(x+3,y),(x+5,y+2),(x+5,y+16),(x+3,y+18),(x+2,y+18),(x,y+16),(x,y+2))
-    segments=(horizontal(3),vertical(39,10),vertical(39,37),horizontal(57),vertical(5,37),vertical(5,10),horizontal(30))
-    bits=(0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f)[int(ch)]
-    for i,polygon in enumerate(segments):
-        if bits&(1<<i):draw.polygon(polygon,fill=1)
+    else:
+        bits=(0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f)[int(ch)]
+        for p,k in lcd_owners().items():
+            if bits&(1<<k):cell.putpixel(p,1)
     return cell
 
 @lru_cache(maxsize=256)
@@ -134,6 +173,26 @@ def cells(chars,height):
             result[ch]=lcd_cell(ch);continue
         if ch in terms:
             result[ch]=terms[ch];continue
+        if 0x3400<=ord(ch)<=0x9fff or 0xf900<=ord(ch)<=0xfaff:
+            strike=12 if height<16 or height in (24,28) else 16
+            packed=calendar_strike(strike).get(ch)
+            if packed:
+                cell=Image.frombytes('1',(strike,strike),packed)
+                cell=ImageChops.logical_or(cell,cell.crop((-1,0,strike-1,strike)))
+                factor=height//strike
+                if factor>1:
+                    cell=cell.resize((strike*factor,strike*factor),Image.Resampling.NEAREST)
+                out=Image.new('1',(height,height))
+                out.paste(cell,((height-cell.width)//2,(height-cell.height)//2))
+                if height==14:
+                    bits=out.tobytes()
+                    rows=[int.from_bytes(bits[i:i+2],'big') for i in range(0,len(bits),2)]
+                    reinforced=rows.copy()
+                    for y in range(1,height-1):
+                        free=rows[y-1] & ~(rows[y]|rows[y+1])
+                        reinforced[y] |= free & ((free<<1)|(free>>1))
+                    out=Image.frombytes('1',out.size,b''.join(v.to_bytes(2,'big') for v in reinforced))
+                result[ch]=out;continue
         cell=source.resize((source.width*scale,native*scale),Image.Resampling.NEAREST)
         width=source.width*height//native
         if height==44 and ch in '0123456789':

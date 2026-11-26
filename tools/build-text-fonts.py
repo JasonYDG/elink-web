@@ -25,7 +25,7 @@ def characters(size):
 
 
 def build():
-    manifest = {'format': 'ELF1', 'pixel_sources': ['terminus', 'terminus_large', 'fusion', 'unifont'], 'bitmap_hints': {'18': {'solar_terms': TERMS, 'glyphs': 90, 'source': 'ui_cjk_18', 'method': 'One native16 skeleton; source strokes/whitespace retained; original27 term hints unchanged'}, '44': {'source': 'terminus_large', 'plain_zero_source': 'O', 'ink_size': [20,32], 'advance': 27}}, 'outline_rasterization': False, 'source': json.loads((HOST / 'fonts/preview-fonts.json').read_text('utf-8')), 'sizes': {}}
+    manifest = {'format': 'ELF1', 'pixel_sources': ['terminus', 'terminus_large', 'fusion', 'unifont', 'wqy12', 'wqy16'], 'bitmap_hints': {'18': {'solar_terms': TERMS, 'glyphs': 90, 'source': 'ui_cjk_18', 'method': 'WenQuanYi native16 with protected strokes and counters for 90 labels'}, '44': {'source': 'terminus_large', 'plain_zero_source': 'O', 'ink_size': [20,32], 'advance': 27}}, 'outline_rasterization': False, 'source': json.loads((HOST / 'fonts/preview-fonts.json').read_text('utf-8')), 'sizes': {}}
     for size in SIZES:
         glyphs = cells('0123456789:' if size == 64 else characters(size), size)
         index, pixels = bytearray(), bytearray()
@@ -43,6 +43,8 @@ def build():
     (WEB / 'fonts/text-fonts.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     calendar = json.loads((WEB / 'fonts/calendar-glyphs.json').read_text('utf-8'))
     assert set(''.join(TERMS)) <= set(calendar['18']), 'All solar-term glyphs must reach the browser date column'
+    for ch in '正二三四五六七八九十冬腊月初廿一':
+        calendar['18'].setdefault(ch,{})
     for size, group in calendar.items():
         for ch, cell in cells(''.join(group), int(size)).items():
             group[ch] = {'width': cell.width, 'bits': ''.join('1' if v else '0' for v in cell.get_flattened_data())}

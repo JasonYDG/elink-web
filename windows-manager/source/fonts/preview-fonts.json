@@ -1,5 +1,5 @@
 {
-  "purpose": "Native bitmap UI: Terminus ASCII/photo digits; Fusion small CJK; one Unifont16 skeleton/weight for all90 native18px CJK labels, including the unchanged27 solar-term hints. No outline rasterization.",
+  "purpose": "Native bitmap UI: Terminus ASCII/photo digits; WenQuanYi small CJK; one WenQuanYi16 skeleton/weight for all90 native18px CJK labels, including the 27 solar-term glyphs. No outline rasterization.",
   "fusion": {
     "version": "2026.09.25",
     "source": "https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.09.25",
@@ -56,11 +56,11 @@
     "license": "Terminus/OFL.txt"
   },
   "solar_terms_18": {
-    "version": "1",
-    "source": "Derived from pinned Unifont16 plus reviewed native Snow hint; source/tools/build_solar_term_fonts.py",
+    "version": "2",
+    "source": "WenQuanYi Bitmap Song 16px with topology-preserving weight; source/tools/build_solar_term_fonts.py",
     "local_file": "solar-terms-18.json",
-    "local_sha256": "4d571e16f5af009d7722925e4e67ea9f44d92ca0c5b438e549f4c454c23120e6",
-    "license": "https://unifoundry.com/LICENSE.txt",
+    "local_sha256": "10f32a2dcb76b0546b43713c429d88a1de34e815ff1704bdc0afd4fdd88ef866",
+    "license": "GPL-2.0 with font embedding exception; original notices in BDF",
     "characters": "冬分处夏大寒小惊明春暑水清满白秋种立至芒蛰谷降雨雪霜露"
   },
   "terminus_large": {
@@ -74,11 +74,27 @@
     "license": "Terminus/OFL.txt"
   },
   "ui_cjk_18": {
-    "version": "1",
-    "source": "Native Unifont16 plus reviewed Snow hint; source/tools/build_ui_fonts.py",
+    "version": "2",
+    "source": "Native WenQuanYi16 with preserved stroke gaps; source/tools/build_ui_fonts.py",
     "local_file": "ui-cjk-18.json",
-    "local_sha256": "3d38671970dbc47746e5131d96e49a1f49383045ae36471b17b18f00bb4f699b",
-    "license": "https://unifoundry.com/LICENSE.txt",
+    "local_sha256": "3c2fe8a12bf73d20407b84980288e89b0cd4042af22b80ba8bcfe6ced4a3ff4b",
+    "license": "GPL-2.0 with font embedding exception; original notices in BDF",
     "characters": "一丁七三丑丙乙九二五亥今任兔八六兰农冬分初务十午卯历后四壬处夏大天子寅寒小己巳年庚廿惊戊戌日明星春暑月期未正水清满牛狗猪猴甲申癸白秋种立羊腊至芒荷虎蛇蛰谷辛辰酉闰降雨雪霜露马鸡鼠龙"
+  },
+  "wqy12": {
+    "version": "0.9.9.8",
+    "source": "https://raw.githubusercontent.com/olikraus/u8g2/master/tools/font/bdf/wenquanyi_9pt.bdf",
+    "local_file": "wenquanyi_9pt.bdf.gz",
+    "local_sha256": "56e8a94a7047b3b4b60a5efbe021713e82b9bbc7530dfcd9fa7a653fef8addfe",
+    "original_sha256": "64a4f048908abdbf38b6b10af5fa2ba3e1dcf1e11151ecdf35b400feed6355dc",
+    "license": "GPL-2.0 with font embedding exception; original notices in BDF"
+  },
+  "wqy16": {
+    "version": "0.9.9.8",
+    "source": "https://raw.githubusercontent.com/olikraus/u8g2/master/tools/font/bdf/wenquanyi_12pt.bdf",
+    "local_file": "wenquanyi_12pt.bdf.gz",
+    "local_sha256": "b7ee8cb216df940635a49137fcd6bd3eb57df20723ecaf8c4c72f8d9bf880e5c",
+    "original_sha256": "a76acbb6c18fa1d11e138f12dcb792e6e92c21c8f1067947b668014789df63ac",
+    "license": "GPL-2.0 with font embedding exception; original notices in BDF"
   }
 }

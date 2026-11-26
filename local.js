@@ -30,7 +30,7 @@ const ELinkLocal = (() => {
     function trim(){const protectedIds=new Set(data.reminders.map(r=>r.job_id));const complete=data.jobs.filter(j=>!unfinished.includes(j.status)&&!protectedIds.has(j.id)).sort((a,b)=>b.created-a.created);const keep=new Set(complete.slice(0,100).map(j=>j.id));data.jobs=data.jobs.filter(j=>unfinished.includes(j.status)||protectedIds.has(j.id)||keep.has(j.id));}
     function enqueue(address,action,payload={}){
         device(address);if(busy(address))throw Error("此屏幕已有未完成任务，请等待或取消");
-        if(!Object.hasOwn(P.largeDates,action)&&!["probe","sync","settings","default","resume","calendar","publish","photo_calendar","album","album_rotation","album_stop","album_read","album_show","overview","reminder","ota"].includes(action))throw Error("不支持此操作");
+        if(!Object.hasOwn(P.largeDates,action)&&!["probe","sync","settings","default","resume","calendar","api","publish","photo_calendar","album","album_rotation","album_stop","album_read","album_show","overview","reminder","ota"].includes(action))throw Error("不支持此操作");
         const j={id:id(),address,action,payload:copy(payload),status:"queued",progress:0,error:null,receipt:{},created:now(),updated:now(),due:now(),attempts:0,phase:"等待连接屏幕",committed:false};data.jobs.push(j);trim();return j;
     }
     function snapshot(t){return {template_id:t.id,...ELinkSnapshot(t)};}
@@ -177,9 +177,9 @@ const ELinkLocal = (() => {
         for(const r of data.reminders.filter(r=>r.address===address&&!['completed','cancelling'].includes(r.status))){const s=slots.find(s=>s.token===r.token);if(!s)continue;r.next_due=s.next_due||0;r.last_due=s.last_due||0;r.status=s.state===248?"cancelled":!s.clock_ready?"needs_sync":s.state===252?"displayed":s.state===254?"armed":r.status;}await persist();
     }
     async function dispatch(){
-        for(const r of data.reminders.filter(r=>r.status==="pending"&&!busy(r.address))){
+        for(const r of data.reminders.filter(r=>r.status==="pending"&&!P.isApiMode(device(r.address).state?.display_mode)&&!busy(r.address))){
             const source=copy(r),date=new Date(source.due*1000),footer=date.toLocaleString(),rendered=await ELinkRenderer.render({kind:"notice",large_red:!!JSON.parse(source.options).large_red,title:source.title,body:source.body||source.title,footer,red:true});
-            if(!data.reminders.includes(r)||r.status!=="pending"||r.token!==source.token||busy(r.address))continue;
+            if(!data.reminders.includes(r)||r.status!=="pending"||r.token!==source.token||P.isApiMode(device(r.address).state?.display_mode)||busy(r.address))continue;
             const j=enqueue(r.address,"reminder",{reminder_id:r.id,operation:"install",token:r.token,previous_token:r.previous_token,due:r.due,title:r.title,options:JSON.parse(r.options),...rendered});r.status="dispatched";r.job_id=j.id;await persist();
         }
         for(const p of data.plans.filter(p=>p.enabled&&p.next_due<=now())){if(!busy(p.address)){const last=[...data.jobs].reverse().find(j=>j.address===p.address&&j.action==="publish");if(last?.status==="delivery_unknown"||!data.templates.some(t=>t.id===p.template_id))p.enabled=false;else enqueue(p.address,"publish",{...snapshot(template(p.template_id)),scheduled:true});}p.next_due=now()+p.interval_minutes*60;await persist();}

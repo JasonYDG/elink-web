@@ -18,7 +18,7 @@ test("queued image stays immutable after editing and deleting its template",asyn
 
 test("upgrading the web app preserves records and requests a fresh capability read",async()=>{
     const w=workspace();w.devices[0].state={protocol:1,firmware_id:"fde89808",display_mode:8,display_generation:2};const h=await harness(w);
-    assert.equal(h.local.device(address).state.firmware_id,"fde89808");assert.equal(h.local.device(address).state.capabilities_stale,true);assert.equal(h.saved.get("current").app_version,"1.1.32");
+    assert.equal(h.local.device(address).state.firmware_id,"fde89808");assert.equal(h.local.device(address).state.capabilities_stale,true);assert.equal(h.saved.get("current").app_version,"1.1.34");
     await h.local.updateState(address,{protocol:1,firmware_id:"fde89808",photo_calendar_wide:true});assert.equal(h.local.device(address).state.capabilities_stale,undefined);
 });
 
@@ -130,6 +130,18 @@ test("deleting a reminder while its pixels render does not enqueue a ghost remin
     const ready=new Promise(resolve=>started=resolve);h.context.ELinkRenderer.render=()=>new Promise(resolve=>{finish=resolve;started();});const running=h.local.tick();await ready;
     await h.local.api("/api/reminders/delete",{id:r.ids[0]});finish({frame:P.bytes64(frame),sha256:await P.sha256(frame),png:"canonical-png"});await running;
     assert.equal(h.local.summary().reminders.length,0);assert.equal(h.local.summary().jobs.length,0);
+});
+
+test("API mode holds pending reminders until another page is selected",async()=>{
+    const h=await harness();
+    await h.local.updateState(address,{protocol:1,display_mode:34});
+    await h.local.api("/api/reminders",{addresses:[address],title:"test",body:"",due:Math.floor(Date.now()/1000)+3600,options:{}});
+    await h.local.tick();
+    assert.equal(h.local.summary().jobs.length,0);
+    assert.equal(h.local.summary().reminders[0].status,"pending");
+    await h.local.updateState(address,{protocol:1,display_mode:4});
+    await h.local.tick();
+    assert.equal(h.local.summary().jobs[0].action,"reminder");
 });
 
 test("all unfinished states reserve the workspace across devices and concurrent submissions",async()=>{

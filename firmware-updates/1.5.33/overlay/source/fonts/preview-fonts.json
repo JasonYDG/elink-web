@@ -1,0 +1,100 @@
+{
+  "purpose": "Native bitmap UI: Terminus ASCII/photo digits; WenQuanYi small CJK; one WenQuanYi16 skeleton/weight for all90 native18px CJK labels, including the 27 solar-term glyphs. No outline rasterization.",
+  "fusion": {
+    "version": "2026.09.25",
+    "source": "https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.09.25",
+    "archive_sha256": "d75f5262f108757edb0f47ee8e3d2dfdfbecfd94558faf5ffb0c06dc5866fb3b",
+    "original_file": "fusion-pixel-12px-monospaced-zh_hans.bdf",
+    "original_sha256": "bb2cdfa029674d83ad9fc6b01bba11752f61779cae1219a722c7ccee96b2d0ae",
+    "local_file": "fusion-pixel-12px-monospaced-zh_hans.bdf.gz",
+    "local_sha256": "1cc43ef154f2b223d085889d0d2f6ace35b56e11488db7897768d06de6f10ae4",
+    "license": "FusionPixel/OFL.txt"
+  },
+  "unifont": {
+    "version": "17.0.04",
+    "source": "https://unifoundry.com/pub/unifont/unifont-17.0.04/font-builds/unifont-17.0.04.hex.gz",
+    "local_file": "unifont-17.0.04.hex.gz",
+    "local_sha256": "e808096f98ff04294f0d49452cad51964e2930b7be046ac8e1efadc46b2bab0f",
+    "license": "https://unifoundry.com/LICENSE.txt"
+  },
+  "noto": {
+    "family": "Noto Sans SC Black (Source Han Sans SC Heavy design)",
+    "source": "https://github.com/notofonts/noto-cjk/raw/165c01b46ea533872e002e0785ff17e44f6d97d8/Sans/SubsetOTF/SC/NotoSansSC-Black.otf",
+    "local_file": "NotoSansSC/NotoSansSC-Black.otf",
+    "local_sha256": "ccb496022356b7dd14d117538a472ae40feff8f6e8f3fe8bffc5616785d2f3f9",
+    "license": "NotoSansSC/LICENSE.txt",
+    "font_files_modified": false
+  },
+  "harmony": {
+    "source": "https://developer.huawei.com/images/download/next/HarmonyOS-Sans.zip",
+    "official_page": "https://developer.huawei.com/consumer/cn/design/resource/",
+    "archive_sha256": "ba7ddf71fc4dee33a7170869564ad76d421a2ed5c58e5aac9a573c39945ef654",
+    "local_file": "HarmonyOS/HarmonyOS_SansSC_Bold.ttf",
+    "local_sha256": "c215d8ab1cb6709fec2e063f8213e9af86d7587d345b56325e36b67d6b947d98",
+    "compact_file": "HarmonyOS/HarmonyOS_Sans_Condensed_Bold.ttf",
+    "compact_sha256": "fa964ca60754b42dae91beaf27909578053cfa31901690e05d93615e3aeb0bfb",
+    "license": "HarmonyOS/LICENSE.txt",
+    "license_source": "https://raw.githubusercontent.com/openharmony/global_system_resources/master/LICENSE_Fonts",
+    "font_files_modified": false
+  },
+  "noto_medium": {
+    "family": "Noto Sans SC Medium",
+    "source": "https://github.com/notofonts/noto-cjk/raw/165c01b46ea533872e002e0785ff17e44f6d97d8/Sans/SubsetOTF/SC/NotoSansSC-Medium.otf",
+    "local_file": "NotoSansSC/NotoSansSC-Medium.otf",
+    "local_sha256": "7633f5a016d4dd95e685a69633d818aabc4644c4b08e26bd35b1b30c45ed5dda",
+    "license": "NotoSansSC/LICENSE.txt",
+    "font_files_modified": false
+  },
+  "terminus": {
+    "version": "4.49.1",
+    "source": "https://sourceforge.net/projects/terminus-font/files/terminus-font-4.49/terminus-font-4.49.1.tar.gz/download",
+    "archive_sha256": "d961c1b781627bf417f9b340693d64fc219e0113ad3a3af1a3424c7aa373ef79",
+    "original_file": "ter-u14b.bdf",
+    "original_sha256": "00dd0c08c3fae274aa66161d89ffa900cf0b0efec0f114255188c1fb68a8b0da",
+    "local_file": "terminus-4.49.1-14b.bdf.gz",
+    "local_sha256": "358c97ee5e1117d0f360077ad202b06662ffa6d836447a5a8a2a739811484f23",
+    "license": "Terminus/OFL.txt"
+  },
+  "solar_terms_18": {
+    "version": "2",
+    "source": "WenQuanYi Bitmap Song 16px with topology-preserving weight; source/tools/build_solar_term_fonts.py",
+    "local_file": "solar-terms-18.json",
+    "local_sha256": "10f32a2dcb76b0546b43713c429d88a1de34e815ff1704bdc0afd4fdd88ef866",
+    "license": "GPL-2.0 with font embedding exception; original notices in BDF",
+    "characters": "冬分处夏大寒小惊明春暑水清满白秋种立至芒蛰谷降雨雪霜露"
+  },
+  "terminus_large": {
+    "version": "4.49.1",
+    "source": "https://sourceforge.net/projects/terminus-font/files/terminus-font-4.49/terminus-font-4.49.1.tar.gz/download",
+    "archive_sha256": "d961c1b781627bf417f9b340693d64fc219e0113ad3a3af1a3424c7aa373ef79",
+    "original_file": "ter-u32b.bdf",
+    "original_sha256": "f6295e92ebbf95afbb6274f4621608d255c1287ec90d3fefbc50f077bf09dab4",
+    "local_file": "terminus-4.49.1-32b.bdf.gz",
+    "local_sha256": "9bf7c8feb04601ed162e81f8e73dfccde946374f5dfa85395aaa7bab0cb714b0",
+    "license": "Terminus/OFL.txt"
+  },
+  "ui_cjk_18": {
+    "version": "2",
+    "source": "Native WenQuanYi16 with preserved stroke gaps; source/tools/build_ui_fonts.py",
+    "local_file": "ui-cjk-18.json",
+    "local_sha256": "3c2fe8a12bf73d20407b84980288e89b0cd4042af22b80ba8bcfe6ced4a3ff4b",
+    "license": "GPL-2.0 with font embedding exception; original notices in BDF",
+    "characters": "一丁七三丑丙乙九二五亥今任兔八六兰农冬分初务十午卯历后四壬处夏大天子寅寒小己巳年庚廿惊戊戌日明星春暑月期未正水清满牛狗猪猴甲申癸白秋种立羊腊至芒荷虎蛇蛰谷辛辰酉闰降雨雪霜露马鸡鼠龙"
+  },
+  "wqy12": {
+    "version": "0.9.9.8",
+    "source": "https://raw.githubusercontent.com/olikraus/u8g2/master/tools/font/bdf/wenquanyi_9pt.bdf",
+    "local_file": "wenquanyi_9pt.bdf.gz",
+    "local_sha256": "56e8a94a7047b3b4b60a5efbe021713e82b9bbc7530dfcd9fa7a653fef8addfe",
+    "original_sha256": "64a4f048908abdbf38b6b10af5fa2ba3e1dcf1e11151ecdf35b400feed6355dc",
+    "license": "GPL-2.0 with font embedding exception; original notices in BDF"
+  },
+  "wqy16": {
+    "version": "0.9.9.8",
+    "source": "https://raw.githubusercontent.com/olikraus/u8g2/master/tools/font/bdf/wenquanyi_12pt.bdf",
+    "local_file": "wenquanyi_12pt.bdf.gz",
+    "local_sha256": "b7ee8cb216df940635a49137fcd6bd3eb57df20723ecaf8c4c72f8d9bf880e5c",
+    "original_sha256": "a76acbb6c18fa1d11e138f12dcb792e6e92c21c8f1067947b668014789df63ac",
+    "license": "GPL-2.0 with font embedding exception; original notices in BDF"
+  }
+}

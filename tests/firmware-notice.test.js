@@ -7,8 +7,8 @@ function node(tag="div") {return {tag,children:[],dataset:{},hidden:false,value:
 test("upgrade notice compares the read firmware to the actual online OTA target",()=>{
     const ota=html.match(/id="ota-online"[^>]*data-package="([^"]+)"[^>]*data-version="([^"]+)"/);assert.ok(ota);
     const pack=JSON.parse(fs.readFileSync(path.join(root,ota[1]),"utf8"));assert.equal(ota[2],pack.version);assert.equal(config.firmware_versions[pack.firmware_id],pack.version);
-    const c={$:()=>({dataset:{version:ota[2]}}),firmwareVersions:{...config.firmware_versions,future:"1.5.32"}};vm.createContext(c);vm.runInContext(line("firmwareUpgrade"),c);
-    for(const id of ["feacec0e","9c096ccc","b826f754","9ee31968","ac45dbde","5e6aa405"])assert.match(c.firmwareUpgrade({protocol:1,firmware_id:id}),/旧固件.*1\.5\.31/);
+    const c={$:()=>({dataset:{version:ota[2]}}),firmwareVersions:{...config.firmware_versions,future:"1.5.34"}};vm.createContext(c);vm.runInContext(line("firmwareUpgrade"),c);
+    for(const id of ["feacec0e","9c096ccc","b826f754","9ee31968","ac45dbde","5e6aa405","f9a128cd","16472064"])assert.match(c.firmwareUpgrade({protocol:1,firmware_id:id}),/旧固件.*1\.5\.33/);
     for(const s of [{protocol:1,firmware_id:pack.firmware_id},{protocol:1,firmware_id:"future"},{protocol:1,firmware_id:"unknown"},{protocol:1,firmware_id:"9c096ccc",capabilities_stale:true},{}])assert.equal(c.firmwareUpgrade(s),"");
 });
 

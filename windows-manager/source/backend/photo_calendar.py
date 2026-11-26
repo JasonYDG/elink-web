@@ -32,7 +32,7 @@ def date_column(day):
     _,month,number=lunar_fields(day)
     label={10:'初十',20:'二十',30:'三十'}.get(number)
     if label is None:label=('初' if number<10 else '十' if number<20 else '廿')+'一二三四五六七八九'[number%10-1]
-    draw(('闰' if month&128 else '')+'正二三四五六七八九十冬腊'[month&127]+'月'+label,12,84)
+    draw(('闰' if month&128 else '')+'正二三四五六七八九十冬腊'[month&127]+'月'+label,12 if month&128 else 18,81)
     name,countdown=next_term(day);x=212-(36+text_mask(countdown,12).width)//2
     draw(name,18,101,x);draw(countdown,12,106,x+36)
     return quantize(im)

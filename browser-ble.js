@@ -81,8 +81,9 @@ const ELinkBLE = (() => {
         try{await capacityProbe(131,s);imagePayload=128;}catch(e){if(e.capacityMismatch||!portable.device?.gatt.connected)throw e;imagePayload=17;}return imagePayload;
     }
     async function uploadFrame(j,frame,transfer,progress){
-        const amount=await transferAmount(await status()),sum=frame.reduce((a,b)=>a+b,0)&65535;
-        await write(P.packet(0x95,[[2,transfer],[2,sum]]));let check=await status();if(check.error||check.transfer_id!==transfer||check.display_mode!==1)throw Error("设备拒绝开始传图");
+        const before=await status(),amount=await transferAmount(before),sum=frame.reduce((a,b)=>a+b,0)&65535;
+        const begin=P.packet(0x95,[[2,transfer],[2,sum]],P.isApiMode(before.display_mode)?Uint8Array.of(0):undefined);
+        await write(begin);let check=await status();if(check.error||check.transfer_id!==transfer||check.display_mode!==1)throw Error("设备拒绝开始传图");
         for(let off=0;off<8000;off+=amount){const packet=new Uint8Array(3+Math.min(amount,8000-off));packet[0]=0x96;P.view(packet).setUint16(1,off,true);packet.set(frame.subarray(off,off+amount),3);await write(packet,amount>17);if((Math.floor(off/amount)+1)%32===0||off+amount>=8000){check=await status();const expected=Math.min(off+amount,8000);if(check.error||check.received!==expected)throw Error("接收位置不一致，已停止发送");await L.updateJob(j,progress(expected));}}
         if(check.sum16!==sum)throw Error("图片校验和不一致");return {...check,pixel_payload_bytes:amount};
     }
@@ -199,7 +200,9 @@ const ELinkBLE = (() => {
     }
     async function install(j,s){
         if(!s.reminder_summary)throw Error("离线重复提醒需要 V1.5.0 或更新固件");s=await idle(s,190);let values=await slots();const p=j.payload;
-        if(p.operation==="cancel"){await cancelTokens(j,[p.token,p.previous_token],values);return {...await overview(j,await status()),result:"reminder_cancel_verified",token:p.token};}
+        const apiActive=P.isApiMode(s.display_mode);
+        if(p.operation==="cancel"){await cancelTokens(j,[p.token,p.previous_token],values);const after=await status();return {...(apiActive?after:await overview(j,after)),result:"reminder_cancel_verified",token:p.token};}
+        if(apiActive)throw Error("本屏正在显示 API 推送，请先切换显示页面再写入提醒");
         if(!s.time_initialized)s=await initialized(L.device(j.address).settings,s);await write(P.packet(0xb3,[[4,-new Date().getTimezoneOffset()*60,true]]));const frame=P.decode64(p.frame);if(frame.length!==8000||await P.sha256(frame)!==p.sha256)throw Error("提醒像素校验失败");
         if(P.options(p.options).led_blink&&!s.reminder_led)throw Error("LED提醒需要 V1.5.27 或更新固件，请先升级；尚未写入日程");
         const checksum=P.crc32(frame),metadata=await ELinkRenderer.metadata(p.title,p.options,s.reminder_large_text),existing=values.find(v=>v.token===p.token&&[254,252].includes(v.state));let slot;
@@ -219,6 +222,7 @@ const ELinkBLE = (() => {
         return {...summary,...runtime,result:"reminder_flash_verified",slot,token:p.token,due:p.due,crc32:checksum,sha256:p.sha256,bytes:8000,offline:true,slot_state:check.state,optical_result_verified:false};
     }
     async function publish(j,s,photo=j.action==="photo_calendar"){
+        if(j.payload.scheduled&&P.isApiMode(s.display_mode)){L.stopPlans(j.address);return {...s,result:"api_page_preserved"};}
         s=await stopAlbum(j,s);const started=Date.now();
         if(photo&&!s.photo_calendar_wide)throw Error("新版图片日历需要 1.5.9 或更新固件");
         let p=j.payload;if(p.kind==="notice"){p={...p,...await ELinkRenderer.noticeBattery(p.png,s.battery_percent),battery};await L.updateJob(j,{payload:p});}
@@ -264,21 +268,30 @@ const ELinkBLE = (() => {
             if(j.action==="album_read"||j.action==="album_show")return await albumSlot(j,s);
             if(j.action==="ota")return await upgrade(j,s);
             const large=Object.hasOwn(P.largeDates,j.action)?P.largeDates[j.action]:null;
-            if(large||["default","resume","calendar"].includes(j.action)){
+            if(large||["default","resume","calendar","api"].includes(j.action)){
+                const apiPage=j.action==="api";
+                if(apiPage&&!s.api_page)throw Error("API 显示需要 1.5.32 或更新固件");
                 if(large?.red&&!s.large_date_red)throw Error("红色日期数字需要 1.5.31 或更新固件");
                 if(large?.theme==="large_en"&&!s.large_date_en)throw Error("英文大字日历需要 1.5.29 或更新固件");
-                const cap=large?"large_date":{default:"default_page",resume:"bold_clock",calendar:"embedded_calendar"}[j.action];
+                const cap=large?"large_date":{default:"default_page",resume:"bold_clock",calendar:"embedded_calendar",api:"api_page"}[j.action];
                 if(!s[cap])throw Error(large?"大字日历需要 1.5.28 或更新固件":"此固件不支持所选页面，请先升级");
                 s=await stopAlbum(j,s);s=await idle(s);
-                if(j.action!=="default"){const config=P.settings({...c,...j.payload});s=await configure(config,s);await sync(config,s,true);s=await idle(await status());await L.saveSettings(j.address,{...config,advertise_minutes:1,window_seconds:0});}
-                const [view,mode]=large?[large.view,large.mode]:{default:[2,4],resume:[0,0],calendar:[1,3]}[j.action];await committed(j,"切换页面，等待屏幕刷新完成");let generation;
-                for(let attempt=0;attempt<3;attempt++){
-                    s=await idle(s,190);generation=s.display_generation;await write(Uint8Array.of(0x9c,view));const check=await status();
-                    if(check.error!==2){s=check;break;}
-                    if(attempt===2||check.display_mode!==s.display_mode)throw Error("切页被设备忙状态拒绝，请等待后重试");
-                    s=check;await L.updateJob(j,{phase:"等待时钟刷新结束后切换页面"});
+                if(j.action!=="default"&&!apiPage){const config=P.settings({...c,...j.payload});s=await configure(config,s);await sync(config,s,true);s=await idle(await status());await L.saveSettings(j.address,{...config,advertise_minutes:1,window_seconds:0});}
+                const [view,mode]=large?[large.view,large.mode]:{default:[2,4],resume:[0,0],calendar:[1,3],api:[12,34]}[j.action];
+                if(!apiPage||s.display_mode!==mode){
+                    await committed(j,"切换页面，等待屏幕刷新完成");
+                    let generation;
+                    for(let attempt=0;attempt<3;attempt++){
+                        s=await idle(s,190);generation=s.display_generation;await write(Uint8Array.of(0x9c,view));const check=await status();
+                        if(check.error!==2){s=check;break;}
+                        if(attempt===2||check.display_mode!==s.display_mode)throw Error("切页被设备忙状态拒绝，请等待后重试");
+                        s=check;await L.updateJob(j,{phase:"等待时钟刷新结束后切换页面"});
+                    }
+                    s=await completed(j,generation,mode);
                 }
-                const after=await completed(j,generation,mode);L.stopPlans(j.address);return {...after,result:"busy_completed",optical_result_verified:false};
+                L.stopPlans(j.address);
+                if(apiPage)await stop(false,"已释放蓝牙连接，等待同步工具推送");
+                return {...s,result:apiPage?"api_ready":"busy_completed",optical_result_verified:false};
             }
             throw Error("未知设备动作");
         }finally{lastActivity=Date.now();working=false;}
