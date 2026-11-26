@@ -4,10 +4,10 @@ const ELinkRenderer = (() => {
     let fontIndex;const fonts=new Map();
     function canvas(w=250,h=122){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
     async function font(size){
-        fontIndex??=fetch("fonts/text-fonts.json?v=1.1.27").then(r=>{if(!r.ok)throw Error("点阵字库目录加载失败");return r.json();}).catch(e=>{fontIndex=null;throw e;});
+        fontIndex??=fetch("fonts/text-fonts.json?v=wqy-1.5.33").then(r=>{if(!r.ok)throw Error("点阵字库目录加载失败");return r.json();}).catch(e=>{fontIndex=null;throw e;});
         const meta=(await fontIndex).sizes[size];if(!meta)throw Error("点阵字库不支持字号："+size);
         if(!fonts.has(size))fonts.set(size,(async()=>{
-            const r=await fetch("fonts/"+meta.file+"?v=1.1.27");if(!r.ok)throw Error("点阵字库加载失败："+size);
+            const r=await fetch("fonts/"+meta.file+"?v=wqy-1.5.33");if(!r.ok)throw Error("点阵字库加载失败："+size);
             const bytes=new Uint8Array(await r.arrayBuffer());if(bytes.length!==meta.bytes||await P.sha256(bytes)!==meta.sha256)throw Error("点阵字库校验失败："+size);
             const v=P.view(bytes),count=v.getUint32(8,true),start=12+count*9,glyphs=new Map();
             if(String.fromCharCode(...bytes.subarray(0,4))!=="ELF1"||v.getUint32(4,true)!==size||count!==meta.glyphs||start>bytes.length)throw Error("点阵字库格式无效");
@@ -86,12 +86,12 @@ const ELinkRenderer = (() => {
     async function noticeBattery(encoded,percent){const c=canvas(),ctx=c.getContext("2d");ctx.drawImage(await image(encoded),0,0);ctx.fillStyle="white";ctx.fillRect(176,8,74,15);await statusIcon(ctx,percent);return result(c);}
     let calendarGlyphs;
     async function dateColumn(zone="local",now=new Date()){
-        calendarGlyphs??=fetch("fonts/calendar-glyphs.json?v=1.1.27").then(r=>{if(!r.ok)throw Error("日历字体加载失败");return r.json();}).catch(e=>{calendarGlyphs=null;throw e;});
+        calendarGlyphs??=fetch("fonts/calendar-glyphs.json?v=wqy-1.5.33").then(r=>{if(!r.ok)throw Error("日历字体加载失败");return r.json();}).catch(e=>{calendarGlyphs=null;throw e;});
         const glyphs=await calendarGlyphs,t=P.wall(zone,now),c=canvas(),ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,250,122);
         function draw(text,size,y,x,red=false){const cells=Array.from(text,ch=>glyphs[size][ch]);if(cells.some(g=>!g))throw Error("日历字符缺失");const width=cells.reduce((n,g)=>n+g.width,0);x??=212-Math.floor(width/2);ctx.fillStyle=red?"#be0000":"black";for(const g of cells){for(let yy=0;yy<size;yy++)for(let xx=0;xx<g.width;xx++)if(g.bits[yy*g.width+xx]==="1")ctx.fillRect(x+xx,y+yy,1,1);x+=g.width;}return width;}
         draw(t.year+"/"+String(t.month).padStart(2,"0"),12,2);draw(String(t.day).padStart(2,"0"),44,15,185,true);draw("星期"+"日一二三四五六"[t.weekday],18,62,185);
         const [,m,n]=P.lunar(t.year,t.month,t.day),label=({10:"初十",20:"二十",30:"三十"})[n]||((n<10?"初":n<20?"十":"廿")+"一二三四五六七八九"[n%10-1]);
-        draw((m&128?"闰":"")+"正二三四五六七八九十冬腊"[m&127]+"月"+label,12,84);
+        draw((m&128?"闰":"")+"正二三四五六七八九十冬腊"[m&127]+"月"+label,m&128?12:18,81);
         const terms="小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至".split(" "),seconds=[0,1272283,2547462,3828568,5117483,6416376,7726093,9047327,10379235,11721860,13072410,14428379,15787551,17145937,18501082,19850188,21190911,22520708,23839844,25146961,26443845,27730671,29010666,30284551];
         const today=Date.UTC(t.year,t.month-1,t.day);let found;
         for(const year of [t.year,t.year+1]){const yy=year-2020,leap=yy?Math.floor((yy-1)/4)+1:0;for(let i=0;i<24;i++){const day=Math.floor((451804+20950*yy-leap*86400+seconds[i])/86400),days=Math.round((Date.UTC(year,0,1)+day*86400000-today)/86400000);if(days>=0){found=[terms[i],days?days+"天后":"今日"];break;}}if(found)break;}

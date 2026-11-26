@@ -4,7 +4,9 @@
     "terminus",
     "terminus_large",
     "fusion",
-    "unifont"
+    "unifont",
+    "wqy12",
+    "wqy16"
   ],
   "bitmap_hints": {
     "18": {
@@ -36,7 +38,7 @@
       ],
       "glyphs": 90,
       "source": "ui_cjk_18",
-      "method": "One native16 skeleton; source strokes/whitespace retained; original27 term hints unchanged"
+      "method": "WenQuanYi native16 with protected strokes and counters for 90 labels"
     },
     "44": {
       "source": "terminus_large",
@@ -50,7 +52,7 @@
   },
   "outline_rasterization": false,
   "source": {
-    "purpose": "Native bitmap UI: Terminus ASCII/photo digits; Fusion small CJK; one Unifont16 skeleton/weight for all90 native18px CJK labels, including the unchanged27 solar-term hints. No outline rasterization.",
+    "purpose": "Native bitmap UI: Terminus ASCII/photo digits; WenQuanYi small CJK; one WenQuanYi16 skeleton/weight for all90 native18px CJK labels, including the 27 solar-term glyphs. No outline rasterization.",
     "fusion": {
       "version": "2026.09.25",
       "source": "https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.09.25",
@@ -107,11 +109,11 @@
       "license": "Terminus/OFL.txt"
     },
     "solar_terms_18": {
-      "version": "1",
-      "source": "Derived from pinned Unifont16 plus reviewed native Snow hint; source/tools/build_solar_term_fonts.py",
+      "version": "2",
+      "source": "WenQuanYi Bitmap Song 16px with topology-preserving weight; source/tools/build_solar_term_fonts.py",
       "local_file": "solar-terms-18.json",
-      "local_sha256": "4d571e16f5af009d7722925e4e67ea9f44d92ca0c5b438e549f4c454c23120e6",
-      "license": "https://unifoundry.com/LICENSE.txt",
+      "local_sha256": "10f32a2dcb76b0546b43713c429d88a1de34e815ff1704bdc0afd4fdd88ef866",
+      "license": "GPL-2.0 with font embedding exception; original notices in BDF",
       "characters": "冬分处夏大寒小惊明春暑水清满白秋种立至芒蛰谷降雨雪霜露"
     },
     "terminus_large": {
@@ -125,12 +127,28 @@
       "license": "Terminus/OFL.txt"
     },
     "ui_cjk_18": {
-      "version": "1",
-      "source": "Native Unifont16 plus reviewed Snow hint; source/tools/build_ui_fonts.py",
+      "version": "2",
+      "source": "Native WenQuanYi16 with preserved stroke gaps; source/tools/build_ui_fonts.py",
       "local_file": "ui-cjk-18.json",
-      "local_sha256": "3d38671970dbc47746e5131d96e49a1f49383045ae36471b17b18f00bb4f699b",
-      "license": "https://unifoundry.com/LICENSE.txt",
+      "local_sha256": "3c2fe8a12bf73d20407b84980288e89b0cd4042af22b80ba8bcfe6ced4a3ff4b",
+      "license": "GPL-2.0 with font embedding exception; original notices in BDF",
       "characters": "一丁七三丑丙乙九二五亥今任兔八六兰农冬分初务十午卯历后四壬处夏大天子寅寒小己巳年庚廿惊戊戌日明星春暑月期未正水清满牛狗猪猴甲申癸白秋种立羊腊至芒荷虎蛇蛰谷辛辰酉闰降雨雪霜露马鸡鼠龙"
+    },
+    "wqy12": {
+      "version": "0.9.9.8",
+      "source": "https://raw.githubusercontent.com/olikraus/u8g2/master/tools/font/bdf/wenquanyi_9pt.bdf",
+      "local_file": "wenquanyi_9pt.bdf.gz",
+      "local_sha256": "56e8a94a7047b3b4b60a5efbe021713e82b9bbc7530dfcd9fa7a653fef8addfe",
+      "original_sha256": "64a4f048908abdbf38b6b10af5fa2ba3e1dcf1e11151ecdf35b400feed6355dc",
+      "license": "GPL-2.0 with font embedding exception; original notices in BDF"
+    },
+    "wqy16": {
+      "version": "0.9.9.8",
+      "source": "https://raw.githubusercontent.com/olikraus/u8g2/master/tools/font/bdf/wenquanyi_12pt.bdf",
+      "local_file": "wenquanyi_12pt.bdf.gz",
+      "local_sha256": "b7ee8cb216df940635a49137fcd6bd3eb57df20723ecaf8c4c72f8d9bf880e5c",
+      "original_sha256": "a76acbb6c18fa1d11e138f12dcb792e6e92c21c8f1067947b668014789df63ac",
+      "license": "GPL-2.0 with font embedding exception; original notices in BDF"
     }
   },
   "sizes": {
@@ -138,55 +156,55 @@
       "file": "text-12.bin",
       "glyphs": 36979,
       "bytes": 1207527,
-      "sha256": "6e438fc58f35c45c57a4e9bb74317316549e920092772eaf9f00c75debdafb60"
+      "sha256": "9017d6031756caad4473d0e5103460711fcbe48a35693c3c625b7161dd43e86e"
     },
     "14": {
       "file": "text-14.bin",
       "glyphs": 36979,
       "bytes": 1353367,
-      "sha256": "2317aa8d1b7984ca156342a4152c287007a8d0f394fd2c2917b86d373b94ff92"
+      "sha256": "8962e70ba0519a4c82e587208a1ca2d2a32741013db68469ec59003f2af46c7c"
     },
     "16": {
       "file": "text-16.bin",
       "glyphs": 57021,
       "bytes": 2221361,
-      "sha256": "9b294e2057314eaf604be4fd521619bf84624bf36d13fa205d00ffb70470ff4e"
+      "sha256": "3c1e874d83c1c49c858230f9836a5f93b92c08e6123ecffadbc509ea83aa8841"
     },
     "17": {
       "file": "text-17.bin",
       "glyphs": 57021,
       "bytes": 3297206,
-      "sha256": "5ff8c9cae7a3d4349230aeeea917f8d2948810ea64a350a8c0b757bc42dcfcda"
+      "sha256": "aa3d3583b821891c5d84ad17a077eb6989c1dc8ed2ee2af4e3a80dcca91d8917"
     },
     "18": {
       "file": "text-18.bin",
       "glyphs": 57021,
       "bytes": 3461259,
-      "sha256": "e825a03df3b679469d1f18d346561b31a7e3a7738c5469af282256c6c0271b85"
+      "sha256": "96bf63a1a72348f4ffa60efb2cbebeb78c86c26e807e9f07418841314ae8e069"
     },
     "20": {
       "file": "text-20.bin",
       "glyphs": 57021,
       "bytes": 3788821,
-      "sha256": "27e00c32fc8a1c9da6136efca80e2927ccd33d722ab130e2a3c7f1d650a71d32"
+      "sha256": "5ecabde6a036429adcf44afa31bd55c3bafe7e9d7466fee165a87f8b8765fc58"
     },
     "24": {
       "file": "text-24.bin",
       "glyphs": 36979,
       "bytes": 2970015,
-      "sha256": "fd831029815f4f34cb06145a1ce1e5a8b8e7b64ba09deaebb1db1005d66223f6"
+      "sha256": "4219502d485cc53c23377ce8cb05cf2a0fb7bf309c20b6f571b87bab6fb61daf"
     },
     "28": {
       "file": "text-28.bin",
       "glyphs": 36979,
       "bytes": 4414887,
-      "sha256": "b695c3460989d68542ece41353efc16e9fa80534f501ec642781ecb151a21c89"
+      "sha256": "17677683773bc39b3eac600c90955a51062a1e1e15d74c4c52c824c28b497f3e"
     },
     "32": {
       "file": "text-32.bin",
       "glyphs": 57021,
       "bytes": 7345841,
-      "sha256": "0b936d76a2902cc7a729171f85d8d4dd375f373e715cd6a570961978455a9ae6"
+      "sha256": "a52a5fe2159532fb29c8ab48f5639edbb579addd09e98d6536385a4673e33bac"
     },
     "64": {
       "file": "text-64.bin",
