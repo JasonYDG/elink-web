@@ -34,13 +34,16 @@ const ELinkLocal = (() => {
         const j={id:id(),address,action,payload:copy(payload),status:"queued",progress:0,error:null,receipt:{},created:now(),updated:now(),due:now(),attempts:0,phase:"等待连接屏幕",committed:false};data.jobs.push(j);trim();return j;
     }
     function snapshot(t){return {template_id:t.id,...ELinkSnapshot(t)};}
-    function galleryEntries(){return [...configuration.gallery,...configuration.retired_gallery||[],...configuration.legacy_gallery||[]];}
+    function activeArtwork(){return configuration.gallery.flatMap(item=>item.english?.path?[item,{...item,...item.english}]:[item]);}
+    function galleryEntries(){return [...activeArtwork(),...configuration.retired_gallery||[],...configuration.legacy_gallery||[]];}
     function imageLayout(t,layout){const kind=JSON.parse(t.spec).builtin_layout;if(kind&&kind!==layout)throw Error(layout==="calendar"?"请选用日历专用图，避免裁切全屏图":"此图为日历专用，请选择全屏版或切换图片日历");}
     async function queueRequest(address,action,payload){
         payload=payload||{};
-        if(["publish","photo_calendar"].includes(action)){const t=template(payload.template_id),layout=JSON.parse(t.spec).builtin_layout,x=layout==="calendar"?0:payload.photo_x??38;imageLayout(t,action==="photo_calendar"?"calendar":"fullscreen");payload=snapshot(t);if(action==="photo_calendar"){if(payload.kind!=="image")throw Error("图片日历只能选择图片");const frame=P.photoFrame(P.decode64(payload.frame),x);payload={...payload,photo_x:x,frame:P.bytes64(frame),png:ELinkRenderer.png(frame),sha256:await P.sha256(frame)};}}
+        const calendarLanguage=payload.calendar_language||"zh-CN";
+        if(!["en","zh-CN"].includes(calendarLanguage))throw Error("Invalid calendar language");
+        if(["publish","photo_calendar"].includes(action)){const t=template(payload.template_id),layout=JSON.parse(t.spec).builtin_layout,x=layout==="calendar"?0:payload.photo_x??38;imageLayout(t,action==="photo_calendar"?"calendar":"fullscreen");payload=snapshot(t);if(action==="photo_calendar"){if(payload.kind!=="image")throw Error("图片日历只能选择图片");const frame=P.photoFrame(P.decode64(payload.frame),x);payload={...payload,calendar_language:calendarLanguage,photo_x:x,frame:P.bytes64(frame),png:ELinkRenderer.png(frame),sha256:await P.sha256(frame)};}}
         if(action==="album"){
-            const {auto_rotate=false,expected_sequence,max_image_writes,...content}=payload;
+            const {auto_rotate=false,expected_sequence,max_image_writes,calendar_language,...content}=payload;
             if(typeof auto_rotate!=="boolean"||Object.keys(content).sort().join(",")!=="interval_minutes,items,mode"||!["image","calendar"].includes(payload.mode)||!Array.isArray(payload.items)||!payload.items.length||payload.items.length>Math.min(7,device(address).state?.album_capacity||4))throw Error("图库数量超出上限或设置无效，7张需1.5.11并读取状态");P.int(payload.interval_minutes,60,10080,"轮播间隔");const seen=new Set();
             P.int(expected_sequence,0,4294967295,"已确认图库版本");P.int(max_image_writes,0,payload.items.length,"已确认写图数量");
             if(expected_sequence!==device(address).state?.album?.sequence)throw Error("图库已变化，请重新读取并确认");
@@ -111,7 +114,7 @@ const ELinkLocal = (() => {
             device(b.address);if(data.jobs.some(j=>j.address===b.address&&active.includes(j.status)))throw Error("屏幕仍在执行任务");if(data.reminders.some(r=>r.address===b.address&&!["completed","cancelled"].includes(r.status)))throw Error("请先取消屏幕上的提醒并确认");for(const j of data.jobs)if(j.address===b.address&&unfinished.includes(j.status))j.status="cancelled";data.devices=data.devices.filter(d=>d.address!==b.address);data.plans=data.plans.filter(p=>p.address!==b.address);return {ok:true};
         }
         if(path==="/api/builtin"){
-            const entry=configuration.gallery.find(e=>e.path===b.path);if(!entry)throw Error("内置图片不存在");const response=await fetch(entry.frame);if(!response.ok)throw Error("原生图读取失败");const frame=new Uint8Array(await response.arrayBuffer());if(frame.length!==8000||await P.sha256(frame)!==entry.sha256)throw Error("内置原生图校验失败");
+            const entry=activeArtwork().find(e=>e.path===b.path);if(!entry)throw Error("内置图片不存在");const response=await fetch(entry.frame);if(!response.ok)throw Error("原生图读取失败");const frame=new Uint8Array(await response.arrayBuffer());if(frame.length!==8000||await P.sha256(frame)!==entry.sha256)throw Error("内置原生图校验失败");
             const existing=data.templates.find(t=>t.sha256===entry.sha256&&JSON.parse(t.spec).builtin_layout===entry.layout);if(existing){const spec=JSON.parse(existing.spec);if(spec.builtin){spec.builtin=entry.path;spec.builtin_layout=entry.layout;existing.spec=JSON.stringify(spec);}return {id:existing.id,title:existing.title};}
             if(data.templates.length>=200)throw Error("图片缓存已满，请先导出备份并删除旧图");const png=ELinkRenderer.png(frame),t={id:id(),title:entry.title,spec:JSON.stringify({kind:"image",image:png,crop:{mode:"stretch",zoom:1,x:0,y:0,rotation:0},builtin:entry.path,builtin_layout:entry.layout}),png,frame:P.bytes64(frame),sha256:entry.sha256,created:now()};data.templates.push(t);return {id:t.id,title:t.title};
         }
@@ -178,7 +181,7 @@ const ELinkLocal = (() => {
     }
     async function dispatch(){
         for(const r of data.reminders.filter(r=>r.status==="pending"&&!P.isApiMode(device(r.address).state?.display_mode)&&!busy(r.address))){
-            const source=copy(r),date=new Date(source.due*1000),footer=date.toLocaleString(),rendered=await ELinkRenderer.render({kind:"notice",large_red:!!JSON.parse(source.options).large_red,title:source.title,body:source.body||source.title,footer,red:true});
+            const source=copy(r),date=new Date(source.due*1000),footer=date.toLocaleString(ELinkI18n.language),rendered=await ELinkRenderer.render({kind:"notice",large_red:!!JSON.parse(source.options).large_red,title:source.title,body:source.body||source.title,footer,red:true});
             if(!data.reminders.includes(r)||r.status!=="pending"||r.token!==source.token||P.isApiMode(device(r.address).state?.display_mode)||busy(r.address))continue;
             const j=enqueue(r.address,"reminder",{reminder_id:r.id,operation:"install",token:r.token,previous_token:r.previous_token,due:r.due,title:r.title,options:JSON.parse(r.options),...rendered});r.status="dispatched";r.job_id=j.id;await persist();
         }

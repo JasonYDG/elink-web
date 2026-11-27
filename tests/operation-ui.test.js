@@ -1,12 +1,13 @@
 "use strict";
+const localeContext = require("./locale-context.cjs");
 // Run the production admission/polling functions with controlled response order.
 const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
 const source=fs.readFileSync(path.join(__dirname,"../app.js"),"utf8"),lines=source.split(/\r?\n/);
 const empty=()=>({devices:[],templates:[],jobs:[],reminders:[],operation:{busy:false},worker_alive:true});
 function harness(){
     const elements={},requests=[];for(const name of ["display-controls","scan","register","manual-address","portable-address","fleet","reminders","content","operation-note","live-tasks","restore-file","device","health"]){elements[name]={value:"",classList:{toggle(){}},setAttribute(){},querySelectorAll:()=>[]};}
-    const c={state:empty(),batching:false,unfinished:["queued","waiting","running","awaiting_display"],deviceRequests:0,operationAwaiting:false,operationEpoch:0,refreshSequence:0,portable:{device:null},ELinkBLE:{working:()=>false},$:id=>elements[id],ensurePortable:async()=>{},ELinkLocal:{api:(path,body)=>new Promise(resolve=>requests.push({path,body,resolve}))},selected:()=>null,liveJobs(){},selectOptions(){},displayDevice(){},loadSettings(){},showSaved(){},savedImages(){},jobsTable(){},clearQueuedMessage(){},batchProgress(){},settingsProgress(){},reminderChoices(){},remindersList(){},editLabel(){},message(){}};
-    vm.createContext(c);vm.runInContext(["operationBusy","connectionLocks","operationLocks","updateState"].map(name=>lines.find(line=>line.startsWith("function "+name+"(")||line.startsWith("async function "+name+"("))).join("\n")+"\n"+source.slice(source.indexOf("async function api("),source.indexOf("function selected()")),c);
+    const c={presentSummary:value=>value,state:empty(),batching:false,unfinished:["queued","waiting","running","awaiting_display"],deviceRequests:0,operationAwaiting:false,operationEpoch:0,refreshSequence:0,portable:{device:null},ELinkBLE:{working:()=>false},$:id=>elements[id],ensurePortable:async()=>{},ELinkLocal:{api:(path,body)=>new Promise(resolve=>requests.push({path,body,resolve}))},selected:()=>null,liveJobs(){},selectOptions(){},displayDevice(){},loadSettings(){},showSaved(){},savedImages(){},jobsTable(){},clearQueuedMessage(){},batchProgress(){},settingsProgress(){},reminderChoices(){},remindersList(){},editLabel(){},message(){}};
+    localeContext(c);vm.runInContext(["operationBusy","connectionLocks","operationLocks","updateState"].map(name=>lines.find(line=>line.startsWith("function "+name+"(")||line.startsWith("async function "+name+"("))).join("\n")+"\n"+source.slice(source.indexOf("async function api("),source.indexOf("function selected()")),c);
     return {c,elements,requests};
 }
 const flush=()=>new Promise(setImmediate);

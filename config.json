@@ -1,5 +1,5 @@
 {
-  "version": "1.1.36",
+  "version": "1.1.38",
   "firmware_versions": {
     "de05d8d1": "1.0.3",
     "768fcd19": "1.0.4",
@@ -51,7 +51,8 @@
     "16472064": "1.5.32",
     "5a4fe0a1": "1.5.33",
     "fcbc43cc": "1.5.34",
-    "d920c87b": "1.5.35"
+    "d920c87b": "1.5.35",
+    "d31cd380": "1.5.36"
   },
   "width": 250,
   "height": 122,
@@ -65,7 +66,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "01-sunrise-lake"
+      "pair": "01-sunrise-lake",
+      "english": {
+        "title": "Lake at sunrise"
+      }
     },
     {
       "title": "日出山水",
@@ -76,7 +80,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "01-sunrise-lake"
+      "pair": "01-sunrise-lake",
+      "english": {
+        "title": "Lake at sunrise"
+      }
     },
     {
       "title": "荷兰风车",
@@ -87,7 +94,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "02-dutch-windmill"
+      "pair": "02-dutch-windmill",
+      "english": {
+        "title": "Dutch windmill"
+      }
     },
     {
       "title": "荷兰风车",
@@ -98,7 +108,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "02-dutch-windmill"
+      "pair": "02-dutch-windmill",
+      "english": {
+        "title": "Dutch windmill"
+      }
     },
     {
       "title": "咖啡与书",
@@ -109,7 +122,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "04-coffee-book"
+      "pair": "04-coffee-book",
+      "english": {
+        "title": "Coffee and a book"
+      }
     },
     {
       "title": "咖啡与书",
@@ -120,7 +136,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "04-coffee-book"
+      "pair": "04-coffee-book",
+      "english": {
+        "title": "Coffee and a book"
+      }
     },
     {
       "title": "海边灯塔",
@@ -131,7 +150,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "05-seaside-lighthouse"
+      "pair": "05-seaside-lighthouse",
+      "english": {
+        "title": "Seaside lighthouse"
+      }
     },
     {
       "title": "海边灯塔",
@@ -142,7 +164,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "05-seaside-lighthouse"
+      "pair": "05-seaside-lighthouse",
+      "english": {
+        "title": "Seaside lighthouse"
+      }
     },
     {
       "title": "窗边小猫",
@@ -153,7 +178,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "06-window-cat"
+      "pair": "06-window-cat",
+      "english": {
+        "title": "Cat at the window"
+      }
     },
     {
       "title": "窗边小猫",
@@ -164,7 +192,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "06-window-cat"
+      "pair": "06-window-cat",
+      "english": {
+        "title": "Cat at the window"
+      }
     },
     {
       "title": "荷兰运河",
@@ -175,7 +206,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "08-dutch-canal"
+      "pair": "08-dutch-canal",
+      "english": {
+        "title": "Dutch canal"
+      }
     },
     {
       "title": "荷兰运河",
@@ -186,7 +220,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "08-dutch-canal"
+      "pair": "08-dutch-canal",
+      "english": {
+        "title": "Dutch canal"
+      }
     },
     {
       "title": "水墨山居",
@@ -197,7 +234,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "09-chinese-mountain-retreat"
+      "pair": "09-chinese-mountain-retreat",
+      "english": {
+        "title": "Mountain retreat"
+      }
     },
     {
       "title": "水墨山居",
@@ -208,7 +248,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "09-chinese-mountain-retreat"
+      "pair": "09-chinese-mountain-retreat",
+      "english": {
+        "title": "Mountain retreat"
+      }
     },
     {
       "title": "熊猫竹林",
@@ -219,7 +262,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "10-panda-bamboo"
+      "pair": "10-panda-bamboo",
+      "english": {
+        "title": "Panda in the bamboo"
+      }
     },
     {
       "title": "熊猫竹林",
@@ -230,7 +276,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "10-panda-bamboo"
+      "pair": "10-panda-bamboo",
+      "english": {
+        "title": "Panda in the bamboo"
+      }
     },
     {
       "title": "江南水乡",
@@ -241,7 +290,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "11-jiangnan-water-town"
+      "pair": "11-jiangnan-water-town",
+      "english": {
+        "title": "Jiangnan water town"
+      }
     },
     {
       "title": "江南水乡",
@@ -252,7 +304,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "11-jiangnan-water-town"
+      "pair": "11-jiangnan-water-town",
+      "english": {
+        "title": "Jiangnan water town"
+      }
     },
     {
       "title": "红梅喜鹊",
@@ -263,7 +318,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "12-plum-magpie"
+      "pair": "12-plum-magpie",
+      "english": {
+        "title": "Magpie in plum blossom"
+      }
     },
     {
       "title": "红梅喜鹊",
@@ -274,7 +332,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "12-plum-magpie"
+      "pair": "12-plum-magpie",
+      "english": {
+        "title": "Magpie in plum blossom"
+      }
     },
     {
       "title": "湖畔鸟居",
@@ -285,7 +346,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "14-japanese-gate"
+      "pair": "14-japanese-gate",
+      "english": {
+        "title": "Lakeside torii"
+      }
     },
     {
       "title": "湖畔鸟居",
@@ -296,7 +360,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "14-japanese-gate"
+      "pair": "14-japanese-gate",
+      "english": {
+        "title": "Lakeside torii"
+      }
     },
     {
       "title": "鲸跃海面",
@@ -307,7 +374,10 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "15-whale-ocean"
+      "pair": "15-whale-ocean",
+      "english": {
+        "title": "Breaching whale"
+      }
     },
     {
       "title": "鲸跃海面",
@@ -318,7 +388,10 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "15-whale-ocean"
+      "pair": "15-whale-ocean",
+      "english": {
+        "title": "Breaching whale"
+      }
     },
     {
       "title": "天生我材",
@@ -329,7 +402,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "18-born-to-shine"
+      "pair": "18-born-to-shine",
+      "english": {
+        "title": "Born with a gift",
+        "caption": "My gifts will find a use.",
+        "path": "image/en/fullscreen/18-born-to-shine.png",
+        "frame": "image/en/fullscreen/18-born-to-shine.bin",
+        "sha256": "855b72433bedd7acc15f79a46e70cbf4346b73f285acda1105dcbe419cda5bb0",
+        "crc32": 1497952702
+      }
     },
     {
       "title": "天生我材",
@@ -340,7 +421,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "18-born-to-shine"
+      "pair": "18-born-to-shine",
+      "english": {
+        "title": "Born with a gift",
+        "caption": "My gifts will find a use.",
+        "path": "image/en/calendar/18-born-to-shine.png",
+        "frame": "image/en/calendar/18-born-to-shine.bin",
+        "sha256": "364da4e7ad286e8fc17714af164bbcb94fe4a8cc3defd43e20ce9bc78bb457e1",
+        "crc32": 3725796977
+      }
     },
     {
       "title": "长风破浪",
@@ -351,7 +440,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "19-wind-and-waves"
+      "pair": "19-wind-and-waves",
+      "english": {
+        "title": "Wind and waves",
+        "caption": "I will ride the wind and waves.",
+        "path": "image/en/fullscreen/19-wind-and-waves.png",
+        "frame": "image/en/fullscreen/19-wind-and-waves.bin",
+        "sha256": "74759d3dcf644d69d0049a07dbeae5ecfe1dc6c9d169fd501494a3f7ce56f30b",
+        "crc32": 445771199
+      }
     },
     {
       "title": "长风破浪",
@@ -362,7 +459,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "19-wind-and-waves"
+      "pair": "19-wind-and-waves",
+      "english": {
+        "title": "Wind and waves",
+        "caption": "I will ride the wind and waves.",
+        "path": "image/en/calendar/19-wind-and-waves.png",
+        "frame": "image/en/calendar/19-wind-and-waves.bin",
+        "sha256": "431e10a5721c232d707765cf524c02f464667ab6bd7ef9b27425366b6f50efc5",
+        "crc32": 797265661
+      }
     },
     {
       "title": "黄沙金甲",
@@ -373,7 +478,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "21-desert-cavalry"
+      "pair": "21-desert-cavalry",
+      "english": {
+        "title": "Armor in the desert",
+        "caption": "Our armor wears thin in battle.",
+        "path": "image/en/fullscreen/21-desert-cavalry.png",
+        "frame": "image/en/fullscreen/21-desert-cavalry.bin",
+        "sha256": "0c1fc5bc3eeb848118cc1e9e0e85d6044487cb61709b35ef470aaf454ae502bc",
+        "crc32": 2255098258
+      }
     },
     {
       "title": "黄沙金甲",
@@ -384,7 +497,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "21-desert-cavalry"
+      "pair": "21-desert-cavalry",
+      "english": {
+        "title": "Armor in the desert",
+        "caption": "Our armor wears thin in battle.",
+        "path": "image/en/calendar/21-desert-cavalry.png",
+        "frame": "image/en/calendar/21-desert-cavalry.bin",
+        "sha256": "53676d0d47dcc9ba6d64695e375533e0a2337cb4a9bcc5bcbc089fb3991fb961",
+        "crc32": 2318502750
+      }
     },
     {
       "title": "海内知己",
@@ -395,7 +516,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "22-distant-friend"
+      "pair": "22-distant-friend",
+      "english": {
+        "title": "A distant friend",
+        "caption": "Far apart, still neighbors.",
+        "path": "image/en/fullscreen/22-distant-friend.png",
+        "frame": "image/en/fullscreen/22-distant-friend.bin",
+        "sha256": "d79521b8780bc68e7529004bdf6fdde621203cfdf65cec7f2ddbf05c9f07c27b",
+        "crc32": 1182374997
+      }
     },
     {
       "title": "海内知己",
@@ -406,7 +535,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "22-distant-friend"
+      "pair": "22-distant-friend",
+      "english": {
+        "title": "A distant friend",
+        "caption": "Far apart, still neighbors.",
+        "path": "image/en/calendar/22-distant-friend.png",
+        "frame": "image/en/calendar/22-distant-friend.bin",
+        "sha256": "c139e34c08af5b97266d20cc88d62ff3e282f9d9cedc78a2b9ae782edbeed341",
+        "crc32": 2789328
+      }
     },
     {
       "title": "劲竹凌风",
@@ -417,7 +554,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "23-bamboo-in-wind"
+      "pair": "23-bamboo-in-wind",
+      "english": {
+        "title": "Bamboo in the wind",
+        "caption": "Bamboo bends and holds.",
+        "path": "image/en/fullscreen/23-bamboo-in-wind.png",
+        "frame": "image/en/fullscreen/23-bamboo-in-wind.bin",
+        "sha256": "aa3fed7ff97e7d01caa19888cc55012fffaa2422a11617618a5dae6d3dcb7843",
+        "crc32": 3851095654
+      }
     },
     {
       "title": "劲竹凌风",
@@ -428,7 +573,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "23-bamboo-in-wind"
+      "pair": "23-bamboo-in-wind",
+      "english": {
+        "title": "Bamboo in the wind",
+        "caption": "Bamboo bends and holds.",
+        "path": "image/en/calendar/23-bamboo-in-wind.png",
+        "frame": "image/en/calendar/23-bamboo-in-wind.bin",
+        "sha256": "8737707aec06d51304b4faae90bd694ec8596196400bd98a60695df28d5db4c6",
+        "crc32": 2017573164
+      }
     },
     {
       "title": "浮生若梦",
@@ -439,7 +592,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "25-maple-pavilion"
+      "pair": "25-maple-pavilion",
+      "english": {
+        "title": "Life is a dream",
+        "caption": "How brief our joy can be.",
+        "path": "image/en/fullscreen/25-maple-pavilion.png",
+        "frame": "image/en/fullscreen/25-maple-pavilion.bin",
+        "sha256": "5e5d4bdbf53c36a3fed02b987f5836525ba8cae79843cb82673a7f754edd0099",
+        "crc32": 2244203607
+      }
     },
     {
       "title": "浮生若梦",
@@ -450,7 +611,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "25-maple-pavilion"
+      "pair": "25-maple-pavilion",
+      "english": {
+        "title": "Life is a dream",
+        "caption": "How brief our joy can be.",
+        "path": "image/en/calendar/25-maple-pavilion.png",
+        "frame": "image/en/calendar/25-maple-pavilion.bin",
+        "sha256": "f1721d36c8bebb9bd3f51e7804c3cd33802ce5e73be5090cc21a2b71ae27ff2f",
+        "crc32": 3304434771
+      }
     },
     {
       "title": "绝顶凌云",
@@ -461,7 +630,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "26-summit-overlook"
+      "pair": "26-summit-overlook",
+      "english": {
+        "title": "At the summit",
+        "caption": "All peaks lie below me.",
+        "path": "image/en/fullscreen/26-summit-overlook.png",
+        "frame": "image/en/fullscreen/26-summit-overlook.bin",
+        "sha256": "524b8d90e1819f16a5ca3b039ffee0cccf28eb02027175b2f58902f15556494c",
+        "crc32": 3689928693
+      }
     },
     {
       "title": "绝顶凌云",
@@ -472,7 +649,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "26-summit-overlook"
+      "pair": "26-summit-overlook",
+      "english": {
+        "title": "At the summit",
+        "caption": "All peaks lie below me.",
+        "path": "image/en/calendar/26-summit-overlook.png",
+        "frame": "image/en/calendar/26-summit-overlook.bin",
+        "sha256": "473496864ed150c27b06ab2fbd22798eafd42ed21c1c5e0d6b834b03ea4d416d",
+        "crc32": 3770935732
+      }
     },
     {
       "title": "欲穷千里目",
@@ -483,7 +668,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "28-higher-horizons"
+      "pair": "28-higher-horizons",
+      "english": {
+        "title": "A wider horizon",
+        "caption": "Climb for a wider view.",
+        "path": "image/en/fullscreen/28-higher-horizons.png",
+        "frame": "image/en/fullscreen/28-higher-horizons.bin",
+        "sha256": "8814657beed203049c70a9be9fc23fdd1f1b735a84591e9c3bb699e77507d31e",
+        "crc32": 71206221
+      }
     },
     {
       "title": "欲穷千里目",
@@ -494,7 +687,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "28-higher-horizons"
+      "pair": "28-higher-horizons",
+      "english": {
+        "title": "A wider horizon",
+        "caption": "Climb for a wider view.",
+        "path": "image/en/calendar/28-higher-horizons.png",
+        "frame": "image/en/calendar/28-higher-horizons.bin",
+        "sha256": "82e5b4a17f52bb28d25e4e005f91109bf5dfd58f04aed93a3d369a9e17396a4e",
+        "crc32": 1854541229
+      }
     },
     {
       "title": "扶摇九万里",
@@ -505,7 +706,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "29-soaring-eagle"
+      "pair": "29-soaring-eagle",
+      "english": {
+        "title": "The soaring roc",
+        "caption": "The wind lifts the great roc.",
+        "path": "image/en/fullscreen/29-soaring-eagle.png",
+        "frame": "image/en/fullscreen/29-soaring-eagle.bin",
+        "sha256": "650580916fb3cf2ad6e5350d16e600b54096a90df4a1ed688221e60b4459517f",
+        "crc32": 1824665804
+      }
     },
     {
       "title": "扶摇九万里",
@@ -516,7 +725,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "29-soaring-eagle"
+      "pair": "29-soaring-eagle",
+      "english": {
+        "title": "The soaring roc",
+        "caption": "The wind lifts the great roc.",
+        "path": "image/en/calendar/29-soaring-eagle.png",
+        "frame": "image/en/calendar/29-soaring-eagle.bin",
+        "sha256": "bdb89f27dbf857d69eb424206358df12ba2b4cbf2f480e7308bfc245597086e6",
+        "crc32": 1666956058
+      }
     },
     {
       "title": "自强不息",
@@ -527,7 +744,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "30-self-renewal"
+      "pair": "30-self-renewal",
+      "english": {
+        "title": "Self-renewal",
+        "caption": "Strive anew each day.",
+        "path": "image/en/fullscreen/30-self-renewal.png",
+        "frame": "image/en/fullscreen/30-self-renewal.bin",
+        "sha256": "79b85f10eee2f851c5eb71addf4dca050fcc5999b4aaaa415344c3d9c9ca1e4e",
+        "crc32": 814333715
+      }
     },
     {
       "title": "自强不息",
@@ -538,7 +763,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "30-self-renewal"
+      "pair": "30-self-renewal",
+      "english": {
+        "title": "Self-renewal",
+        "caption": "Strive anew each day.",
+        "path": "image/en/calendar/30-self-renewal.png",
+        "frame": "image/en/calendar/30-self-renewal.bin",
+        "sha256": "5cbe5b901249fd9204a440d8a4fa2653e3d5d8f2674fe8e39c706f7bb2e33b75",
+        "crc32": 2720552572
+      }
     },
     {
       "title": "上下求索",
@@ -549,7 +782,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "31-endless-quest"
+      "pair": "31-endless-quest",
+      "english": {
+        "title": "The long search",
+        "caption": "The road is long. I search on.",
+        "path": "image/en/fullscreen/31-endless-quest.png",
+        "frame": "image/en/fullscreen/31-endless-quest.bin",
+        "sha256": "f0df76262a119e576b6753ba78122997da126cc4e6b5123acca6354106bf695b",
+        "crc32": 34742856
+      }
     },
     {
       "title": "上下求索",
@@ -560,7 +801,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "31-endless-quest"
+      "pair": "31-endless-quest",
+      "english": {
+        "title": "The long search",
+        "caption": "The road is long. I search on.",
+        "path": "image/en/calendar/31-endless-quest.png",
+        "frame": "image/en/calendar/31-endless-quest.bin",
+        "sha256": "37df4ab82291647a89bc945679b50d6b5c2e10ffd064cbe43d9877b6faee9a8d",
+        "crc32": 1365981261
+      }
     },
     {
       "title": "任平生",
@@ -571,7 +820,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "32-rainy-riverside"
+      "pair": "32-rainy-riverside",
+      "english": {
+        "title": "Walking in the rain",
+        "caption": "I walk on through the rain.",
+        "path": "image/en/fullscreen/32-rainy-riverside.png",
+        "frame": "image/en/fullscreen/32-rainy-riverside.bin",
+        "sha256": "7ccc3c1b128a5b9d7d758e60c6d3503b5f76b88c6a3fd68d443c308d4ae7bb80",
+        "crc32": 4146701861
+      }
     },
     {
       "title": "任平生",
@@ -582,7 +839,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "32-rainy-riverside"
+      "pair": "32-rainy-riverside",
+      "english": {
+        "title": "Walking in the rain",
+        "caption": "I walk on through the rain.",
+        "path": "image/en/calendar/32-rainy-riverside.png",
+        "frame": "image/en/calendar/32-rainy-riverside.bin",
+        "sha256": "2664cee30c6d9d079fd86ac129b7b1bfccd464282d7e0b12738a677de173eb1d",
+        "crc32": 2934554355
+      }
     },
     {
       "title": "斩楼兰",
@@ -593,7 +858,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "33-loulan-sword"
+      "pair": "33-loulan-sword",
+      "english": {
+        "title": "The sword at Loulan",
+        "caption": "I offer my sword in service.",
+        "path": "image/en/fullscreen/33-loulan-sword.png",
+        "frame": "image/en/fullscreen/33-loulan-sword.bin",
+        "sha256": "b2c7931d6e7adce9ba116c0861b5eb965c358d3adad8b8ab3ff8576b8c4ed2bd",
+        "crc32": 3628372402
+      }
     },
     {
       "title": "斩楼兰",
@@ -604,7 +877,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "33-loulan-sword"
+      "pair": "33-loulan-sword",
+      "english": {
+        "title": "The sword at Loulan",
+        "caption": "I offer my sword in service.",
+        "path": "image/en/calendar/33-loulan-sword.png",
+        "frame": "image/en/calendar/33-loulan-sword.bin",
+        "sha256": "672d4a054f481b820368ee2bebe22d008cd30ee344b616a55e29c8bd552227f7",
+        "crc32": 345791656
+      }
     },
     {
       "title": "射天狼",
@@ -615,7 +896,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "34-celestial-archer"
+      "pair": "34-celestial-archer",
+      "english": {
+        "title": "The celestial archer",
+        "caption": "My bow curves like the moon.",
+        "path": "image/en/fullscreen/34-celestial-archer.png",
+        "frame": "image/en/fullscreen/34-celestial-archer.bin",
+        "sha256": "8d5f722d1ada537e2d483cb5f731c98fd41f4b14c229090eb9762fd94ea71fda",
+        "crc32": 2178586281
+      }
     },
     {
       "title": "射天狼",
@@ -626,7 +915,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "34-celestial-archer"
+      "pair": "34-celestial-archer",
+      "english": {
+        "title": "The celestial archer",
+        "caption": "My bow curves like the moon.",
+        "path": "image/en/calendar/34-celestial-archer.png",
+        "frame": "image/en/calendar/34-celestial-archer.bin",
+        "sha256": "01b603e3460e7667239537ed4856b3250c6d2ddc96a15926adbb8c123b7b987d",
+        "crc32": 3025417732
+      }
     },
     {
       "title": "挑灯看剑",
@@ -637,7 +934,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "35-lamplit-sword"
+      "pair": "35-lamplit-sword",
+      "english": {
+        "title": "Sword by lamplight",
+        "caption": "By lamplight I study my sword.",
+        "path": "image/en/fullscreen/35-lamplit-sword.png",
+        "frame": "image/en/fullscreen/35-lamplit-sword.bin",
+        "sha256": "f5cf3560451c62b8206380dc5c58c95984aa3570603a5b45a685277036b18060",
+        "crc32": 2870658259
+      }
     },
     {
       "title": "挑灯看剑",
@@ -648,7 +953,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "35-lamplit-sword"
+      "pair": "35-lamplit-sword",
+      "english": {
+        "title": "Sword by lamplight",
+        "caption": "By lamplight I study my sword.",
+        "path": "image/en/calendar/35-lamplit-sword.png",
+        "frame": "image/en/calendar/35-lamplit-sword.bin",
+        "sha256": "4db910eba9a5a5f2b2e6c103fd79c7103d61e37f2525e8b9cce44a93289def01",
+        "crc32": 4236335319
+      }
     },
     {
       "title": "莫愁前路",
@@ -659,7 +972,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "36-fearless-road"
+      "pair": "36-fearless-road",
+      "english": {
+        "title": "The road ahead",
+        "caption": "Friends await on the road.",
+        "path": "image/en/fullscreen/36-fearless-road.png",
+        "frame": "image/en/fullscreen/36-fearless-road.bin",
+        "sha256": "98fdd0249fe97cb3d7f57981490bc47ddb4ec32936875741897b3dbd9cb4a899",
+        "crc32": 1628668734
+      }
     },
     {
       "title": "莫愁前路",
@@ -670,7 +991,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "36-fearless-road"
+      "pair": "36-fearless-road",
+      "english": {
+        "title": "The road ahead",
+        "caption": "Friends await on the road.",
+        "path": "image/en/calendar/36-fearless-road.png",
+        "frame": "image/en/calendar/36-fearless-road.bin",
+        "sha256": "171921537410ced7991e16178cf47494d3d34a904c36318585f74e13e88d3116",
+        "crc32": 1825607527
+      }
     },
     {
       "title": "春风得意",
@@ -681,7 +1010,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "37-spring-triumph"
+      "pair": "37-spring-triumph",
+      "english": {
+        "title": "Spring in Chang'an",
+        "caption": "I see the city's blooms today.",
+        "path": "image/en/fullscreen/37-spring-triumph.png",
+        "frame": "image/en/fullscreen/37-spring-triumph.bin",
+        "sha256": "6873d8cca859af7d7658a5c22007ec2d0f69d446a5d9bfb6c53811519f33d486",
+        "crc32": 3487280954
+      }
     },
     {
       "title": "春风得意",
@@ -692,7 +1029,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "37-spring-triumph"
+      "pair": "37-spring-triumph",
+      "english": {
+        "title": "Spring in Chang'an",
+        "caption": "I see the city's blooms today.",
+        "path": "image/en/calendar/37-spring-triumph.png",
+        "frame": "image/en/calendar/37-spring-triumph.bin",
+        "sha256": "09b7f6a80c0c1f2e0ae813a442e5cb188d07b7a7b5ce5927d40cf951767420f9",
+        "crc32": 2798593214
+      }
     },
     {
       "title": "千淘万漉",
@@ -703,7 +1048,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "38-golden-sands"
+      "pair": "38-golden-sands",
+      "english": {
+        "title": "Gold in the sand",
+        "caption": "When sand is gone, gold stays.",
+        "path": "image/en/fullscreen/38-golden-sands.png",
+        "frame": "image/en/fullscreen/38-golden-sands.bin",
+        "sha256": "3b3f7ccca00b649e9c5e73d488b2c0ce82b0ac4e995d684c6036be41bef4a866",
+        "crc32": 2152282761
+      }
     },
     {
       "title": "千淘万漉",
@@ -714,7 +1067,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "38-golden-sands"
+      "pair": "38-golden-sands",
+      "english": {
+        "title": "Gold in the sand",
+        "caption": "When sand is gone, gold stays.",
+        "path": "image/en/calendar/38-golden-sands.png",
+        "frame": "image/en/calendar/38-golden-sands.bin",
+        "sha256": "3d606c8579796b2322c28360a444d3902574c2e8d11ba9540614ff41f3132a09",
+        "crc32": 1979067367
+      }
     },
     {
       "title": "青云之志",
@@ -725,7 +1086,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "39-lofty-ambition"
+      "pair": "39-lofty-ambition",
+      "english": {
+        "title": "High ambitions",
+        "caption": "I was born for greater things.",
+        "path": "image/en/fullscreen/39-lofty-ambition.png",
+        "frame": "image/en/fullscreen/39-lofty-ambition.bin",
+        "sha256": "126378b7a11cdf08fcf5511fbd764da130a4943376b90f9d999284ab21b4b4fa",
+        "crc32": 2795620016
+      }
     },
     {
       "title": "青云之志",
@@ -736,7 +1105,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "39-lofty-ambition"
+      "pair": "39-lofty-ambition",
+      "english": {
+        "title": "High ambitions",
+        "caption": "I was born for greater things.",
+        "path": "image/en/calendar/39-lofty-ambition.png",
+        "frame": "image/en/calendar/39-lofty-ambition.bin",
+        "sha256": "2fb1a93d3478b3a1e30b490bae33f63192bb7d57fdbd08ace31ad5d612deea6b",
+        "crc32": 3501703937
+      }
     },
     {
       "title": "诗酒年华",
@@ -747,7 +1124,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "40-poetry-and-wine"
+      "pair": "40-poetry-and-wine",
+      "english": {
+        "title": "Poetry and wine",
+        "caption": "Brew new tea over fresh fire.",
+        "path": "image/en/fullscreen/40-poetry-and-wine.png",
+        "frame": "image/en/fullscreen/40-poetry-and-wine.bin",
+        "sha256": "de5c4f6cd5b78ca19894052f5dd245d892540bd439903b2cf7cd65d81df31744",
+        "crc32": 1730579089
+      }
     },
     {
       "title": "诗酒年华",
@@ -758,7 +1143,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "40-poetry-and-wine"
+      "pair": "40-poetry-and-wine",
+      "english": {
+        "title": "Poetry and wine",
+        "caption": "Brew new tea over fresh fire.",
+        "path": "image/en/calendar/40-poetry-and-wine.png",
+        "frame": "image/en/calendar/40-poetry-and-wine.bin",
+        "sha256": "eb33351be0e0470eaf082cb14469bf8f1b0d8c35546c4de1a8baa22bfd351e8a",
+        "crc32": 2319129284
+      }
     },
     {
       "title": "鹏程万里",
@@ -769,7 +1162,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "41-promising-journey"
+      "pair": "41-promising-journey",
+      "english": {
+        "title": "A scholar's journey",
+        "caption": "With book and sword, I go.",
+        "path": "image/en/fullscreen/41-promising-journey.png",
+        "frame": "image/en/fullscreen/41-promising-journey.bin",
+        "sha256": "93f9f79ccc59d3bfdcc101ff608cea483a2c47731a3c89a094e22b47727a1b6e",
+        "crc32": 1680511693
+      }
     },
     {
       "title": "鹏程万里",
@@ -780,7 +1181,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "41-promising-journey"
+      "pair": "41-promising-journey",
+      "english": {
+        "title": "A scholar's journey",
+        "caption": "With book and sword, I go.",
+        "path": "image/en/calendar/41-promising-journey.png",
+        "frame": "image/en/calendar/41-promising-journey.bin",
+        "sha256": "c2bfe0202eb89c95cf89f83891165cc699e2e97fe8d9d4cbdd1e24d0a12c9779",
+        "crc32": 3363335954
+      }
     },
     {
       "title": "报国丹心",
@@ -791,7 +1200,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "42-patriotic-heart"
+      "pair": "42-patriotic-heart",
+      "english": {
+        "title": "A loyal heart",
+        "caption": "I live to serve my country.",
+        "path": "image/en/fullscreen/42-patriotic-heart.png",
+        "frame": "image/en/fullscreen/42-patriotic-heart.bin",
+        "sha256": "e736fb98a9ef4c159f4d8b6932a1c40fce12e667db71c9e4e44ae0cac54200f2",
+        "crc32": 3042642748
+      }
     },
     {
       "title": "报国丹心",
@@ -802,7 +1219,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "42-patriotic-heart"
+      "pair": "42-patriotic-heart",
+      "english": {
+        "title": "A loyal heart",
+        "caption": "I live to serve my country.",
+        "path": "image/en/calendar/42-patriotic-heart.png",
+        "frame": "image/en/calendar/42-patriotic-heart.bin",
+        "sha256": "8c57622aeff0da66c34215dc26684dadd9abda5a01ed9334fc0e93c2e3bb0e06",
+        "crc32": 1653889556
+      }
     },
     {
       "title": "少年壮气",
@@ -813,7 +1238,15 @@
       "layout": "fullscreen",
       "width": 250,
       "height": 122,
-      "pair": "43-youthful-spirit"
+      "pair": "43-youthful-spirit",
+      "english": {
+        "title": "Youthful spirit",
+        "caption": "My courage will have its day.",
+        "path": "image/en/fullscreen/43-youthful-spirit.png",
+        "frame": "image/en/fullscreen/43-youthful-spirit.bin",
+        "sha256": "1ba5d2b2c0a0ccad089022c2732ad3ee705aff80fcda1bf487ccb5cf21c3e0ab",
+        "crc32": 1375651977
+      }
     },
     {
       "title": "少年壮气",
@@ -824,7 +1257,15 @@
       "layout": "calendar",
       "width": 174,
       "height": 122,
-      "pair": "43-youthful-spirit"
+      "pair": "43-youthful-spirit",
+      "english": {
+        "title": "Youthful spirit",
+        "caption": "My courage will have its day.",
+        "path": "image/en/calendar/43-youthful-spirit.png",
+        "frame": "image/en/calendar/43-youthful-spirit.bin",
+        "sha256": "0125ef9ef2aa503b28883c01289360977f1aeb7762929586bf06318a83ff83dd",
+        "crc32": 592051389
+      }
     }
   ],
   "default_clock": {

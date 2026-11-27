@@ -1,6 +1,7 @@
 "use strict";
+const localeContext = require("./locale-context.cjs");
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
-const source=fs.readFileSync(path.join(__dirname,"../gallery.js"),"utf8"),context=vm.createContext({});
+const source=fs.readFileSync(path.join(__dirname,"../gallery.js"),"utf8"),context=localeContext({});
 const crypto=require("node:crypto");
 vm.runInContext(source.slice(source.indexOf("function deviceAlbumSlots("),source.indexOf("function albumPayload(")),context);
 test("device slot inventory reflects the last committed playlist and keeps staging separate",()=>{

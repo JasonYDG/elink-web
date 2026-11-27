@@ -47,3 +47,8 @@ dialog{border:1px solid var(--border);border-radius:8px;padding:24px;max-width:m
 .device-card{align-self:start}.device-thumbnail.is-empty{min-height:0;padding:6px 0}.device-thumbnail img[hidden]{display:none}.device-card details>small{display:block;white-space:pre-line;margin-top:6px;overflow-wrap:anywhere}
 
 .device-card .firmware-upgrade{display:block;color:var(--accent-1);font-size:13px;line-height:1.5;overflow-wrap:anywhere}.device-card .firmware-upgrade[hidden]{display:none}
+
+#console-language{width:auto;min-height:44px;margin:0;padding:6px 10px}
+:lang(en) .image-choice[aria-pressed=true] span::after{content:" · Selected"}
+.image-choice small{display:block;line-height:1.4;color:var(--fg-2)}
+.header-actions{flex-wrap:wrap}

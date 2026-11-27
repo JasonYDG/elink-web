@@ -1,4 +1,5 @@
 "use strict";
+const localeContext = require("./locale-context.cjs");
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),crypto=require("node:crypto");
 const P=require("../protocol.js"),root=path.join(__dirname,".."),source=fs.readFileSync(path.join(root,"render.js"),"utf8"),fixtures=require("./text-font-fixtures.json");
 
@@ -9,7 +10,7 @@ function harness(changeResponse){
         const ctx={fillStyle:"black",fillRect(x,y,w,h){pixels??=new Uint8ClampedArray(c.width*c.height*4);const color=colors[this.fillStyle];assert.ok(color);for(let yy=Math.max(0,y);yy<Math.min(c.height,y+h);yy++)for(let xx=Math.max(0,x);xx<Math.min(c.width,x+w);xx++)pixels.set(color,(yy*c.width+xx)*4);},getImageData(){return {data:pixels};},putImageData(im){pixels=im.data.slice();},drawImage(im){pixels=im.data.slice();},fillText(){throw Error("Browser text must not be used");},measureText(){throw Error("Browser text must not be measured");}};
         c.getContext=()=>ctx;c.toDataURL=()=>"data:image/png;base64,"+Buffer.from(pixels).toString("base64");return c;
     }
-    const context=vm.createContext({ELinkProtocol:P,Uint8Array,Uint8ClampedArray,DataView,ImageData:class{constructor(data){this.data=data;}},Image:class{set src(value){this.data=Uint8ClampedArray.from(Buffer.from(value.split(",")[1],"base64"));this.naturalWidth=this.width=250;this.naturalHeight=this.height=122;queueMicrotask(()=>this.onload());}},document:{createElement:canvas},fetch:async url=>{requests.push(url);const file=path.join(root,url.split("?")[0]),data=fs.readFileSync(file),response={ok:true,json:async()=>JSON.parse(data),arrayBuffer:async()=>Uint8Array.from(data).buffer};return changeResponse?.(url,response,requests)||response;}});
+    const context=localeContext({ELinkProtocol:P,Uint8Array,Uint8ClampedArray,DataView,ImageData:class{constructor(data){this.data=data;}},Image:class{set src(value){this.data=Uint8ClampedArray.from(Buffer.from(value.split(",")[1],"base64"));this.naturalWidth=this.width=250;this.naturalHeight=this.height=122;queueMicrotask(()=>this.onload());}},document:{createElement:canvas},fetch:async url=>{requests.push(url);const file=path.join(root,url.split("?")[0]),data=fs.readFileSync(file),response={ok:true,json:async()=>JSON.parse(data),arrayBuffer:async()=>Uint8Array.from(data).buffer};return changeResponse?.(url,response,requests)||response;}});
     return {renderer:vm.runInContext(source+"\nELinkRenderer;",context),requests};
 }
 
@@ -62,4 +63,21 @@ test("large red reminders use fixed32px bitmap rows without shrink or cropping",
     await assert.rejects(renderer.render({...spec,body:spec.body+"哦"}),/12字/);
     await assert.rejects(renderer.render({...spec,body:"一二三四五六七\n八"}),/每行/);
     const meta=await renderer.metadata("喝水",{led_blink:true,large_red:true});assert.equal(meta[2],1);assert.equal(meta[156],165);assert.equal(P.view(meta).getUint32(152,true),P.crc32(meta.subarray(0,152)));
+});
+
+test("English photo sidebar matches native firmware pixels on leap, solar-term and year boundaries",async()=>{
+    const {renderer}=harness();
+    const firmwareHashes={
+        "2025-07-29": "35bb4bc6d2dc283d7c3ba3f720668bd0db0bed01f5e4cc93cdd2e2944b8873b9",
+        "2026-11-22": "10f69398f43eb463bbc388186e348aaf9bf09913fd325f9c8c8c81809535254b",
+        "2026-11-27": "8e2e144fa4efa3e5cf009c861fa30733451925b93a8712abd793a972ba732e12",
+        "2026-12-31": "54305e486fc356615020c002c202f422894ad326ef104500c19c772880eb979a",
+        "2027-01-01": "026090dfb4985d6ea317a57119a751fde6d5ca16b59e5a6eb38b19143d28e564"
+};
+    for(const [day,expected] of Object.entries(firmwareHashes)){
+        const [year,month,date]=day.split("-").map(Number);
+        const frame=await renderer.dateColumn("local",new Date(year,month-1,date,12),"en");
+        const hash=crypto.createHash("sha256").update(frame.subarray(0,1216)).update(frame.subarray(4000,5216)).digest("hex");
+        assert.equal(hash,expected,day);
+    }
 });

@@ -6,7 +6,7 @@ function workspace(){return {format:"elink-web",schema:1,devices:[{address,name:
 async function harness(initial=workspace(),execute=async()=>({})){
     const saved=new Map([["current",structuredClone(initial)]]);
     const db={transaction(){const t={};t.objectStore=()=>({get(key){const r={};queueMicrotask(()=>{r.result=structuredClone(saved.get(key));r.onsuccess();});return r;},put(value,key){saved.set(key,structuredClone(value));queueMicrotask(()=>t.oncomplete?.());}});return t;}};
-    const context=vm.createContext({ELinkProtocol:P,ELinkRenderer:{png:()=>"canonical-png",render:async spec=>{const b=spec.test_frame||frame;return {frame:P.bytes64(b),sha256:await P.sha256(b),png:"canonical-png"};}},ELinkBLE:{execute},console,crypto,structuredClone,Uint32Array,Promise,Error,Date,Math,JSON,Set,Map,Object,Array,Number,String,URL,Blob,setTimeout,window:{isSecureContext:true,addEventListener(){}},location:{href:"https://example.test/elink-web/"},navigator:{locks:{request:async(name,options,handler)=>handler({name})}},indexedDB:{open(){const r={};queueMicrotask(()=>{r.result=db;r.onsuccess();});return r;}},fetch:async url=>String(url).endsWith(".bin")?{ok:true,arrayBuffer:async()=>Uint8Array.from(fs.readFileSync(path.join(root,url))).buffer}:{json:async()=>JSON.parse(fs.readFileSync(path.join(root,"config.json"),"utf8"))},portable:{address,device:{gatt:{connected:true}}}});
+    const context=require("./locale-context.cjs")({ELinkProtocol:P,ELinkRenderer:{png:()=>"canonical-png",render:async spec=>{const b=spec.test_frame||frame;return {frame:P.bytes64(b),sha256:await P.sha256(b),png:"canonical-png"};}},ELinkBLE:{execute},console,crypto,structuredClone,Uint32Array,Promise,Error,Date,Math,JSON,Set,Map,Object,Array,Number,String,URL,Blob,setTimeout,window:{isSecureContext:true,addEventListener(){}},location:{href:"https://example.test/elink-web/"},navigator:{locks:{request:async(name,options,handler)=>handler({name})}},indexedDB:{open(){const r={};queueMicrotask(()=>{r.result=db;r.onsuccess();});return r;}},fetch:async url=>String(url).endsWith(".bin")?{ok:true,arrayBuffer:async()=>Uint8Array.from(fs.readFileSync(path.join(root,url))).buffer}:{json:async()=>JSON.parse(fs.readFileSync(path.join(root,"config.json"),"utf8"))},portable:{address,device:{gatt:{connected:true}}}});
     vm.runInContext(fs.readFileSync(path.join(root,"local.js"),"utf8"),context);const local=vm.runInContext("ELinkLocal",context);await local.ready;return {local,saved,context};
 }
 test("queued image stays immutable after editing and deleting its template",async()=>{
@@ -18,7 +18,7 @@ test("queued image stays immutable after editing and deleting its template",asyn
 
 test("upgrading the web app preserves records and requests a fresh capability read",async()=>{
     const w=workspace();w.devices[0].state={protocol:1,firmware_id:"fde89808",display_mode:8,display_generation:2};const h=await harness(w);
-    assert.equal(h.local.device(address).state.firmware_id,"fde89808");assert.equal(h.local.device(address).state.capabilities_stale,true);assert.equal(h.saved.get("current").app_version,"1.1.36");
+    assert.equal(h.local.device(address).state.firmware_id,"fde89808");assert.equal(h.local.device(address).state.capabilities_stale,true);assert.equal(h.saved.get("current").app_version,JSON.parse(fs.readFileSync(path.join(root,"config.json"))).version);
     await h.local.updateState(address,{protocol:1,firmware_id:"fde89808",photo_calendar_wide:true});assert.equal(h.local.device(address).state.capabilities_stale,undefined);
 });
 
@@ -180,4 +180,17 @@ test("large red length rejection preserves existing jobs and reminders; mode fla
     const before=JSON.stringify(local.summary().reminders);await assert.rejects(local.api("/api/reminders",base),/12字/);assert.equal(JSON.stringify(local.summary().reminders),before);
     await local.api("/api/reminders",{...base,body:"按时吃药",options:{large_red:true,led_blink:true}});
     assert.equal(JSON.parse(local.summary().reminders[0].options).led_blink,true);
+});
+
+test("English and Chinese poetry keep distinct verified pixels through saving and publishing",async()=>{
+    const h=await harness(),config=JSON.parse(fs.readFileSync(path.join(root,"config.json")));
+    const art=config.gallery.find(item=>item.layout==="fullscreen" && item.english?.caption);
+    const zh=await h.local.api("/api/builtin",{path:art.path});
+    const en=await h.local.api("/api/builtin",{path:art.english.path});
+    assert.notEqual(zh.id,en.id);
+    const repeated=await h.local.api("/api/builtin",{path:art.english.path});
+    assert.equal(repeated.id,en.id);
+    const sent=await h.local.api("/api/jobs",{address,action:"publish",payload:{template_id:en.id}});
+    const frame=P.decode64(h.local.job(sent.id).payload.frame);
+    assert.deepEqual(frame,Uint8Array.from(fs.readFileSync(path.join(root,art.english.frame))));
 });

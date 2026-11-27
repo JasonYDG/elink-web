@@ -56,25 +56,25 @@ const ELinkRenderer = (() => {
             if(crop.mode==="stretch")ctx.drawImage(rotated,0,0,250,122);else{const scale=(crop.mode==="cover"?Math.max:Math.min)(250/rotated.width,122/rotated.height)*zoom,w=rotated.width*scale,h=rotated.height*scale;ctx.drawImage(rotated,(250-w)/2+x*Math.max(0,(w-250)/2),(122-h)/2+y*Math.max(0,(h-122)/2),w,h);}
             return result(c);
         }
-        const now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-"),time=[now.getHours(),now.getMinutes()].map(n=>String(n).padStart(2,"0")).join(":"),fields={"{date}":date,"{time}":time,"{weekday}":"星期"+"日一二三四五六"[now.getDay()]};
+        const now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-"),time=[now.getHours(),now.getMinutes()].map(n=>String(n).padStart(2,"0")).join(":"),fields={"{date}":date,"{time}":time,"{weekday}":new Intl.DateTimeFormat(ELinkI18n.language,{weekday:"long"}).format(now)};
         const value=key=>Object.entries(fields).reduce((s,[a,b])=>s.replaceAll(a,b),String(spec[key]??"")),red=spec.red===false?"black":"#be0000",kind=spec.kind||"notice";
         if(kind==="notice"&&spec.large_red){
             const lines=P.reminderLines(spec.title,spec.body);await statusIcon(ctx,percent);
-            await paint(ctx,"任务提醒",8,7,18,"black",4,168,30);
+            await paint(ctx,ui("任务提醒"),8,7,18,"black",12,168,30);
             for(let i=0;i<lines.length;i++){
                 const m=await mask(lines[i],32),x=Math.floor((250-m.width)/2),y=lines.length===1?57:40+i*38;
                 if(m.width>234)throw Error("大红字超出屏幕宽度");ctx.fillStyle="#be0000";
                 for(let yy=0;yy<32;yy++)for(let xx=0;xx<m.width;xx++)if(m.bits[yy*m.width+xx])ctx.fillRect(x+xx,y+yy,1,1);
             }
         }else if(kind==="notice"){
-            await paint(ctx,value("title")||"电子标签",8,7,24,red,18,168,34);await statusIcon(ctx,percent);ctx.fillStyle="black";ctx.fillRect(8,35,234,1);
-            const lines=(value("body")||"欢迎使用").split(/\r?\n/).slice(0,2);for(let i=0;i<lines.length;i++)await paint(ctx,lines[i],8,45+i*26,lines.length>1?24:32,"black",18);await paint(ctx,value("footer"),8,104,18,"black",26);
+            await paint(ctx,value("title")||ui("电子标签"),8,7,24,red,18,168,34);await statusIcon(ctx,percent);ctx.fillStyle="black";ctx.fillRect(8,35,234,1);
+            const lines=(value("body")||ui("欢迎使用")).split(/\r?\n/).slice(0,2);for(let i=0;i<lines.length;i++)await paint(ctx,lines[i],8,45+i*26,lines.length>1?24:32,"black",18);await paint(ctx,value("footer"),8,104,18,"black",26);
         }else if(kind==="meeting"){
-            await paint(ctx,value("title")||"会议室",6,3,16,"black",18);ctx.fillStyle=spec.occupied?red:"black";ctx.fillRect(6,29,239,38);await paint(ctx,spec.occupied?"使用中":"可使用",14,33,24,"white");await paint(ctx,value("body").split(/\r?\n/)[0],6,69,16,"black",26);await paint(ctx,value("footer"),6,104,16,"black",26);
+            await paint(ctx,value("title")||ui("会议室"),6,3,16,"black",18);ctx.fillStyle=spec.occupied?red:"black";ctx.fillRect(6,29,239,38);await paint(ctx,spec.occupied?ui("使用中"):ui("可使用"),14,33,24,"white");await paint(ctx,value("body").split(/\r?\n/)[0],6,69,16,"black",26);await paint(ctx,value("footer"),6,104,16,"black",26);
         }else if(kind==="calendar"){
-            await paint(ctx,value("title")||"今日安排",6,1,24,red,18);const lines=value("body").split(/\r?\n/).slice(0,3);for(let i=0;i<lines.length;i++)await paint(ctx,lines[i],6,29+i*22,18,"black",22);await paint(ctx,value("footer"),6,105,16,"black",26);
+            await paint(ctx,value("title")||ui("今日安排"),6,1,24,red,18);const lines=value("body").split(/\r?\n/).slice(0,3);for(let i=0;i<lines.length;i++)await paint(ctx,lines[i],6,29+i*22,18,"black",22);await paint(ctx,value("footer"),6,105,16,"black",26);
         }else if(kind==="clock"){
-            const text=value("body");if(!/^\d{1,2}:\d{2}$/.test(text)||+text.split(":")[0]>23||+text.split(":")[1]>59)throw Error("时钟时间须为 HH:MM");await paint(ctx,value("title")||"日期",6,0,17,"black",28);await paint(ctx,text,8,19,64,"black",5);await paint(ctx,value("footer"),6,99,16,"black",30);
+            const text=value("body");if(!/^\d{1,2}:\d{2}$/.test(text)||+text.split(":")[0]>23||+text.split(":")[1]>59)throw Error("时钟时间须为 HH:MM");await paint(ctx,value("title")||ui("日期"),6,0,17,"black",28);await paint(ctx,text,8,19,64,"black",5);await paint(ctx,value("footer"),6,99,16,"black",30);
         }else throw Error("未知模板类型");return result(c);
     }
     async function metadata(title,options,large=false){
@@ -84,14 +84,31 @@ const ELinkRenderer = (() => {
         for(let y=0;y<height;y++)for(let x=0;x<Math.min(width,m.width);x++)if(m.bits[y*m.width+x])b[8+y*stride+(x>>3)]|=128>>(x&7);P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;
     }
     async function noticeBattery(encoded,percent){const c=canvas(),ctx=c.getContext("2d");ctx.drawImage(await image(encoded),0,0);ctx.fillStyle="white";ctx.fillRect(176,8,74,15);await statusIcon(ctx,percent);return result(c);}
-    let calendarGlyphs, photoDays;
-    async function dateColumn(zone="local",now=new Date()){
+    let calendarGlyphs, photoDays, englishCalendar;
+    function englishLabel(ctx,art,center,y,text,scale=1,color="black"){
+        const width=Array.from(text,ch=>ch===" "?3:6).reduce((a,b)=>a+b,0);
+        let x=center-Math.floor((width-1)*scale/2);
+        ctx.fillStyle=color;
+        for(const ch of text){
+            if(ch===" "){x+=3*scale;continue;}
+            const columns=art.columns[art.alphabet.indexOf(ch)].match(/../g);
+            for(const column of columns){
+                const bits=parseInt(column,16);
+                for(let row=0;row<7;row++)if(bits&(1<<row))ctx.fillRect(x,y+row*scale,scale,scale);
+                x+=scale;
+            }
+            x+=scale;
+        }
+    }
+    async function dateColumn(zone="local",now=new Date(),language="zh-CN"){
         calendarGlyphs??=fetch("fonts/calendar-glyphs.json?v=wqy-1.5.33").then(r=>{if(!r.ok)throw Error("日历字体加载失败");return r.json();}).catch(e=>{calendarGlyphs=null;throw e;});
         photoDays??=fetch("fonts/simhei-photo-days.json?v=1.5.35").then(r=>{if(!r.ok)throw Error("图片日历日期加载失败");return r.json();}).catch(e=>{photoDays=null;throw e;});
-        const [glyphs,art]=await Promise.all([calendarGlyphs,photoDays]);
+        if(language==="en")englishCalendar??=fetch("fonts/calendar-en.json?v=1.5.36").then(r=>{if(!r.ok)throw Error("Calendar labels could not be loaded");return r.json();}).catch(e=>{englishCalendar=null;throw e;});
+        const [glyphs,art,en]=await Promise.all([calendarGlyphs,photoDays,language==="en"?englishCalendar:null]);
         const t=P.wall(zone,now),c=canvas(),ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,250,122);
         function draw(text,size,y,x,color="black"){const cells=Array.from(text,ch=>glyphs[size][ch]);if(cells.some(g=>!g))throw Error("日历字符缺失");const width=cells.reduce((n,g)=>n+g.width,0);x??=212-Math.floor(width/2);ctx.fillStyle=color;for(const g of cells){for(let yy=0;yy<size;yy++)for(let xx=0;xx<g.width;xx++)if(g.bits[yy*g.width+xx]==="1")ctx.fillRect(x+xx,y+yy,1,1);x+=g.width;}return width;}
-        draw(t.year+"/"+String(t.month).padStart(2,"0"),12,2);ctx.fillStyle="#be0000";
+        if(en)englishLabel(ctx,en,212,5,en.months[t.month-1]+" "+t.year);
+        else draw(t.year+"/"+String(t.month).padStart(2,"0"),12,2);ctx.fillStyle="#be0000";
         for(const [index,x,y] of art.days[t.day-1]){
             const {w,h,bits}=art.sprites[index],stride=Math.ceil(w/8);
             const bytes=Uint8Array.from(bits.match(/../g),pair=>parseInt(pair,16));
@@ -99,13 +116,21 @@ const ELinkRenderer = (() => {
                 if(bytes[row*stride+(col>>3)]&(128>>(col%8)))ctx.fillRect(x+col,y+row,1,1);
         }
         ctx.fillStyle="black";ctx.fillRect(174,58,76,20);
-        draw("星期"+"日一二三四五六"[t.weekday],18,60,185,"white");
+        if(en)englishLabel(ctx,en,212,61,en.weekdays[t.weekday],2,"white");
+        else draw("星期"+"日一二三四五六"[t.weekday],18,60,185,"white");
         const [,m,n]=P.lunar(t.year,t.month,t.day),label=({10:"初十",20:"二十",30:"三十"})[n]||((n<10?"初":n<20?"十":"廿")+"一二三四五六七八九"[n%10-1]);
-        draw((m&128?"闰":"")+"正二三四五六七八九十冬腊"[m&127]+"月"+label,m&128?12:18,81);
+        if(en)englishLabel(ctx,en,212,82,(m&128?"LEAP ":"LUNAR ")+String((m&127)+1).padStart(2,"0")+"/"+String(n).padStart(2,"0"));
+        else draw((m&128?"闰":"")+"正二三四五六七八九十冬腊"[m&127]+"月"+label,m&128?12:18,81);
         const terms="小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至".split(" "),seconds=[0,1272283,2547462,3828568,5117483,6416376,7726093,9047327,10379235,11721860,13072410,14428379,15787551,17145937,18501082,19850188,21190911,22520708,23839844,25146961,26443845,27730671,29010666,30284551];
         const today=Date.UTC(t.year,t.month-1,t.day);let found;
-        for(const year of [t.year,t.year+1]){const yy=year-2020,leap=yy?Math.floor((yy-1)/4)+1:0;for(let i=0;i<24;i++){const day=Math.floor((451804+20950*yy-leap*86400+seconds[i])/86400),days=Math.round((Date.UTC(year,0,1)+day*86400000-today)/86400000);if(days>=0){found=[terms[i],days?days+"天后":"今日"];break;}}if(found)break;}
-        const [name,countdown]=found,width=Array.from(countdown,ch=>glyphs[12][ch].width).reduce((a,b)=>a+b,0),x=212-Math.floor((36+width)/2);draw(name,18,101,x,"#be0000");draw(countdown,12,106,x+36);
+        for(const year of [t.year,t.year+1]){const yy=year-2020,leap=yy?Math.floor((yy-1)/4)+1:0;for(let i=0;i<24;i++){const day=Math.floor((451804+20950*yy-leap*86400+seconds[i])/86400),days=Math.round((Date.UTC(year,0,1)+day*86400000-today)/86400000);if(days>=0){found=[i,days];break;}}if(found)break;}
+        const [index,days]=found;
+        if(en){
+            englishLabel(ctx,en,212,96,en.terms[index],1,"#be0000");
+            englishLabel(ctx,en,212,109,days?"IN "+days+(days===1?" DAY":" DAYS"):"TODAY");
+            return P.quantize(ctx.getImageData(0,0,250,122).data).frame;
+        }
+        const name=terms[index],countdown=days?days+"天后":"今日",width=Array.from(countdown,ch=>glyphs[12][ch].width).reduce((a,b)=>a+b,0),x=212-Math.floor((36+width)/2);draw(name,18,101,x,"#be0000");draw(countdown,12,106,x+36);
         return P.quantize(ctx.getImageData(0,0,250,122).data).frame;
     }
     return {render,png,metadata,noticeBattery,font,dateColumn};

@@ -1,4 +1,8 @@
-# ELINK Web 1.1.36
+# ELINK Web 1.1.38
+
+The console opens in English. Use the language selector in the header to switch to 简体中文. This browser remembers the selection. Both gallery formats include 35 designs. The 23 poetry designs retain the Chinese calligraphy and carry an English gloss in their native pixels. The English calendar defaults to the offline large-date layout (black digits on firmware 1.5.29+, red digits on 1.5.31+). With firmware 1.5.36, the month grid and photo-calendar sidebar use the console language when applied to a screen. Calendar albums keep that choice offline, including after a restart.
+
+## Web 1.1.36
 
 固件 **1.5.35** 更新了图片日历。图片日历的大红色日期使用 SimHei 黑体，星期行上移 2 像素并使用黑底白字，底部节气名为红色。[打开控制台](https://jasonydg.github.io/elink-web/?v=1.1.36) · [查看原始像素预览](https://jasonydg.github.io/elink-web/page-photo-calendar.png?v=1.5.35)
 
