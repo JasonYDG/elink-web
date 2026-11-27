@@ -1,15 +1,15 @@
 "use strict";
-const portable={device:null,address:"",session:"",connecting:null,paused:sessionStorage.getItem("elink-paused")==="1",retryAfter:0};
+const portable={device:null,address:"",session:"",connecting:null,paused:sessionStorage.getItem("elink-paused")==="1",reconnect:false,retryAfter:0};
 const ELinkBLE = (() => {
     const P=ELinkProtocol,L=ELinkLocal,sleep=ms=>new Promise(r=>setTimeout(r,ms));
-    let control,volts,caps={},battery={},working=false,closing="",imagePayload=null,lastActivity=0;const knownDevices=new Map();
+    let control,volts,caps={},battery={},working=false,closing="",imagePayload=null;const knownDevices=new Map();
     async function bounded(promise,label,ms=8000,device=portable.device){let timer,expired=false;try{return await Promise.race([promise.then(value=>{if(expired)device?.gatt.disconnect();return value;}),new Promise((_,reject)=>timer=setTimeout(()=>{expired=true;device?.gatt.disconnect();const e=Error(label+"超时，已断开蓝牙以停止旧命令");e.connection=e.timeout=true;reject(e);},ms))]);}finally{clearTimeout(timer);}}
     async function channels(device){const service=await bounded(device.gatt.getPrimaryService(P.service),"查找屏幕服务",15000,device),nextControl=await bounded(service.getCharacteristic(P.control),"查找屏幕控制通道",15000,device);let nextVolts=null;try{nextVolts=await bounded(service.getCharacteristic(P.volts),"查找屏幕电量通道",15000,device);}catch(e){if(e.timeout)throw e;}control=nextControl;volts=nextVolts;}
     async function write(b,large=false,timeout=8000){
         if(!portable.device?.gatt.connected||!control){const e=Error("屏幕蓝牙已断开");e.connection=true;throw e;}if(!(b instanceof Uint8Array)||!b.length||b.length>(large?136:20))throw Error("蓝牙写入长度不合法");
-        lastActivity=Date.now();try{await bounded(control.writeValueWithResponse?control.writeValueWithResponse(b):control.writeValue(b),"蓝牙写入 "+P.hex(b.subarray(0,2)).toUpperCase()+"（"+b.length+" 字节）",timeout);}catch(e){if(!e.timeout){const cause=e;e=Error("蓝牙写入 "+P.hex(b.subarray(0,2)).toUpperCase()+"（"+b.length+" 字节）："+cause.message,{cause});e.name=cause.name;}e.connection=true;throw e;}
+        try{await bounded(control.writeValueWithResponse?control.writeValueWithResponse(b):control.writeValue(b),"蓝牙写入 "+P.hex(b.subarray(0,2)).toUpperCase()+"（"+b.length+" 字节）",timeout);}catch(e){if(!e.timeout){const cause=e;e=Error("蓝牙写入 "+P.hex(b.subarray(0,2)).toUpperCase()+"（"+b.length+" 字节）："+cause.message,{cause});e.name=cause.name;}e.connection=true;throw e;}
     }
-    async function read(characteristic=control,timeout=8000){if(!portable.device?.gatt.connected||!characteristic){const e=Error("屏幕蓝牙已断开");e.connection=true;throw e;}lastActivity=Date.now();try{const v=await bounded(characteristic.readValue(),"蓝牙读取",timeout);return new Uint8Array(v.buffer,v.byteOffset,v.byteLength);}catch(e){e.connection=true;throw e;}}
+    async function read(characteristic=control,timeout=8000){if(!portable.device?.gatt.connected||!characteristic){const e=Error("屏幕蓝牙已断开");e.connection=true;throw e;}try{const v=await bounded(characteristic.readValue(),"蓝牙读取",timeout);return new Uint8Array(v.buffer,v.byteOffset,v.byteLength);}catch(e){e.connection=true;throw e;}}
     async function query(command,decode,timeout=8000){
         for(let i=0;i<3;i++){await write(command,false,timeout);await sleep(120);const b=await read(control,timeout);try{const value=decode(b);if(command[0]===0xb4&&value.slot!==command[1])throw Error("提醒槽位回执不一致");return value;}catch(e){
             if(i===2)throw Error(e.message+"（指令 "+P.hex(command).toUpperCase()+"，收到 "+b.length+" 字节："+P.hex(b.subarray(0,32))+"）",{cause:e});
@@ -332,7 +332,7 @@ const ELinkBLE = (() => {
                 return {...s,result:apiPage?"api_ready":"busy_completed",optical_result_verified:false};
             }
             throw Error("未知设备动作");
-        }finally{lastActivity=Date.now();working=false;}
+        }finally{working=false;}
     }
     async function address(device,manual=""){
         if(manual&&!/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(manual))throw Error(ui("手动 MAC 格式不正确，可留空"));
@@ -374,17 +374,17 @@ const ELinkBLE = (() => {
                 for(let attempt=0;;attempt++){try{if(!dev.gatt.connected)await bounded(dev.gatt.connect(),ui("连接屏幕"),20000,dev);break;}catch(e){if(e.timeout||attempt===2)throw e;await sleep(500*(attempt+1));}}
                 await channels(dev);imagePayload=null;
                 if(!L.summary().devices.some(d=>d.address===actual&&d.name===dev.name))await L.api("/api/register",{address:actual,name:dev.name});
-                knownDevices.set(actual,dev);portable.device=dev;portable.address=actual;portable.session=dev.id;portable.paused=false;closing="";lastActivity=Date.now();sessionStorage.removeItem("elink-paused");localStorage.setItem("elink-last-address",actual);localStorage.setItem("elink-device-"+actual,dev.id);
-                dev.ongattserverdisconnected=()=>{if(portable.device!==dev||dev.gatt.connected)return;portable.session="";control=volts=null;$("portable-status").textContent=closing||ui("屏幕失联，下一次操作将自动重连 · 未确认提交不会重复发送");if(typeof operationLocks==="function")operationLocks();};
+                knownDevices.set(actual,dev);portable.device=dev;portable.address=actual;portable.session=dev.id;portable.paused=false;closing="";sessionStorage.removeItem("elink-paused");localStorage.setItem("elink-last-address",actual);localStorage.setItem("elink-device-"+actual,dev.id);
+                dev.ongattserverdisconnected=()=>{if(portable.device!==dev||dev.gatt.connected)return;portable.session="";control=volts=null;$("portable-status").textContent=closing||ui("屏幕失联 · 等待自动重连");if(typeof operationLocks==="function")operationLocks();};
                 $("portable-status").textContent=ui("已连接 {0} · 本机蓝牙", dev.name);
                 if(initialRead)await readConnection(actual);
+                portable.reconnect=true;
                 return actual;
             }catch(e){if(dev.gatt.connected)dev.gatt.disconnect();throw e;}
         });
     }
-    async function stop(forget=false,reason=ui("屏幕已断开 · 下次操作自动重连")){closing=reason;portable.session="";if(forget){portable.paused=true;sessionStorage.setItem("elink-paused","1");}portable.device?.gatt.disconnect();control=volts=null;$("portable-status").textContent=reason;if(typeof operationLocks==="function")operationLocks();}
-    async function releaseIdle(){if(working||portable.connecting||!portable.device?.gatt.connected||Date.now()-lastActivity<180000)return;const s=L.summary();if((typeof operationBusy==="function"&&operationBusy())||s.operation?.busy||s.jobs.some(j=>["queued","waiting","running","awaiting_display"].includes(j.status)))return;await stop(false,ui("空闲 3 分钟，连接已释放 · 下次操作自动重连"));}
-    return {execute,connect,discover,stop,releaseIdle,working:()=>working};
+    async function stop(forget=false,reason=ui("屏幕已断开 · 下次操作自动重连")){closing=reason;portable.session="";portable.reconnect=false;if(forget){portable.paused=true;sessionStorage.setItem("elink-paused","1");}portable.device?.gatt.disconnect();control=volts=null;$("portable-status").textContent=reason;if(typeof operationLocks==="function")operationLocks();}
+    return {execute,connect,discover,stop,working:()=>working};
 })();
 async function ensurePortable(address,choose=false,restore=false,initialRead=false){
     if(!restore){portable.paused=false;sessionStorage.removeItem("elink-paused");}
@@ -395,10 +395,18 @@ async function ensurePortable(address,choose=false,restore=false,initialRead=fal
 async function portableRestore(){const address=localStorage.getItem("elink-last-address");if(!ELinkLocal.isOwner()||portable.paused||!address||!navigator.bluetooth?.getDevices)return;try{await ensurePortable(address,false,true,true);await refresh();}catch{$("portable-status").textContent=ui("屏幕未连接 · 点击连接可恢复");}}
 function portableRecover(){
     if(!ELinkLocal.isOwner()||portable.paused||portable.connecting||ELinkBLE.working()||Date.now()<portable.retryAfter)return;
-    const j=state.jobs.find(j=>["queued","waiting"].includes(j.status)&&(portable.address===j.address||localStorage.getItem("elink-device-"+j.address))),address=j?.address;
-    if(!address||(portable.device?.gatt.connected&&portable.address===address&&portable.session))return;
-    if(portable.device?.gatt.connected&&pending(portable.address))return;
-    portable.retryAfter=Date.now()+15000;return ensurePortable(address,false,true).catch(e=>{$("portable-status").textContent=ui("等待连接屏幕 · {0}", ELinkI18n.diagnostic(e.message));});
+    const queued=state.jobs.find(j=>["queued","waiting"].includes(j.status)&&(portable.address===j.address||localStorage.getItem("elink-device-"+j.address)));
+    const connected=!!(portable.device?.gatt.connected&&portable.session);
+    const restoreCurrent=!connected&&portable.reconnect&&document.visibilityState==="visible";
+    const address=queued?.address||(restoreCurrent?portable.address:"");
+    if(!address||(connected&&portable.address===address))return;
+    if(connected&&pending(portable.address))return;
+    // A foreground interruption gets one recovery cycle. Queued jobs retain their retry policy.
+    if(!queued)portable.reconnect=false;
+    portable.retryAfter=Date.now()+15000;
+    return ensurePortable(address,false,true).then(()=>refresh()).catch(e=>{
+        $("portable-status").textContent=ui(queued?"等待连接屏幕 · {0}":"自动重连失败 · {0} · 请在屏幕卡片点击连接",ELinkI18n.diagnostic(e.message));
+    });
 }
 async function connectScreen(address){
     await ELinkLocal.ready;const current=ELinkLocal.summary(),waiting=current.jobs.some(j=>j.address===address&&["queued","waiting"].includes(j.status));
@@ -412,4 +420,4 @@ async function disconnectScreen(address){
 $("scan").onclick=()=>perform($("scan"),async()=>{portable.connecting=ELinkBLE.discover();if(typeof operationLocks==="function")operationLocks();try{const address=await portable.connecting;await refresh();selectDevice(address);message(ui("已加入屏幕列表。请在对应卡片点击连接。"));}finally{portable.connecting=null;}});
 $("portable-status").textContent=ui("先搜索附近屏幕，再在对应卡片连接");
 window.addEventListener("pagehide",()=>ELinkBLE.stop());window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
-setInterval(()=>ELinkLocal.ready.then(()=>ELinkBLE.releaseIdle()).then(()=>ELinkLocal.tick()).catch(e=>message(e.message,true)),1000);
+setInterval(()=>ELinkLocal.tick().catch(e=>message(e.message,true)),1000);
