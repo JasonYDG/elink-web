@@ -16,7 +16,10 @@ async function harness(options={}){
         if(options.beforeWrite)await options.beforeWrite(b,album);
         if(code===options.rejectBusyCommand&&options.rejectBusyCount>0){options.rejectBusyCount--;model.busyReads=3;model.error=2;return;}
         if(code===0x93){if(b.length!==1)model.error=1;answer=state();}
-        else if(code===0x9d)answer=Uint8Array.from([69,76,85,73,1,255,options.reminderLed?63:options.album||options.ota?31:3,0]);
+        else if(code===0x9d){
+            if(options.staleCapabilities>0){options.staleCapabilities--;answer=state();}
+            else answer=Uint8Array.from([69,76,85,73,1,255,options.reminderLed?63:options.album||options.ota?31:3,0]);
+        }
         else if(code===0x9f){model.zone=b[1];model.summer=b[2];model.clockEnglish=!!(b[1]||b[3]);}
         else if(code===0x94){model.mode=b[1];model.every=b[2];model.error=0;}
         else if(code===0xa0){model.ota=new Uint8Array(Math.ceil((v.getUint16(2,true)+64)/256)*256);model.otaOffset=0;}
@@ -247,6 +250,20 @@ test("calendar album and single photo calendar use the native date commit withou
     const sequence=h.album.sequence,calibrate=await h.execute("sync");await calibrate.promise;assert.equal(h.model.page,8);assert.equal(h.album.running,true);assert.equal(h.album.sequence,sequence+1);assert.equal(h.album.frames.length,2);
     const f=P.photoFrame(frame,38),single=await h.execute("photo_calendar",{kind:"image",frame:P.bytes64(f),sha256:await P.sha256(f)});await single.promise;
     assert.equal(h.album.enabled,false);assert.equal(h.model.page,6);assert.equal(h.commands.filter(b=>b[0]===0x97).length,0);assert.equal(h.commands.filter(b=>b[0]===0x9c&&b[1]===3).length,1);
+});
+test("a stale status reply during capability discovery cannot disable either photo calendar",async()=>{
+    const pixels=P.photoFrame(frame,38);
+    for(const [language,mode] of [["zh-CN",6],["en",18]]){
+        const h=await harness({album:true,calendarEnglish:true,staleCapabilities:1});
+        const j=await h.execute("photo_calendar",{calendar_language:language,kind:"image",frame:P.bytes64(pixels),sha256:await P.sha256(pixels)});
+        await j.promise;
+        assert.equal(h.model.page,mode);
+        assert.equal(h.commands.filter(b=>b[0]===0x9d).length,2);
+    }
+    const missing=await harness({album:true,calendarEnglish:true,staleCapabilities:3});
+    const j=await missing.execute("probe");
+    await assert.rejects(j.promise,/显示能力返回无效/);
+    assert.ok(missing.commands.every(b=>[0x93,0x9d].includes(b[0])));
 });
 test("failed Flash step or corrupt retrieved data is never reported as a saved editable album",async()=>{
     const bad=await harness({album:true,badAlbumStep:true}),r=await bad.execute("album",await albumPayload(1));await assert.rejects(r.promise,/Flash step failed/);assert.equal(bad.commands.filter(b=>b[0]===0xbd&&b[1]===3).length,0);

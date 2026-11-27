@@ -40,7 +40,11 @@ const ELinkProtocol = (() => {
         return {protocol:1,...((b[25]&224)===224?{english_clock:true,clock_language:b[25]&16?"en":"zh-CN"}:{}),...((b[25]&192)===192?{compact_english_calendar:true}:{}),...(b[25]&128?{calendar_en:true}:{}),...(b[27]&16?{api_page:true}:{}),...(b[27]&128?{large_date:true}:{}),...(b[27]&64?{large_date_en:true}:{}),...(b[27]&32?{large_date_red:true}:{}),photo_calendar:photo,photo_calendar_commit:["6c3279f4","14271ec2"].includes(firmware),photo_calendar_native_digits:firmware==="14271ec2",max_image_payload:photo?128:17,mode:b[5],full_every:b[6],display_mode:(b[27]&8)?(b[7]|32):b[7],busy:!!b[8],error:b[9],received:v.getUint16(10,true),transfer_id:v.getUint16(12,true),sum16:v.getUint16(14,true),expected_sum16:v.getUint16(16,true),display_generation:v.getUint16(18,true),advertise_window_seconds:b[21],advertise_every_minutes:b[22],clock_refresh_minutes:b[24],time_initialized:!!(b[27]&1),clock_timezone:b[27]&2?"Europe/Amsterdam":"local",clock_summer_time:!!(b[27]&4),firmware_id:firmware};
     }
     function capabilities(b){
-        if(b.length===32&&starts(b,"ELK1")&&b[4]===1)return {};
+        if(b.length===32&&starts(b,"ELK1")&&b[4]===1){
+            // Calendar-language firmware supports ELUI. A status packet here is a stale reply.
+            if(b[25]&128)throw Error("显示能力返回无效");
+            return {};
+        }
         if(b.length!==8||!starts(b,"ELUI")||b[4]!==1||(b[6]&192)||((b[6]&2)&&!(b[6]&1))||((b[6]&8)&&!(b[6]&4))||((b[6]&16)&&!(b[6]&8))||b[7])throw Error("显示能力返回无效");
         const names=["embedded_calendar","minute_region_refresh","bold_clock","global_clock_refresh","quiet_sync","default_page","timezone_clock","offline_reminders"];
         return {...Object.fromEntries(names.map((n,i)=>[n,!!(b[5]&(1<<i))])),...(b[6]&32?{reminder_led:true}:{}),reminder_summary:!!(b[6]&1),reminder_large_text:!!(b[6]&2),...(b[6]&4?{offline_album:true,photo_calendar:true,photo_calendar_commit:true,photo_calendar_native_digits:true,max_image_payload:128}:{}),...(b[6]&8?{photo_calendar_wide:true,album_minute_tick:true}:{}),...(b[6]&16?{album_capacity:7,album_readback:true}:{})};

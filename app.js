@@ -106,7 +106,32 @@ function largeDatePreview(){
     if(month){image.src=monthly;image.alt=ui("设备月历");}
     if(choice){image.src=choice.preview;image.alt=ui("大字日历 {0}", ELinkI18n.diagnostic(choice.title));}
 }
-function pageControls(){restoreDeviceAlbum();largeDatePreview();$("api-settings").hidden=pageAction()!=="api";$("calendar-settings").hidden=document.querySelector('[name="page"]:checked').value!=="calendar";$("notice-settings").hidden=!["publish","photo_calendar"].includes(pageAction());$("clock-settings").hidden=document.querySelector('[name="page"]:checked').value!=="resume";imageControls();const action=pageAction(),devices=state.devices.filter(d=>targets.has(d.address)),ready=devices.filter(d=>!pageIssue(d,action)).length;$("selection-count").textContent=ui("已选择 {0} 台", devices.length);$("page-readiness").textContent=devices.length?ui("可应用 {0} / {1} 台；其余原因见屏幕卡片", ready, devices.length):ui("先选择上方屏幕");$("apply-page").textContent=["publish","photo_calendar"].includes(action)?ui("显示当前图片"):action==="reminder"?ui("显示今日任务汇总"):ui("应用到所选屏幕");$("apply-page").disabled=batching||galleryPending>0||(!ready||(["publish","photo_calendar"].includes(action)&&!$("publish-template").value));$("probe-selected").disabled=batching||!devices.some(d=>!pending(d.address));for(const id of ["select-all","select-none"])$(id).disabled=batching;for(const input of document.querySelectorAll('[name="page"],.fleet input'))input.disabled=batching;connectionLocks();}
+function pageControls(){
+    restoreDeviceAlbum();
+    largeDatePreview();
+    const action=pageAction(), page=document.querySelector('[name="page"]:checked').value;
+    const photo=action==="photo_calendar", image=action==="publish"||photo;
+    $("api-settings").hidden=action!=="api";
+    $("calendar-settings").hidden=page!=="calendar";
+    $("notice-settings").hidden=!image;
+    $("clock-settings").hidden=page!=="resume";
+    imageControls();
+    const devices=state.devices.filter(d=>targets.has(d.address));
+    const ready=devices.filter(d=>!pageIssue(d,action)).length;
+    const choosePhoto=photo&&!$("publish-template").value;
+    $("selection-count").textContent=ui("已选择 {0} 台",devices.length);
+    $("page-readiness").textContent=devices.length?ui("可应用 {0} / {1} 台；其余原因见屏幕卡片",ready,devices.length):ui("先选择上方屏幕");
+    const apply=$("apply-page");
+    if(choosePhoto)apply.textContent=ui("选择日历图片");
+    else if(photo)apply.textContent=ui("启用图片日历");
+    else if(image)apply.textContent=ui("显示当前图片");
+    else apply.textContent=action==="reminder"?ui("显示今日任务汇总"):ui("应用到所选屏幕");
+    apply.disabled=batching||galleryPending>0||(!choosePhoto&&(!ready||(image&&!$("publish-template").value)));
+    $("probe-selected").disabled=batching||!devices.some(d=>!pending(d.address));
+    for(const id of ["select-all","select-none"])$(id).disabled=batching;
+    for(const input of document.querySelectorAll('[name="page"],.fleet input'))input.disabled=batching;
+    connectionLocks();
+}
 function firmwareUpgrade(s){const version=firmwareVersions[s.firmware_id],latest=$("ota-online").dataset.version;if(s.protocol!==1||s.capabilities_stale||typeof version!=="string"||!latest)return "";const current=version.split(".").map(Number),target=latest.split(".").map(Number);for(let i=0;i<3;i++)if(current[i]!==target[i])return current[i]<target[i]?ui("旧固件 V{0}，建议先升级至 V{1} · 前往升级", version, latest):"";return "";}
 function fleet(){
     const host=$("fleet"),cards=new Map([...host.querySelectorAll('[data-address]')].map(el=>[el.dataset.address,el]));
@@ -258,7 +283,7 @@ $("select-all").onclick=()=>{for(const d of state.devices)targets.add(d.address)
 $("select-none").onclick=()=>{targets.clear();selectionChanged();};
 for(const input of document.querySelectorAll('[name="page"]'))input.onchange=fleet;
 $("calendar-theme").onchange=$("date-color").onchange=fleet;
-$("apply-page").onclick=()=>perform($("apply-page"),async()=>{const action=pageAction();if(action==="reminder"){await batch("overview");return;}const payload=["publish","photo_calendar"].includes(action)?{template_id:$("publish-template").value,...(action==="photo_calendar"?{photo_x:Number($("photo-x").value),calendar_language:ELinkI18n.language,...calendarZonePayload()}:{})}:action==="calendar"?{calendar_language:ELinkI18n.language,...calendarZonePayload()}:action.startsWith("large_")?calendarZonePayload():action==="resume"?{clock_language:ELinkI18n.language,clock_timezone:$("clock-timezone").value,refresh_minutes:Number($("refresh-minutes").value)}:{};if(["publish","photo_calendar"].includes(action)){if(!payload.template_id)throw Error(ui("请先选择图片"));const addresses=[...targets].sort().join(",");if(!await confirmAction(ui("用当前预览替换所选屏幕的当前画面？只发送这一张，保留设备已保存的全部图库，自动换图会停止。")))return;if(addresses!==[...targets].sort().join(",")||payload.template_id!==$("publish-template").value||action!==pageAction()||(action==="photo_calendar"&&(payload.photo_x!==Number($("photo-x").value)||payload.calendar_language!==ELinkI18n.language||payload.clock_timezone!==calendarZonePayload().clock_timezone)))throw Error(ui("选择已变化，请重新确认"));}await batch(action,payload);});
+$("apply-page").onclick=()=>perform($("apply-page"),async()=>{const action=pageAction();if(action==="photo_calendar"&&!$("publish-template").value){openCalendarGallery();return;}if(action==="reminder"){await batch("overview");return;}const payload=["publish","photo_calendar"].includes(action)?{template_id:$("publish-template").value,...(action==="photo_calendar"?{photo_x:Number($("photo-x").value),calendar_language:ELinkI18n.language,...calendarZonePayload()}:{})}:action==="calendar"?{calendar_language:ELinkI18n.language,...calendarZonePayload()}:action.startsWith("large_")?calendarZonePayload():action==="resume"?{clock_language:ELinkI18n.language,clock_timezone:$("clock-timezone").value,refresh_minutes:Number($("refresh-minutes").value)}:{};if(["publish","photo_calendar"].includes(action)){if(!payload.template_id)throw Error(ui("请先选择图片"));const addresses=[...targets].sort().join(",");if(!await confirmAction(ui("用当前预览替换所选屏幕的当前画面？只发送这一张，保留设备已保存的全部图库，自动换图会停止。")))return;if(addresses!==[...targets].sort().join(",")||payload.template_id!==$("publish-template").value||action!==pageAction()||(action==="photo_calendar"&&(payload.photo_x!==Number($("photo-x").value)||payload.calendar_language!==ELinkI18n.language||payload.clock_timezone!==calendarZonePayload().clock_timezone)))throw Error(ui("选择已变化，请重新确认"));}await batch(action,payload);});
 $("probe-selected").onclick=()=>perform($("probe-selected"),()=>batch("probe"));
 $("settings").onclick=()=>perform($("settings"),async()=>{if(!$("full-every").reportValidity())throw Error(ui("全刷间隔须为 1..60 次；设置尚未下发"));const result=await queue("settings",{clock_language:ELinkI18n.language,mode:Number($("refresh-mode").value),full_every:Number($("full-every").value),refresh_minutes:Number($("refresh-minutes").value),clock_timezone:$("clock-timezone").value,advertise_minutes:Number($("advertise-minutes").value),window_seconds:$("connection-mode").value==="continuous"?0:Number($("window-seconds").value)});settingsJob=result.id;settingsProgress();});
 $("open-images").onclick=()=>openTab("content");

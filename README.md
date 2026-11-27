@@ -1,4 +1,8 @@
-# ELINK Web 1.1.41
+# ELINK Web 1.1.42
+
+The photo calendar now opens the image picker when no photo is selected. After selecting an image, use **Enable photo calendar** in either console language. Firmware **1.5.39** remains the online update. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.42)
+
+## Web 1.1.41
 
 Firmware **1.5.39** gives the English month and week headings a 22-pixel cap height and draws the red day number with the photo calendar’s native glyphs. The calendar preview follows the connected firmware version. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.41)
 

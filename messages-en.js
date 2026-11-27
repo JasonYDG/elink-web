@@ -1,5 +1,7 @@
 "use strict";
 const englishMessages = {
+    "选择日历图片": "Choose a calendar image",
+    "启用图片日历": "Enable photo calendar",
     "英文月历和图片日历需要固件 1.5.36，请升级并读取状态":"English monthly and photo calendars require firmware 1.5.36 or later. Update the screen and read its status.",
     "英文月历":"English monthly calendar","英文图片日历":"English photo calendar","英文离线图片日历":"Offline English photo calendar",
   "ELINK Web · 屏幕管理": "ELINK Web · Screen Manager",

@@ -8,6 +8,13 @@ let galleryPending=0,galleryQueue=Promise.resolve(),previewImage=null,previewDat
 let photoPositions={};try{photoPositions=JSON.parse(localStorage.getItem("elink-photo-positions")||"{}");if(!photoPositions||typeof photoPositions!=="object"||Array.isArray(photoPositions))photoPositions={};}catch(_){photoPositions={};}
 async function builtinTemplate(path){const old=state.templates.find(t=>JSON.parse(t.spec).builtin===path);return old?old.id:(await api("/api/builtin",{path})).id;}
 function calendarArtwork(id=$("publish-template").value){const t=state.templates.find(t=>t.id===id);return !!t&&JSON.parse(t.spec).builtin_layout==="calendar";}
+function openCalendarGallery(){
+    const gallery=$("builtin-gallery");
+    gallery.open=true;
+    const first=gallery.querySelector('[data-native-gallery="calendar"] button');
+    first?.focus({preventScroll:true});
+    gallery.scrollIntoView({block:"start"});
+}
 function chooseGallery(kind){document.querySelector('[name="page"][value="'+(kind==="calendar"?"calendar":"publish")+'"]').checked=true;if(kind==="calendar")$("calendar-theme").value="photo_calendar";pageControls();}
 let galleryItems=[];
 const galleryByPath=new Map();
@@ -26,7 +33,7 @@ function renderGalleryCards(){
                 button.append(note);
                 button.setAttribute("aria-label",ui("选择 {0}",item.title)+" · "+item.caption);
             }
-            button.onclick=()=>{galleryPending++;pageControls();return perform(button,()=>{const next=galleryQueue.then(async()=>{if(operationBusy())throw Error(ui("请等待屏幕操作完成"));const id=await builtinTemplate(item.path);await refresh();$("publish-template").value=id;showSaved();pageControls();});galleryQueue=next.catch(()=>{});return next.finally(()=>{galleryPending--;pageControls();});});};
+            button.onclick=()=>{galleryPending++;pageControls();return perform(button,()=>{const next=galleryQueue.then(async()=>{if(operationBusy())throw Error(ui("请等待屏幕操作完成"));const id=await builtinTemplate(item.path);await refresh();if(!state.templates.some(t=>t.id===id))await refresh();$("publish-template").value=id;showSaved();pageControls();});galleryQueue=next.catch(()=>{});return next.finally(()=>{galleryPending--;pageControls();});});};
             host.append(button);
         }
     }
