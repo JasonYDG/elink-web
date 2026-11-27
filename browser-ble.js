@@ -2,7 +2,8 @@
 const portable={device:null,address:"",session:"",connecting:null,paused:sessionStorage.getItem("elink-paused")==="1",reconnect:false,retryAfter:0};
 const ELinkBLE = (() => {
     const P=ELinkProtocol,L=ELinkLocal,sleep=ms=>new Promise(r=>setTimeout(r,ms));
-    let control,volts,caps={},battery={},working=false,closing="",imagePayload=null;const knownDevices=new Map();
+    const idleTimeoutMs=5*60*1000;
+    let control,volts,caps={},battery={},working=false,closing="",imagePayload=null,lastActivity=0;const knownDevices=new Map();
     async function bounded(promise,label,ms=8000,device=portable.device){let timer,expired=false;try{return await Promise.race([promise.then(value=>{if(expired)device?.gatt.disconnect();return value;}),new Promise((_,reject)=>timer=setTimeout(()=>{expired=true;device?.gatt.disconnect();const e=Error(label+"超时，已断开蓝牙以停止旧命令");e.connection=e.timeout=true;reject(e);},ms))]);}finally{clearTimeout(timer);}}
     async function channels(device){const service=await bounded(device.gatt.getPrimaryService(P.service),"查找屏幕服务",15000,device),nextControl=await bounded(service.getCharacteristic(P.control),"查找屏幕控制通道",15000,device);let nextVolts=null;try{nextVolts=await bounded(service.getCharacteristic(P.volts),"查找屏幕电量通道",15000,device);}catch(e){if(e.timeout)throw e;}control=nextControl;volts=nextVolts;}
     async function write(b,large=false,timeout=8000){
@@ -332,7 +333,7 @@ const ELinkBLE = (() => {
                 return {...s,result:apiPage?"api_ready":"busy_completed",optical_result_verified:false};
             }
             throw Error("未知设备动作");
-        }finally{working=false;}
+        }finally{lastActivity=Date.now();working=false;}
     }
     async function address(device,manual=""){
         if(manual&&!/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(manual))throw Error(ui("手动 MAC 格式不正确，可留空"));
@@ -378,13 +379,20 @@ const ELinkBLE = (() => {
                 dev.ongattserverdisconnected=()=>{if(portable.device!==dev||dev.gatt.connected)return;portable.session="";control=volts=null;$("portable-status").textContent=closing||ui("屏幕失联 · 等待自动重连");if(typeof operationLocks==="function")operationLocks();};
                 $("portable-status").textContent=ui("已连接 {0} · 本机蓝牙", dev.name);
                 if(initialRead)await readConnection(actual);
+                lastActivity=Date.now();
                 portable.reconnect=true;
                 return actual;
             }catch(e){if(dev.gatt.connected)dev.gatt.disconnect();throw e;}
         });
     }
     async function stop(forget=false,reason=ui("屏幕已断开 · 下次操作自动重连")){closing=reason;portable.session="";portable.reconnect=false;if(forget){portable.paused=true;sessionStorage.setItem("elink-paused","1");}portable.device?.gatt.disconnect();control=volts=null;$("portable-status").textContent=reason;if(typeof operationLocks==="function")operationLocks();}
-    return {execute,connect,discover,stop,working:()=>working};
+    async function releaseIdle(){
+        if(working||portable.connecting||!portable.device?.gatt.connected||Date.now()-lastActivity<idleTimeoutMs)return;
+        const current=L.summary();
+        if((typeof operationBusy==="function"&&operationBusy())||current.operation?.busy||current.jobs.some(j=>["queued","waiting","running","awaiting_display"].includes(j.status)))return;
+        await stop(false,ui("空闲 5 分钟，蓝牙已断开 · 下次操作自动重连"));
+    }
+    return {execute,connect,discover,stop,releaseIdle,working:()=>working};
 })();
 async function ensurePortable(address,choose=false,restore=false,initialRead=false){
     if(!restore){portable.paused=false;sessionStorage.removeItem("elink-paused");}
@@ -420,4 +428,7 @@ async function disconnectScreen(address){
 $("scan").onclick=()=>perform($("scan"),async()=>{portable.connecting=ELinkBLE.discover();if(typeof operationLocks==="function")operationLocks();try{const address=await portable.connecting;await refresh();selectDevice(address);message(ui("已加入屏幕列表。请在对应卡片点击连接。"));}finally{portable.connecting=null;}});
 $("portable-status").textContent=ui("先搜索附近屏幕，再在对应卡片连接");
 window.addEventListener("pagehide",()=>ELinkBLE.stop());window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
-setInterval(()=>ELinkLocal.tick().catch(e=>message(e.message,true)),1000);
+setInterval(async()=>{
+    try{await ELinkLocal.ready;await ELinkBLE.releaseIdle();await ELinkLocal.tick();}
+    catch(e){message(e.message,true);}
+},1000);

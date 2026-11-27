@@ -692,6 +692,7 @@ const englishMessages = {
   "自动重连失败 · {0} · 请在屏幕卡片点击连接": "Could not reconnect automatically · {0} · Select Connect on the screen card",
   "已连接 {0} · 本机蓝牙": "Connected to {0} · Local Bluetooth",
   "屏幕已断开 · 下次操作自动重连": "Disconnected · Reconnects on next operation",
+  "空闲 5 分钟，蓝牙已断开 · 下次操作自动重连": "Bluetooth disconnected after 5 idle minutes · Reconnects on next operation",
   "上一台屏幕尚未完成，请查看顶部进度后重试": "Previous screen is still busy. Check progress before retrying.",
   " · 仍连接 {0}": " · Still connected to {0}",
   " · 屏幕未连接": " · Screen disconnected",
