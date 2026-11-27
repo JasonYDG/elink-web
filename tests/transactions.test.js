@@ -8,7 +8,7 @@ async function harness(options={}){
     const slots=Array.from({length:8},(_,slot)=>({slot,state:255,token:0,due:0,crc:0,received:0,frame:new Uint8Array(8000),metadata:new Uint8Array(157),writing:false}));let currentSlot=0,answer=new Uint8Array(32),commitCount=0;
     const pixels=new Uint8Array(8000),album={sequence:0,count:0,mode:0,minutes:1440,enabled:false,running:false,index:255,writing:false,step:0,staged:[],frames:[],positions:[]};pixels.fill(255,0,4000);
     function albumData(){const b=new Uint8Array(64),v=P.view(b);b.set([69,76,65,49,3,Number(!!album.sequence),Number(album.running),album.index,Number(album.writing),album.staged.length]);v.setUint16(10,album.step,true);if(album.sequence){const c=b.subarray(12),cv=P.view(c);c.set([69,76,71,50]);cv.setUint32(4,album.sequence,true);cv.setUint16(12,album.minutes,true);c[14]=album.count;c[15]=album.mode+Number(album.enabled)*4;album.frames.forEach((f,i)=>cv.setUint32(16+i*4,P.crc32(f),true));c.set(album.positions,44);c[51]=254;cv.setUint32(8,P.crc32(Uint8Array.from([...c.subarray(0,8),...c.subarray(12,51)])),true);}return b;}
-    function state(){const busy=model.busyReads>0;if(busy)model.busyReads--;const b=new Uint8Array(32);b.set([69,76,75,49,1,model.mode,model.every,model.page&31,Number(busy),model.error]);const v=P.view(b);v.setUint16(10,model.received,true);v.setUint16(12,model.transfer,true);v.setUint16(14,model.sum,true);v.setUint16(16,model.expected,true);v.setUint16(18,model.generation,true);b[21]=model.window;b[22]=model.advertise;b[24]=model.refresh;b[25]=options.compactEnglish?192:options.calendarEnglish?128:0;b[27]=model.time|(options.apiPage?16:0)|(model.page&32?8:0)|(options.largeDate?128:0)|(options.largeDateEnglish?64:0)|(options.largeDateRed?32:0);b.set(model.firmware,28);return b;}
+    function state(){const busy=model.busyReads>0;if(busy)model.busyReads--;const b=new Uint8Array(32);b.set([69,76,75,49,1,model.mode,model.every,model.page&31,Number(busy),model.error]);const v=P.view(b);v.setUint16(10,model.received,true);v.setUint16(12,model.transfer,true);v.setUint16(14,model.sum,true);v.setUint16(16,model.expected,true);v.setUint16(18,model.generation,true);b[21]=model.window;b[22]=model.advertise;b[24]=model.refresh;b[25]=options.englishClock?(224|(model.clockEnglish?16:0)):options.compactEnglish?192:options.calendarEnglish?128:0;b[27]=model.time|(model.zone?2:0)|(model.summer?4:0)|(options.apiPage?16:0)|(model.page&32?8:0)|(options.largeDate?128:0)|(options.largeDateEnglish?64:0)|(options.largeDateRed?32:0);b.set(model.firmware,28);return b;}
     function slotData(i){const s=slots[i],b=new Uint8Array(24),v=P.view(b);b.set([69,82,77,49,1,i,s.state,Number(s.writing)]);v.setUint32(8,s.token,true);v.setUint32(12,s.due,true);v.setUint32(16,s.crc,true);v.setUint16(20,s.received,true);b[22]=currentSlot;b[23]=1;return b;}
     function runtime(i){const s=slots[i],b=new Uint8Array(20),v=P.view(b);b.set([69,82,77,50,s.metadata[1]||0,(s.metadata[2]&127)||1,s.metadata[3]||5,s.metadata[0]||255]);v.setUint32(8,s.due,true);return b;}
     const characteristic={async writeValueWithResponse(b){
@@ -17,6 +17,7 @@ async function harness(options={}){
         if(code===options.rejectBusyCommand&&options.rejectBusyCount>0){options.rejectBusyCount--;model.busyReads=3;model.error=2;return;}
         if(code===0x93){if(b.length!==1)model.error=1;answer=state();}
         else if(code===0x9d)answer=Uint8Array.from([69,76,85,73,1,255,options.reminderLed?63:options.album||options.ota?31:3,0]);
+        else if(code===0x9f){model.zone=b[1];model.summer=b[2];model.clockEnglish=!!(b[1]||b[3]);}
         else if(code===0x94){model.mode=b[1];model.every=b[2];model.error=0;}
         else if(code===0xa0){model.ota=new Uint8Array(Math.ceil((v.getUint16(2,true)+64)/256)*256);model.otaOffset=0;}
         else if(code===0xa2){model.ota.set(b.subarray(8),model.otaOffset);}
@@ -506,10 +507,28 @@ test("bilingual large dates select the requested style and reject unsupported sc
     assert.ok(old.commands.every(b=>[0x93,0x9d,0xb4,0xbb,0xbd].includes(b[0])&&(b[0]!==0xbd||b[1]===0)));
 });
 
+test("all English calendar layouts and an offline calendar album sync the chosen local date and offset",async()=>{
+    const zone="Asia/Kathmandu",p={clock_timezone:zone,calendar_language:"en"};
+    for(const action of ["calendar","large_en","large_b_en","large_d_en","large_f_en","large_f_en_red","photo_calendar","album"]){
+        const h=await harness({calendarEnglish:true,largeDate:true,largeDateEnglish:true,largeDateRed:true,compactEnglish:true,album:true});
+        let payload=p;
+        if(action==="photo_calendar"){
+            const cropped=P.photoFrame(frame,38);
+            payload={...p,kind:"image",frame:P.bytes64(cropped),sha256:await P.sha256(cropped)};
+        }
+        if(action==="album")payload={...await albumPayload(1,"calendar"),...p};
+        const before=new Date(),job=await h.execute(action,payload);await job.promise;
+        const sync=h.commands.find(b=>b[0]===0x9e||b[0]===0x91);
+        const parts=[...sync.slice(1,7)];
+        assert.ok([before,new Date()].some(now=>JSON.stringify(parts)===JSON.stringify([...P.sync(zone,now).slice(1,7)])),action);
+        assert.ok(h.commands.some(b=>b[0]===0xb3&&P.view(b).getInt32(1,true)===20700),action);
+    }
+});
 test("calendar jobs carry the selected language through commit and firmware readback",async()=>{
     const h=await harness({calendarEnglish:true,album:true});
-    const monthly=await h.execute("calendar",{calendar_language:"en"});
+    const monthly=await h.execute("calendar",{calendar_language:"en",clock_timezone:"Europe/Amsterdam"});
     assert.equal((await monthly.promise).display_mode,17);
+    assert.equal(h.model.zone,1);
     const f=P.photoFrame(frame,38);
     const photo=await h.execute("photo_calendar",{calendar_language:"en",kind:"image",frame:P.bytes64(f),sha256:await P.sha256(f)});
     await photo.promise;
@@ -523,4 +542,27 @@ test("calendar jobs carry the selected language through commit and firmware read
     assert.ok(old.commands.every(b=>![0x9c,0xbd,0x95].includes(b[0])));
     const cn=await h.execute("calendar",{calendar_language:"zh-CN"});
     assert.equal((await cn.promise).display_mode,3);
+});
+
+test("English and overseas clocks verify the selected face and keep European DST independent",async()=>{
+    for(const [zone,language,expected,eu] of [
+        ["Europe/Amsterdam","zh-CN","en",1],["Europe/Berlin","en","en",1],
+        ["America/New_York","zh-CN","en",0],["UTC","en","en",0],
+        ["local","en","en",0],["Asia/Shanghai","en","en",0],
+        ["Asia/Shanghai","zh-CN","zh-CN",0],["local","zh-CN","zh-CN",0]
+    ]){
+        const h=await harness({englishClock:true});
+        const receipt=await (await h.execute("resume",{clock_timezone:zone,clock_language:language})).promise;
+        assert.equal(receipt.display_mode,0);
+        const packet=h.commands.find(b=>b[0]===0x9f);
+        assert.equal(packet[1],eu);
+        assert.equal(!!packet[3],expected==="en");
+        assert.equal(h.model.clockEnglish,expected==="en");
+    }
+    const h=await harness();
+    for(const action of ["resume","settings"]){
+        const job=await h.execute(action,{clock_timezone:"Europe/Berlin",clock_language:"en"});
+        await assert.rejects(job.promise,/1\.5\.38/);
+        assert.ok(h.commands.every(b=>[0x93,0x9d].includes(b[0])));
+    }
 });

@@ -62,7 +62,7 @@
     "DOG",
     "PIG"
   ],
-  "alphabet": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/ ",
+  "alphabet": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/ '",
   "columns": [
     "3e5149453e",
     "00427f4000",
@@ -101,6 +101,7 @@
     "0708700807",
     "6151494543",
     "2010080402",
-    "0000000000"
+    "0000000000",
+    "0004030000"
   ]
 }

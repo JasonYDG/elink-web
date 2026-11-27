@@ -20,6 +20,23 @@ test("calendar sync distinguishes noon from midnight in both supported zones",()
     const out=child.execFileSync(process.execPath,["-e",code],{env:{...process.env,TZ:"Asia/Singapore"},encoding:"utf8"});
     assert.deepEqual(JSON.parse(out),[[14,12,0],[15,0,0]]);
 });
+test("calendar time zones preserve fractional offsets, date boundaries and European DST policy",()=>{
+    const now=new Date("2026-11-27T23:30:00Z");
+    for(const [zone,day,hour,minute,seconds] of [
+        ["Europe/Amsterdam",28,0,30,3600],["Europe/Berlin",28,0,30,3600],
+        ["Asia/Kathmandu",28,5,15,20700],["Pacific/Kiritimati",28,13,30,50400],
+        ["America/St_Johns",27,20,0,-12600],["America/New_York",27,18,30,-18000],["UTC",27,23,30,0]
+    ]){
+        assert.equal(P.settings({clock_timezone:zone}).clock_timezone,zone);
+        assert.deepEqual([...P.sync(zone,now,true).slice(4,7)],[day,hour,minute]);
+        assert.equal(P.zoneOffset(zone,now),seconds);
+        assert.deepEqual([...P.timezone(zone,now)],[159,Number(P.europeanClock(zone)),0]);
+    }
+    assert.deepEqual([...P.timezone("Europe/Berlin",new Date("2026-06-01T00:00:00Z"))],[159,1,1]);
+    assert.equal(P.zoneOffset("America/New_York",new Date("2026-06-01T00:00:00Z")),-14400);
+    assert.throws(()=>P.settings({clock_timezone:"Mars/Olympus"}));
+    assert.throws(()=>P.settings({clock_timezone:"+15:00"}));
+});
 test("validation rejects malformed protocol and out-of-range settings",()=>{
     assert.throws(()=>P.battery(Uint8Array.of(1)));assert.throws(()=>P.status(new Uint8Array(32)));assert.throws(()=>P.slot(new Uint8Array(24)));assert.throws(()=>P.capabilities(Uint8Array.from([69,76,85,73,1,255,2,0])));
     assert.throws(()=>P.settings({full_every:500}));assert.throws(()=>P.settings({mode:1.5}));assert.throws(()=>P.options({repeat_mask:128}));assert.throws(()=>P.options({check_minutes:2}));assert.throws(()=>P.packet(0x96,[[2,0]],new Uint8Array(18)));

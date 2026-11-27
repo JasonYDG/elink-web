@@ -199,15 +199,14 @@ test("large red length rejection preserves existing jobs and reminders; mode fla
     assert.equal(JSON.parse(local.summary().reminders[0].options).led_blink,true);
 });
 
-test("English and Chinese poetry keep distinct verified pixels through saving and publishing",async()=>{
+test("English poetry publishes the original frame without adding the web caption",async()=>{
     const h=await harness(),config=JSON.parse(fs.readFileSync(path.join(root,"config.json")));
     const art=config.gallery.find(item=>item.layout==="fullscreen" && item.english?.caption);
     const zh=await h.local.api("/api/builtin",{path:art.path});
-    const en=await h.local.api("/api/builtin",{path:art.english.path});
-    assert.notEqual(zh.id,en.id);
-    const repeated=await h.local.api("/api/builtin",{path:art.english.path});
-    assert.equal(repeated.id,en.id);
+    const english={...art,...art.english};
+    const en=await h.local.api("/api/builtin",{path:english.path});
+    assert.equal(zh.id,en.id);
     const sent=await h.local.api("/api/jobs",{address,action:"publish",payload:{template_id:en.id}});
     const frame=P.decode64(h.local.job(sent.id).payload.frame);
-    assert.deepEqual(frame,Uint8Array.from(fs.readFileSync(path.join(root,art.english.frame))));
+    assert.deepEqual(frame,Uint8Array.from(fs.readFileSync(path.join(root,art.frame))));
 });

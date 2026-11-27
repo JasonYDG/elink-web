@@ -30,7 +30,7 @@ test("fresh browsers default to English and explicit choices survive reopening",
     assert.equal(open().locale.language, "en");
 });
 
-test("English poetry previews and offline frames exist in both native layouts", () => {
+test("English poetry cards annotate the original artwork in both native layouts", () => {
     const config = JSON.parse(fs.readFileSync(path.join(root, "config.json")));
     const styles = JSON.parse(fs.readFileSync(path.join(root, "tools/gallery-layouts.json")));
     const poems = new Set(styles.items.filter(item => item.main).map(item => item.slug));
@@ -39,15 +39,16 @@ test("English poetry previews and offline frames exist in both native layouts", 
         assert.match(en.title, /^[\x20-\x7e]+$/);
         if (!poems.has(item.pair)) continue;
         assert.match(en.caption, /^[\x20-\x7e]+$/);
-        assert.notEqual(en.path, item.path);
-        const png = fs.readFileSync(path.join(root, en.path));
+        assert.ok(en.caption.split(" ").length>=12);
+        assert.ok(!Object.hasOwn(en,"frame")&&!Object.hasOwn(en,"path"));
+        assert.ok(config.legacy_gallery.some(old=>old.path===en.previous_path));
+        const png = fs.readFileSync(path.join(root, item.path));
         assert.equal(png.readUInt32BE(16), item.width);
         assert.equal(png.readUInt32BE(20), 122);
-        const frame = fs.readFileSync(path.join(root, en.frame));
+        const frame = fs.readFileSync(path.join(root, item.frame));
         assert.equal(frame.length, 8000);
-        assert.equal(require("node:crypto").createHash("sha256").update(frame).digest("hex"), en.sha256);
-        assert.equal(protocol.crc32(frame), en.crc32);
-        assert.notEqual(en.crc32, item.crc32);
+        assert.equal(require("node:crypto").createHash("sha256").update(frame).digest("hex"), item.sha256);
+        assert.equal(protocol.crc32(frame), item.crc32);
         if (item.layout === "calendar") assert.deepEqual(protocol.photoFrame(frame, 0), Uint8Array.from(frame));
     }
 });
