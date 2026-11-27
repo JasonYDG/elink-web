@@ -56,13 +56,13 @@ async function harness(options={}){
     },async readValue(){if(options.beforeRead)await options.beforeRead(album);return new DataView(answer.buffer,answer.byteOffset,answer.byteLength);}};
     device.gatt.getPrimaryService=async()=>({getCharacteristic:async id=>id===P.control?characteristic:{readValue:async()=>new DataView(Uint8Array.of(228,11).buffer)}});
     const store={ready:Promise.resolve(),withOwner:fn=>fn(),isOwner:()=>true,assertOwner(){},summary:()=>({jobs,reminders:[],devices:[]}),device:()=>({settings:P.settings()}),job:ident=>jobs.find(j=>j.id===ident),async updateJob(j,change){updates.push({...change});Object.assign(j,change);},async updateState(address,s){values.set(address,s);},async saveSettings(){},async reconcile(){},async persist(){},stopPlans(){},albumMatches:a=>a.crc32.map(()=>null),albumFrame:(a,index)=>options.cachedAlbum?album.frames[index]:null,async restoreAlbum(a,frames){store.restored=frames;return {...a,items:Array.from({length:a.count},(_,i)=>({template_id:frames[i]?"read-"+i:null,photo_x:a.photo_x[i]})),editable:Array.from({length:a.count},(_,i)=>!!frames[i]).every(Boolean)};},async api(){return {address:"AA:BB:CC:DD:EE:01"};},async tick(){}};
-    const elements=new Map(),storage=new Map(),context=localeContext({ELinkProtocol:P,ELinkLocal:store,ELinkRenderer:{metadata:async(title,options)=>{const b=new Uint8Array(options.led_blink?157:156);b.set([166,127,1,5]);if(options.led_blink)b[156]=165;P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;},png:()=>"preview",noticeBattery:async()=>{throw Error("unexpected notice render");}},console,crypto,Uint8Array,Uint16Array,Uint32Array,DataView,Date:options.clock?class extends Date{static now(){return options.clock();}}:Date,Math,Set,Map,TextEncoder,Promise,Error,Number,Array,String,Object,location:{reload(){}},window:{isSecureContext:true,addEventListener(){}},navigator:{bluetooth:{requestDevice:async()=>device,getDevices:async()=>[device]},userActivation:{isActive:true}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setInterval(){},setTimeout(fn,ms){if(ms<=1000)queueMicrotask(fn);return 0;},clearTimeout(){},pending:()=>false,refresh:async()=>{},selectDevice(){},message(){},confirmAction:async()=>options.confirmRebind!==false,state:{jobs:[]},targets:new Set(),$:id=>{if(!elements.has(id))elements.set(id,{value:"",disabled:false,textContent:""});return elements.get(id);}});
+    const elements=new Map(),storage=new Map(),intervals=[],context=localeContext({ELinkProtocol:P,ELinkLocal:store,ELinkRenderer:{metadata:async(title,options)=>{const b=new Uint8Array(options.led_blink?157:156);b.set([166,127,1,5]);if(options.led_blink)b[156]=165;P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;},png:()=>"preview",noticeBattery:async()=>{throw Error("unexpected notice render");}},console,crypto,Uint8Array,Uint16Array,Uint32Array,DataView,Date:options.clock?class extends Date{static now(){return options.clock();}}:Date,Math,Set,Map,TextEncoder,Promise,Error,Number,Array,String,Object,location:{reload(){}},document:{visibilityState:"visible"},window:{isSecureContext:true,addEventListener(){}},navigator:{bluetooth:{requestDevice:async()=>device,getDevices:async()=>[device]},userActivation:{isActive:true}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setInterval(fn){intervals.push(fn);},setTimeout(fn,ms){if(ms<=1000)queueMicrotask(fn);return 0;},clearTimeout(){},pending:()=>false,refresh:async()=>{},selectDevice(){},message(){},confirmAction:async()=>options.confirmRebind!==false,state:{jobs:[]},targets:new Set(),$:id=>{if(!elements.has(id))elements.set(id,{value:"",disabled:false,textContent:""});return elements.get(id);}});
     if(options.fireConnectTimeout)context.setTimeout=(fn,ms)=>{if(ms<=1000||ms===20000)queueMicrotask(fn);return 0;};
     const pendingTimers=new Map(),timers=context.setTimeout;let timerId=0;
     context.setTimeout=(fn,ms)=>ms===2000?(queueMicrotask(fn),0):ms>2000&&!options.fireConnectTimeout?(pendingTimers.set(++timerId,{fn,ms}),timerId):timers(fn,ms);
     context.clearTimeout=id=>pendingTimers.delete(id);
     vm.runInContext(fs.readFileSync(path.join(root,"ota.js"),"utf8"),context);vm.runInContext(fs.readFileSync(path.join(root,"browser-ble.js"),"utf8"),context);const actualAddress=await vm.runInContext('ELinkBLE.connect("",true,false)',context);
-    return {context,actualAddress,model,commands,slots,jobs,updates,values,store,storage,device,pixels,album,commitCount:()=>commitCount,expire(ms){for(const [id,t] of pendingTimers)if(t.ms<=ms){pendingTimers.delete(id);t.fn();}},async execute(action,payload={}){const j={id:String(jobs.length),address:actualAddress,action,payload,status:"running",committed:false};jobs.push(j);context.nextJob=j;return {job:j,promise:vm.runInContext("ELinkBLE.execute(nextJob)",context)};}};
+    return {context,actualAddress,model,commands,slots,jobs,updates,values,store,storage,device,pixels,album,intervals,commitCount:()=>commitCount,expire(ms){for(const [id,t] of pendingTimers)if(t.ms<=ms){pendingTimers.delete(id);t.fn();}},async execute(action,payload={}){const j={id:String(jobs.length),address:actualAddress,action,payload,status:"running",committed:false};jobs.push(j);context.nextJob=j;return {job:j,promise:vm.runInContext("ELinkBLE.execute(nextJob)",context)};}};
 }
 test("publish sends exact native bytes, checks offsets/checksum and generation",async()=>{
     const h=await harness(),{job,promise}=await h.execute("publish",{kind:"image",frame:P.bytes64(frame),sha256:await P.sha256(frame)}),receipt=await promise;
@@ -88,6 +88,9 @@ test("API selection stops rotation, enters the dedicated page and releases Bluet
     assert.equal(receipt.display_mode,34);
     assert.equal(receipt.result,"api_ready");
     assert.equal(h.album.enabled,false);
+    assert.equal(h.device.gatt.connected,false);
+    h.device.ongattserverdisconnected();
+    await vm.runInContext("portableRecover()",h.context);
     assert.equal(h.device.gatt.connected,false);
     const writes=h.commands.slice(start);
     assert.ok(writes.some(b=>b[0]===0x9c&&b[1]===12));
@@ -150,37 +153,58 @@ test("connection timeout stops retries and disconnects a late completion",async(
     h.device.gatt.connected=true;finish(h.device.gatt);await Promise.resolve();assert.equal(h.device.gatt.connected,false);
 });
 
-test("idle disconnection stays idle and the next action reconnects without a probe or chooser; manual stop stays stopped",async()=>{
+test("an unexpected loss reconnects the foreground tab without a probe or chooser",async()=>{
     const h=await harness();let connects=0;const before=h.commands.length;
     h.device.gatt.connect=async()=>{connects++;h.device.gatt.connected=true;return h.device.gatt;};
     h.context.navigator.bluetooth.requestDevice=async()=>{throw Error("Unexpected chooser during idle recovery");};
+    h.context.document.visibilityState="hidden";
     h.device.gatt.connected=false;h.device.ongattserverdisconnected();await vm.runInContext("portableRecover()",h.context);
-    assert.equal(connects,0);await vm.runInContext("ensurePortable(portable.address)",h.context);
+    assert.equal(connects,0);
+    h.context.document.visibilityState="visible";
+    await vm.runInContext("portableRecover()",h.context);
     assert.equal(connects,1);assert.equal(h.device.gatt.connected,true);assert.equal(vm.runInContext("portable.session",h.context),h.device.id);
     assert.equal(h.commands.length,before);assert.equal(h.jobs.length,0);
     await vm.runInContext("ensurePortable(portable.address)",h.context);assert.equal(connects,1);
-    await vm.runInContext("ELinkBLE.stop(true)",h.context);await vm.runInContext("portableRecover()",h.context);assert.equal(connects,1);
-    const failed=await harness();let attempts=0;failed.device.gatt.connected=false;failed.device.ongattserverdisconnected();vm.runInContext('state.jobs=[{address:portable.address,status:"waiting"}]',failed.context);
-    failed.device.gatt.connect=async()=>{attempts++;throw Error("unreachable");};await vm.runInContext("portableRecover()",failed.context);
-    assert.equal(attempts,3);await vm.runInContext("portableRecover()",failed.context);assert.equal(attempts,3);
 });
+
+test("one idle recovery cycle is bounded, while queued work can retry after the delay",async()=>{
+    let clock=1000;
+    const h=await harness({clock:()=>clock});let attempts=0;
+    h.device.gatt.connected=false;h.device.ongattserverdisconnected();
+    h.device.gatt.connect=async()=>{attempts++;throw Error("unreachable");};
+    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,3);
+    clock+=60000;
+    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,3);
+    vm.runInContext('state.jobs=[{address:portable.address,status:"waiting"}]',h.context);
+    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,6);
+    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,6);
+});
+
+test("intentional releases never trigger foreground idle recovery",async()=>{
+    for(const expression of ['ELinkBLE.stop(true)','ELinkBLE.stop(false,"Tab handoff")']){
+        const h=await harness();
+        await vm.runInContext(expression,h.context);
+        h.device.ongattserverdisconnected();
+        await vm.runInContext("portableRecover()",h.context);
+        assert.equal(h.device.gatt.connected,false);
+    }
+});
+
 test("a delayed disconnect event cannot invalidate an already restored GATT session",async()=>{
     const h=await harness();h.device.ongattserverdisconnected();
     assert.equal(vm.runInContext("portable.session",h.context),h.device.id);
     const probe=await h.execute("probe");assert.equal((await probe.promise).result,"pixel_readback_verified");
 });
 
-test("idle connection releases at three minutes, waits for pending work and renews after an operation",async()=>{
-    let now=1000000;const h=await harness({clock:()=>now});
-    now+=179999;await vm.runInContext("ELinkBLE.releaseIdle()",h.context);assert.equal(h.device.gatt.connected,true);
-    now++;h.jobs.push({status:"queued"});await vm.runInContext("ELinkBLE.releaseIdle()",h.context);assert.equal(h.device.gatt.connected,true);
-    h.jobs.length=0;h.context.operationBusy=()=>true;await vm.runInContext("ELinkBLE.releaseIdle()",h.context);assert.equal(h.device.gatt.connected,true);
-    h.context.operationBusy=()=>false;await vm.runInContext("ELinkBLE.releaseIdle()",h.context);assert.equal(h.device.gatt.connected,false);
-    await vm.runInContext("portableRecover()",h.context);assert.equal(h.device.gatt.connected,false);
-    await vm.runInContext("ensurePortable(portable.address)",h.context);assert.equal(h.device.gatt.connected,true);
-    now+=170000;const probe=await h.execute("probe");await probe.promise;probe.job.status="succeeded";
-    now+=179999;await vm.runInContext("ELinkBLE.releaseIdle()",h.context);assert.equal(h.device.gatt.connected,true);
-    now++;await vm.runInContext("ELinkBLE.releaseIdle()",h.context);assert.equal(h.device.gatt.connected,false);
+test("the normal worker leaves an idle connection open beyond the old three-minute deadline",async()=>{
+    let clock=1000;const h=await harness({clock:()=>clock});
+    for(const elapsed of [179999,180000,600000,3600000]){
+        clock=1000+elapsed;
+        await h.intervals[0]();
+        await vm.runInContext("portableRecover()",h.context);
+        assert.equal(h.device.gatt.connected,true);
+    }
+    assert.equal(h.commands.length,0);
 });
 
 test("sync and settings wait for BUSY to finish instead of reporting early completion",async()=>{
