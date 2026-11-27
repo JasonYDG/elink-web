@@ -50,6 +50,20 @@ test("missing glyphs, unsupported sizes and corrupt files fail explicitly withou
     const malformed=harness((url,response)=>{if(url.includes("text-fonts.json"))return {...response,json:async()=>{const m=await response.json();m.sizes[16].bytes=12;m.sizes[16].sha256=crypto.createHash("sha256").update(Buffer.alloc(12)).digest("hex");return m;}};if(url.includes("text-16.bin"))return {ok:true,arrayBuffer:async()=>new ArrayBuffer(12)};});await assert.rejects(malformed.renderer.font(16),/格式无效/);
 });
 
+test("simplified English date panels match native pixels on leap day and across zodiac changes",async()=>{
+    const {renderer}=harness();
+    const samples={
+        "2024-02-29":"740a2b6b4ee245a4b205dd7b9c36a1b817c44eb4d20067f003cbc737c6a51372",
+        "2026-02-16":"3182f807a2edebdc8abb08339353a7a88ea6d71f7638fe7adce79a7c554fb1a1",
+        "2026-02-17":"717839bd0604ceb3fba542e65eadf385c9d71ca8bb5ce5e0df3c57cc4df8480a",
+        "2029-02-13":"f520b7c41bb6c9382852619f51467210b346cc071e93faa69c8ec3b05feba227"
+    };
+    for(const [day,expected] of Object.entries(samples)){
+        const frame=await renderer.dateColumn("local",new Date(day+"T12:00:00"),"en");
+        assert.equal(crypto.createHash("sha256").update(frame.subarray(0,1216)).update(frame.subarray(4000,5216)).digest("hex"),expected,day);
+    }
+});
+
 test("original image frames do not load or depend on text fonts",async()=>{
     const {renderer,requests}=harness(),frame=Uint8Array.from(Buffer.from(fixtures.frames[0].frame,"hex")),actual=await renderer.render({kind:"image",native_frame:P.bytes64(frame)});assert.equal(actual.frame,P.bytes64(frame));assert.equal(requests.length,0);
 });
@@ -76,7 +90,7 @@ test("English photo sidebar matches native firmware pixels on leap, solar-term a
 };
     for(const [day,expected] of Object.entries(firmwareHashes)){
         const [year,month,date]=day.split("-").map(Number);
-        const frame=await renderer.dateColumn("local",new Date(year,month-1,date,12),"en");
+        const frame=await renderer.dateColumn("local",new Date(year,month-1,date,12),"en",true);
         const hash=crypto.createHash("sha256").update(frame.subarray(0,1216)).update(frame.subarray(4000,5216)).digest("hex");
         assert.equal(hash,expected,day);
     }

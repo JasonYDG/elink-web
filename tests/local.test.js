@@ -9,6 +9,23 @@ async function harness(initial=workspace(),execute=async()=>({})){
     const context=require("./locale-context.cjs")({ELinkProtocol:P,ELinkRenderer:{png:()=>"canonical-png",render:async spec=>{const b=spec.test_frame||frame;return {frame:P.bytes64(b),sha256:await P.sha256(b),png:"canonical-png"};}},ELinkBLE:{execute},console,crypto,structuredClone,Uint32Array,Promise,Error,Date,Math,JSON,Set,Map,Object,Array,Number,String,URL,Blob,setTimeout,window:{isSecureContext:true,addEventListener(){}},location:{href:"https://example.test/elink-web/"},navigator:{locks:{request:async(name,options,handler)=>handler({name})}},indexedDB:{open(){const r={};queueMicrotask(()=>{r.result=db;r.onsuccess();});return r;}},fetch:async url=>String(url).endsWith(".bin")?{ok:true,arrayBuffer:async()=>Uint8Array.from(fs.readFileSync(path.join(root,url))).buffer}:{json:async()=>JSON.parse(fs.readFileSync(path.join(root,"config.json"),"utf8"))},portable:{address,device:{gatt:{connected:true}}}});
     vm.runInContext(fs.readFileSync(path.join(root,"local.js"),"utf8"),context);const local=vm.runInContext("ELinkLocal",context);await local.ready;return {local,saved,context};
 }
+test("the apply-to-screens queue preserves the calendar language separately from device settings",async()=>{
+    for(const language of ["en","zh-CN",undefined]){
+        const {local}=await harness();
+        const payload=language?{calendar_language:language}:{};
+        const {results:[result]}=await local.api("/api/jobs/batch",{addresses:[address],action:"calendar",payload});
+        assert.ok(result.id,result.error);
+        assert.equal(local.job(result.id).payload.calendar_language,language??"zh-CN");
+        assert.deepEqual(local.device(address).settings,P.settings());
+    }
+    const {local}=await harness();
+    for(const payload of [{calendar_language:"fr"},{calendar_language:"en",unknown:true}]){
+        const {results:[result]}=await local.api("/api/jobs/batch",{addresses:[address],action:"calendar",payload});
+        assert.ok(result.error);
+        assert.equal(local.summary().jobs.length,0);
+    }
+});
+
 test("queued image stays immutable after editing and deleting its template",async()=>{
     const w=workspace(),sha=await P.sha256(frame);w.templates.push({id:ident(1),title:"original",spec:'{"kind":"image"}',frame:P.bytes64(frame),sha256:sha,png:"original",created:1});const {local}=await harness(w);
     const j=await local.api("/api/jobs",{address,action:"publish",payload:{template_id:ident(1)}}),changed=frame.slice();changed[0]^=1;

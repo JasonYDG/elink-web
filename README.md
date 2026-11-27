@@ -1,4 +1,6 @@
-# ELINK Web 1.1.38
+# ELINK Web 1.1.39
+
+Firmware 1.5.37 adds English month-sidebar, split-date and desk-calendar layouts with black or red day numbers. The English monthly and photo calendars show the day, weekday, year and zodiac animal. The console fixes monthly calendar submission for both languages. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.39)
 
 The console opens in English. Use the language selector in the header to switch to 简体中文. This browser remembers the selection. Both gallery formats include 35 designs. The 23 poetry designs retain the Chinese calligraphy and carry an English gloss in their native pixels. The English calendar defaults to the offline large-date layout (black digits on firmware 1.5.29+, red digits on 1.5.31+). With firmware 1.5.36, the month grid and photo-calendar sidebar use the console language when applied to a screen. Calendar albums keep that choice offline, including after a restart.
 

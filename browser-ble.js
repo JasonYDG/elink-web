@@ -278,6 +278,7 @@ const ELinkBLE = (() => {
             if(large||["default","resume","calendar","api"].includes(j.action)){
                 const apiPage=j.action==="api",english=j.action==="calendar"&&calendarEnglish(j.payload,s);
                 if(apiPage&&!s.api_page)throw Error("API 显示需要 1.5.32 或更新固件");
+                if(large?.compactEnglish&&!s.compact_english_calendar)throw Error("此固件不支持新版英文大字日历");
                 if(large?.red&&!s.large_date_red)throw Error("红色日期数字需要 1.5.31 或更新固件");
                 if(large?.theme==="large_en"&&!s.large_date_en)throw Error("英文大字日历需要 1.5.29 或更新固件");
                 const cap=large?"large_date":{default:"default_page",resume:"bold_clock",calendar:"embedded_calendar",api:"api_page"}[j.action];
