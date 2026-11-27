@@ -87,7 +87,8 @@ const ELinkRenderer = (() => {
     let calendarGlyphs, photoDays, englishCalendar;
     function englishLabel(ctx,art,center,y,text,scale=1,color="black"){
         const width=Array.from(text,ch=>ch===" "?3:6).reduce((a,b)=>a+b,0);
-        let x=center-Math.floor((width-1)*scale/2);
+        const tight=scale===2&&width===42?1:0;
+        let x=center-Math.floor(((width-1)*scale-6*tight)/2);
         ctx.fillStyle=color;
         for(const ch of text){
             if(ch===" "){x+=3*scale;continue;}
@@ -97,17 +98,18 @@ const ELinkRenderer = (() => {
                 for(let row=0;row<7;row++)if(bits&(1<<row))ctx.fillRect(x,y+row*scale,scale,scale);
                 x+=scale;
             }
-            x+=scale;
+            x+=scale-tight;
         }
     }
-    async function dateColumn(zone="local",now=new Date(),language="zh-CN"){
+    async function dateColumn(zone="local",now=new Date(),language="zh-CN",classic=false){
         calendarGlyphs??=fetch("fonts/calendar-glyphs.json?v=wqy-1.5.33").then(r=>{if(!r.ok)throw Error("日历字体加载失败");return r.json();}).catch(e=>{calendarGlyphs=null;throw e;});
         photoDays??=fetch("fonts/simhei-photo-days.json?v=1.5.35").then(r=>{if(!r.ok)throw Error("图片日历日期加载失败");return r.json();}).catch(e=>{photoDays=null;throw e;});
         if(language==="en")englishCalendar??=fetch("fonts/calendar-en.json?v=1.5.36").then(r=>{if(!r.ok)throw Error("Calendar labels could not be loaded");return r.json();}).catch(e=>{englishCalendar=null;throw e;});
         const [glyphs,art,en]=await Promise.all([calendarGlyphs,photoDays,language==="en"?englishCalendar:null]);
         const t=P.wall(zone,now),c=canvas(),ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,250,122);
         function draw(text,size,y,x,color="black"){const cells=Array.from(text,ch=>glyphs[size][ch]);if(cells.some(g=>!g))throw Error("日历字符缺失");const width=cells.reduce((n,g)=>n+g.width,0);x??=212-Math.floor(width/2);ctx.fillStyle=color;for(const g of cells){for(let yy=0;yy<size;yy++)for(let xx=0;xx<g.width;xx++)if(g.bits[yy*g.width+xx]==="1")ctx.fillRect(x+xx,y+yy,1,1);x+=g.width;}return width;}
-        if(en)englishLabel(ctx,en,212,5,en.months[t.month-1]+" "+t.year);
+        if(en&&!classic)englishLabel(ctx,en,212,1,en.months[t.month-1],2);
+        else if(en)englishLabel(ctx,en,212,5,en.months[t.month-1]+" "+t.year);
         else draw(t.year+"/"+String(t.month).padStart(2,"0"),12,2);ctx.fillStyle="#be0000";
         for(const [index,x,y] of art.days[t.day-1]){
             const {w,h,bits}=art.sprites[index],stride=Math.ceil(w/8);
@@ -118,6 +120,12 @@ const ELinkRenderer = (() => {
         ctx.fillStyle="black";ctx.fillRect(174,58,76,20);
         if(en)englishLabel(ctx,en,212,61,en.weekdays[t.weekday],2,"white");
         else draw("星期"+"日一二三四五六"[t.weekday],18,60,185,"white");
+        if(en&&!classic){
+            const [animalYear]=P.lunar(t.year,t.month,t.day);
+            englishLabel(ctx,en,212,84,String(t.year),2);
+            englishLabel(ctx,en,212,104,en.zodiac[animalYear%12],2,"#be0000");
+            return P.quantize(ctx.getImageData(0,0,250,122).data).frame;
+        }
         const [,m,n]=P.lunar(t.year,t.month,t.day),label=({10:"初十",20:"二十",30:"三十"})[n]||((n<10?"初":n<20?"十":"廿")+"一二三四五六七八九"[n%10-1]);
         if(en)englishLabel(ctx,en,212,82,(m&128?"LEAP ":"LUNAR ")+String((m&127)+1).padStart(2,"0")+"/"+String(n).padStart(2,"0"));
         else draw((m&128?"闰":"")+"正二三四五六七八九十冬腊"[m&127]+"月"+label,m&128?12:18,81);

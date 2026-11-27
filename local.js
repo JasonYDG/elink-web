@@ -39,7 +39,7 @@ const ELinkLocal = (() => {
     function imageLayout(t,layout){const kind=JSON.parse(t.spec).builtin_layout;if(kind&&kind!==layout)throw Error(layout==="calendar"?"请选用日历专用图，避免裁切全屏图":"此图为日历专用，请选择全屏版或切换图片日历");}
     async function queueRequest(address,action,payload){
         payload=payload||{};
-        const calendarLanguage=payload.calendar_language||"zh-CN";
+        const calendarLanguage=payload.calendar_language??"zh-CN";
         if(!["en","zh-CN"].includes(calendarLanguage))throw Error("Invalid calendar language");
         if(["publish","photo_calendar"].includes(action)){const t=template(payload.template_id),layout=JSON.parse(t.spec).builtin_layout,x=layout==="calendar"?0:payload.photo_x??38;imageLayout(t,action==="photo_calendar"?"calendar":"fullscreen");payload=snapshot(t);if(action==="photo_calendar"){if(payload.kind!=="image")throw Error("图片日历只能选择图片");const frame=P.photoFrame(P.decode64(payload.frame),x);payload={...payload,calendar_language:calendarLanguage,photo_x:x,frame:P.bytes64(frame),png:ELinkRenderer.png(frame),sha256:await P.sha256(frame)};}}
         if(action==="album"){
@@ -62,7 +62,14 @@ const ELinkLocal = (() => {
         }
         if(action==="album_stop"&&Object.keys(payload).length)throw Error("停止轮播不接受额外设置");
         if(action==="ota")await ELinkOTA.validate(payload.package);
-        if(action==="settings")payload=P.settings(payload);if(action==="resume"||action==="calendar"||Object.hasOwn(P.largeDates,action))payload=P.settings({...device(address).settings,...payload});if(action==="reminder")throw Error("请通过日程页面创建提醒");return enqueue(address,action,payload);
+        if(action==="calendar"){
+            const {calendar_language,...overrides}=payload;
+            payload={...P.settings({...device(address).settings,...overrides}),calendar_language:calendarLanguage};
+        }else if(action==="resume"||Object.hasOwn(P.largeDates,action)){
+            payload=P.settings({...device(address).settings,...payload});
+        }else if(action==="settings")payload=P.settings(payload);
+        if(action==="reminder")throw Error("请通过日程页面创建提醒");
+        return enqueue(address,action,payload);
     }
     function ELinkSnapshot(t){const s=JSON.parse(t.spec);return {kind:s.kind,frame:t.frame,png:t.png,sha256:t.sha256};}
     function reminder(ident){const r=data.reminders.find(r=>r.id===ident);if(!r)throw Error("日程不存在");return r;}
