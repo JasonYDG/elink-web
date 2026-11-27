@@ -1,4 +1,8 @@
-# ELINK Web 1.1.40
+# ELINK Web 1.1.41
+
+Firmware **1.5.39** gives the English month and week headings a 22-pixel cap height and draws the red day number with the photo calendar’s native glyphs. The calendar preview follows the connected firmware version. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.41)
+
+## Web 1.1.40
 
 Firmware **1.5.38** adds an English clock that shows the current or next Western holiday and enlarges the week number on the monthly calendar. English calendars offer a time zone selector that defaults to European time for the Netherlands and Germany. The poetry gallery sends the complete original artwork and displays the English interpretation on its web card. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.40)
 
