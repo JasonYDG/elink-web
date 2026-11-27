@@ -68,8 +68,6 @@ function setCalendarLanguage(theme){
         if(!english&&theme.endsWith("_en"))theme=theme==="large_en"?"large_b":theme.slice(0,-3);
     }
     menu.value=theme||(english?"large_en":"calendar");
-    const thumb=document.querySelector('.page-choices input[value="calendar"]')?.parentElement?.querySelector("img");
-    if(thumb)thumb.src=english?"page-calendar-en-basic.png":"page-calendar.png";
 }
 
 renderStaticLanguage();
@@ -88,14 +86,24 @@ function transferTiming(r){return Number.isFinite(r?.transfer_seconds)?ui("传�
 function modeLabel(s){const layout=ELinkProtocol.largeDateMode(s.display_mode);return s.busy?ui("正在刷新"):s.display_mode===0?(!s.time_initialized?ui("画面待确认"):s.bold_clock?ui("新版时钟"):ui("旧版时钟")):layout?ui("大字日历 · {0}", ELinkI18n.diagnostic(layout.title)):({1:ui("正在接收图片"),2:ui("图片 / 任务提醒"),3:ui("整月月历"),17:ui("英文月历"),18:ui("英文图片日历"),19:ui("英文离线图片日历"),4:ui("默认界面"),5:ui("今日任务汇总"),6:ui("图片日历"),7:ui("离线图片图库"),8:ui("离线图片日历"),33:ui("正在接收 API 推送"),34:ui("API 推送")}[s.display_mode]||ui("待读取"));}
 function pageAction(){const page=document.querySelector('[name="page"]:checked').value;if(page!=="calendar")return page;const theme=$("calendar-theme").value;return Object.hasOwn(ELinkProtocol.largeDates,theme)&&$("date-color").value==="red"?theme+"_red":theme;}
 function usesClassicCalendar(s){return !!s?.calendar_en&&!s.compact_english_calendar;}
+function monthlyPreview(s){
+    if(ELinkI18n.language!=="en")return "page-calendar.png";
+    if(!s?.firmware_id||firmwareVersions[s.firmware_id]==="1.5.39")return "page-calendar-en-1.5.39.png";
+    if(firmwareVersions[s?.firmware_id]==="1.5.37")return "page-calendar-en-1.5.37.png";
+    if(usesClassicCalendar(s))return "page-calendar-en.png";
+    return "page-calendar-en-basic.png?v=1.5.38";
+}
 function largeDatePreview(){
-    const choice=ELinkProtocol.largeDates[pageAction()],image=$("large-date-preview");
+    const theme=pageAction(),choice=ELinkProtocol.largeDates[theme],image=$("large-date-preview");
     $("date-color-field").hidden=!choice;
-    const theme=pageAction(),month=theme==="calendar",photo=theme==="photo_calendar";
+    const month=theme==="calendar",photo=theme==="photo_calendar";
     image.hidden=!choice&&!month&&!photo;
-    const compact=ELinkI18n.language==="en"&&!usesClassicCalendar(selected()?.state);
+    const s=selected()?.state,monthly=monthlyPreview(s);
+    const thumb=document.querySelector('.page-choices input[value="calendar"] ~ img');
+    if(thumb.getAttribute("src")!==monthly)thumb.src=monthly;
+    const compact=ELinkI18n.language==="en"&&!usesClassicCalendar(s);
     if(photo){image.src=compact?"page-photo-calendar-en-basic.png":ELinkI18n.language==="en"?"page-photo-calendar-en.png":"page-photo-calendar.png";image.alt=ui("图片日历");}
-    if(month){image.src=compact?"page-calendar-en-basic.png":ELinkI18n.language==="en"?"page-calendar-en.png":"page-calendar.png";image.alt=ui("设备月历");}
+    if(month){image.src=monthly;image.alt=ui("设备月历");}
     if(choice){image.src=choice.preview;image.alt=ui("大字日历 {0}", ELinkI18n.diagnostic(choice.title));}
 }
 function pageControls(){restoreDeviceAlbum();largeDatePreview();$("api-settings").hidden=pageAction()!=="api";$("calendar-settings").hidden=document.querySelector('[name="page"]:checked').value!=="calendar";$("notice-settings").hidden=!["publish","photo_calendar"].includes(pageAction());$("clock-settings").hidden=document.querySelector('[name="page"]:checked').value!=="resume";imageControls();const action=pageAction(),devices=state.devices.filter(d=>targets.has(d.address)),ready=devices.filter(d=>!pageIssue(d,action)).length;$("selection-count").textContent=ui("已选择 {0} 台", devices.length);$("page-readiness").textContent=devices.length?ui("可应用 {0} / {1} 台；其余原因见屏幕卡片", ready, devices.length):ui("先选择上方屏幕");$("apply-page").textContent=["publish","photo_calendar"].includes(action)?ui("显示当前图片"):action==="reminder"?ui("显示今日任务汇总"):ui("应用到所选屏幕");$("apply-page").disabled=batching||galleryPending>0||(!ready||(["publish","photo_calendar"].includes(action)&&!$("publish-template").value));$("probe-selected").disabled=batching||!devices.some(d=>!pending(d.address));for(const id of ["select-all","select-none"])$(id).disabled=batching;for(const input of document.querySelectorAll('[name="page"],.fleet input'))input.disabled=batching;connectionLocks();}
