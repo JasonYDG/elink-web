@@ -3,10 +3,10 @@
 const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path"),P=require("../protocol.js");
 const root=path.join(__dirname,".."),address="AA:BB:CC:DD:EE:01",frame=Uint8Array.from(fs.readFileSync(path.join(root,"image/13-space-rabbit.bin"))),ident=n=>n.toString(16).padStart(32,"0");
 function workspace(){return {format:"elink-web",schema:1,devices:[{address,name:"ELINK-BWR-DDEE01",settings:P.settings(),state:{display_mode:2},updated:1}],templates:[],jobs:[],plans:[],reminders:[]};}
-async function harness(initial=workspace(),execute=async()=>({})){
-    const saved=new Map([["current",structuredClone(initial)]]);
+async function harness(initial=workspace(),execute=async()=>({}),tabs={}){
+    const saved=tabs.saved??new Map([["current",structuredClone(initial)]]);
     const db={transaction(){const t={};t.objectStore=()=>({get(key){const r={};queueMicrotask(()=>{r.result=structuredClone(saved.get(key));r.onsuccess();});return r;},put(value,key){saved.set(key,structuredClone(value));queueMicrotask(()=>t.oncomplete?.());}});return t;}};
-    const context=require("./locale-context.cjs")({ELinkProtocol:P,ELinkRenderer:{png:()=>"canonical-png",render:async spec=>{const b=spec.test_frame||frame;return {frame:P.bytes64(b),sha256:await P.sha256(b),png:"canonical-png"};}},ELinkBLE:{execute},console,crypto,structuredClone,Uint32Array,Promise,Error,Date,Math,JSON,Set,Map,Object,Array,Number,String,URL,Blob,setTimeout,window:{isSecureContext:true,addEventListener(){}},location:{href:"https://example.test/elink-web/"},navigator:{locks:{request:async(name,options,handler)=>handler({name})}},indexedDB:{open(){const r={};queueMicrotask(()=>{r.result=db;r.onsuccess();});return r;}},fetch:async url=>String(url).endsWith(".bin")?{ok:true,arrayBuffer:async()=>Uint8Array.from(fs.readFileSync(path.join(root,url))).buffer}:{json:async()=>JSON.parse(fs.readFileSync(path.join(root,"config.json"),"utf8"))},portable:{address,device:{gatt:{connected:true}}}});
+    const context=require("./locale-context.cjs")({ELinkProtocol:P,ELinkRenderer:{png:()=>"canonical-png",render:async spec=>{const b=spec.test_frame||frame;return {frame:P.bytes64(b),sha256:await P.sha256(b),png:"canonical-png"};}},ELinkBLE:{execute},console,crypto,structuredClone,Uint32Array,Promise,Error,Date,Math,JSON,Set,Map,Object,Array,Number,String,URL,Blob,setTimeout,window:{isSecureContext:true,addEventListener(){}},location:{href:"https://example.test/elink-web/"},navigator:{locks:tabs.locks??{request:async(name,options,handler)=>handler({name})}},AbortController,clearTimeout,BroadcastChannel:tabs.channel,indexedDB:{open(){const r={};queueMicrotask(()=>{r.result=db;r.onsuccess();});return r;}},fetch:async url=>String(url).endsWith(".bin")?{ok:true,arrayBuffer:async()=>Uint8Array.from(fs.readFileSync(path.join(root,url))).buffer}:{json:async()=>JSON.parse(fs.readFileSync(path.join(root,"config.json"),"utf8"))},portable:{address,device:{gatt:{connected:true}}}});
     vm.runInContext(fs.readFileSync(path.join(root,"local.js"),"utf8"),context);const local=vm.runInContext("ELinkLocal",context);await local.ready;return {local,saved,context};
 }
 test("the apply-to-screens queue preserves the calendar language separately from device settings",async()=>{
@@ -209,4 +209,52 @@ test("English poetry publishes the original frame without adding the web caption
     const sent=await h.local.api("/api/jobs",{address,action:"publish",payload:{template_id:en.id}});
     const frame=P.decode64(h.local.job(sent.id).payload.frame);
     assert.deepEqual(frame,Uint8Array.from(fs.readFileSync(path.join(root,art.frame))));
+});
+
+function sharedWorkspace(){
+    const namespace=crypto.randomUUID(),nativeLocks=require("node:worker_threads").locks,channels=[];
+    return {
+        saved:new Map([["current",workspace()]]),
+        locks:{request:(name,options,handler)=>nativeLocks.request(namespace+name,options,handler)},
+        channel:class {
+            constructor(){channels.push(this);}
+            postMessage(data){for(const other of channels)if(other!==this)queueMicrotask(()=>other.onmessage?.({data}));}
+        }
+    };
+}
+
+test("an idle tab releases Bluetooth and a second tab registers against the current workspace",async()=>{
+    const tabs=sharedWorkspace(),a=await harness(undefined,undefined,tabs),b=await harness(undefined,undefined,tabs);
+    let disconnected=false;
+    a.context.ELinkBLE.working=()=>false;
+    a.context.ELinkBLE.stop=async()=>{disconnected=true;};
+    const newAddress="AA:BB:CC:DD:EE:02";
+    assert.equal(a.local.isOwner(),true);
+    assert.equal(b.local.isOwner(),false);
+    await b.local.api("/api/register",{address:newAddress,name:"Second"});
+    assert.equal(disconnected,true);
+    assert.equal(a.local.isOwner(),false);
+    assert.equal(b.local.isOwner(),true);
+    assert.equal((await a.local.api("/api/state/summary")).devices.length,2);
+    b.context.ELinkBLE.working=()=>false;b.context.ELinkBLE.stop=async()=>{};
+    await a.local.api("/api/register",{address:"AA:BB:CC:DD:EE:03",name:"Third"});
+    assert.equal(a.local.summary().devices.length,3);
+});
+
+test("handoff never disconnects a running transfer and succeeds after its completion",async()=>{
+    const tabs=sharedWorkspace();
+    let finish,start;
+    const started=new Promise(resolve=>start=resolve);
+    const a=await harness(undefined,()=>new Promise(resolve=>{finish=resolve;start();}),tabs);
+    const b=await harness(undefined,undefined,tabs);let stops=0;
+    a.context.ELinkBLE.working=()=>false;a.context.ELinkBLE.stop=async()=>{stops++;};
+    const {id}=await a.local.api("/api/jobs",{address,action:"probe"});
+    const running=a.local.tick();await started;
+    const claim=b.local.api("/api/register",{address:"AA:BB:CC:DD:EE:02",name:"Other"});
+    await new Promise(setImmediate);
+    assert.equal(a.local.job(id).status,"running");assert.equal(stops,0);assert.equal(b.local.isOwner(),false);
+    finish({result:"pixel_readback_verified"});
+    await running;await claim;
+    assert.equal(stops,1);
+    assert.equal((await b.local.api("/api/state/summary")).jobs[0].status,"succeeded");
 });

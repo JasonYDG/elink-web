@@ -5,10 +5,10 @@ const test=require("node:test"),assert=require("node:assert/strict"),vm=require(
 const source=fs.readFileSync(path.join(__dirname,"../app.js"),"utf8"),lines=source.split(/\r?\n/);
 const empty=()=>({devices:[],templates:[],jobs:[],reminders:[],operation:{busy:false},worker_alive:true});
 function harness(){
-    const elements={},requests=[];for(const name of ["display-controls","scan","register","manual-address","portable-address","fleet","reminders","content","operation-note","live-tasks","restore-file","device","health"]){elements[name]={value:"",classList:{toggle(){}},setAttribute(){},querySelectorAll:()=>[]};}
-    const c={presentSummary:value=>value,state:empty(),batching:false,unfinished:["queued","waiting","running","awaiting_display"],deviceRequests:0,operationAwaiting:false,operationEpoch:0,refreshSequence:0,portable:{device:null},ELinkBLE:{working:()=>false},$:id=>elements[id],ensurePortable:async()=>{},ELinkLocal:{api:(path,body)=>new Promise(resolve=>requests.push({path,body,resolve}))},selected:()=>null,liveJobs(){},selectOptions(){},displayDevice(){},loadSettings(){},showSaved(){},savedImages(){},jobsTable(){},clearQueuedMessage(){},batchProgress(){},settingsProgress(){},reminderChoices(){},remindersList(){},editLabel(){},message(){}};
-    localeContext(c);vm.runInContext(["operationBusy","connectionLocks","operationLocks","updateState"].map(name=>lines.find(line=>line.startsWith("function "+name+"(")||line.startsWith("async function "+name+"("))).join("\n")+"\n"+source.slice(source.indexOf("async function api("),source.indexOf("function selected()")),c);
-    return {c,elements,requests};
+    const elements={},requests=[],renders=[];for(const name of ["display-controls","scan","register","manual-address","portable-address","fleet","reminders","content","operation-note","live-tasks","restore-file","device","health"]){elements[name]={value:"",classList:{toggle(){}},setAttribute(){},querySelectorAll:()=>[]};}
+    const c={presentSummary:value=>value,state:empty(),batching:false,unfinished:["queued","waiting","running","awaiting_display"],deviceRequests:0,operationAwaiting:false,operationEpoch:0,refreshSequence:0,portable:{device:null},ELinkBLE:{working:()=>false},$:id=>elements[id],ensurePortable:async()=>{},ELinkLocal:{api:(path,body)=>new Promise(resolve=>requests.push({path,body,resolve}))},selected:()=>null,liveJobs(){},selectOptions(){},displayDevice(){renders.push("fleet");},loadSettings(){},showSaved(){},savedImages(){},jobsTable(){},clearQueuedMessage(){},batchProgress(){},settingsProgress(){},reminderChoices(){},remindersList(){},editLabel(){},message(){}};
+    localeContext(c);vm.runInContext(["operationBusy","connectionLocks","operationLocks"].map(name=>lines.find(line=>line.startsWith("function "+name+"(")||line.startsWith("async function "+name+"("))).join("\n")+"\n"+source.slice(source.indexOf("let summarySignature"),source.indexOf("async function perform("))+"\n"+source.slice(source.indexOf("async function api("),source.indexOf("function selected()")),c);
+    return {c,elements,requests,renders};
 }
 const flush=()=>new Promise(setImmediate);
 
@@ -46,4 +46,11 @@ test("waiting progress can return to the screen cards, while running work reopen
     elements["operation-close"].onclick();c.updateOperationDialog(true);assert.equal(elements["operation-dialog"].open,false);
     c.state.jobs[0].status="running";c.updateOperationDialog(true);assert.equal(elements["operation-dialog"].open,true);assert.equal(elements["operation-close"].hidden,true);elements["operation-close"].onclick();assert.equal(elements["operation-dialog"].open,true);
     c.state.jobs[0].status="waiting";c.updateOperationDialog(true);elements["operation-close"].onclick();c.state.jobs[0].status="failed";c.state.jobs[0].error="connection failed";c.updateOperationDialog(false);assert.equal(elements["operation-dialog"].open,true);assert.equal(elements["operation-error"].hidden,false);
+});
+
+test("unchanged polling does not redraw the fleet, but a new connection does",async()=>{
+    const {c,requests,renders}=harness();
+    async function update(connected){const done=c.updateState();await flush();requests.shift().resolve({...empty(),devices:[{address:"test",browser_connected:connected}]});await done;}
+    await update(false);await update(false);await update(true);
+    assert.deepEqual(renders,["fleet","fleet"]);
 });

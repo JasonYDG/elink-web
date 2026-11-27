@@ -166,7 +166,7 @@ function fleet(){
         v.info.textContent=(firmwareVersions[s.firmware_id]?"V"+firmwareVersions[s.firmware_id]:s.protocol===1?ui("版本待识别"):ui("状态待读取"))+(Number.isFinite(s.battery_percent)?ui(" · 电量约{0}%", s.battery_percent):"");v.metrics.textContent=(s.protocol===1?ui("显示序号：{0}", s.display_generation):ui("状态待读取"))+(Number.isFinite(s.battery_mv)?ui("\n电压：{0}V", (s.battery_mv/1000).toFixed(3)):"")+(s.preview_error?ui("\n读图：{0}", s.preview_error):"");
         v.seen.textContent=ui("{0} · 最近记录：{1}", typeof portable!=="undefined"&&portable.address===d.address&&portable.device?.gatt.connected?ui("此设备蓝牙 · 已连接"):ui("未连接 · 操作时先重连"), new Date(d.updated*1000).toLocaleString(ELinkI18n.language));
         const preview=d.preview;v.figure.classList.toggle("is-empty",!preview);v.image.hidden=!preview;v.caption.textContent=preview?.label||(s.preview_error?ui("画面未读到，请重试"):ui("暂无画面，读取状态后显示"));
-        if(preview&&v.image.getAttribute("src")!==resource(preview.url))v.image.src=resource(preview.url);
+        if(preview&&v.previewUrl!==preview.url){v.image.src=resource(preview.url);v.previewUrl=preview.url;}
         v.remove.disabled=batching||state.jobs.some(j=>j.address===d.address&&["running","awaiting_display"].includes(j.status));
         card.classList.toggle("selected",v.check.checked);card.classList.toggle("focused",d.address===$("device").value);
     }
@@ -207,7 +207,12 @@ function selected(){const address=targets.size===1?[...targets][0]:$("device").v
 function singleDevice(){if(targets.size!==1)throw Error(ui("单台操作请只选择一台屏幕"));const d=selected();if(!d)throw Error(ui("所选屏幕已取消登记，请重新选择"));return d;}
 function selectionChanged(){if(targets.size===1){$("device").value=[...targets][0];loadSettings();}displayDevice();}
 function selectDevice(address){targets.clear();if(address)targets.add(address);$("device").value=address;selectionChanged();}
-function selectOptions(id,items,key,title,empty){const element=$(id),previous=element.value;element.replaceChildren(new Option(empty,""));for(const item of items)element.add(new Option(item[title],item[key]));if(items.some(x=>x[key]===previous))element.value=previous;}
+function selectOptions(id,items,key,title,empty){
+    const element=$(id),previous=element.value,options=element.options;
+    if(options.length===items.length+1&&options[0].text===empty&&items.every((item,i)=>options[i+1].value===item[key]&&options[i+1].text===item[title]))return;
+    element.replaceChildren(new Option(empty,""),...items.map(item=>new Option(item[title],item[key])));
+    if(items.some(x=>x[key]===previous))element.value=previous;
+}
 function displayDevice(){const d=selected(),s=d?.state||{},single=targets.size===1,pending=state.jobs.some(j=>j.address===d?.address&&["queued","waiting","running","awaiting_display"].includes(j.status));for(const b of document.querySelectorAll("[data-elk]"))b.disabled=!(single&&d&&s.protocol===1)||pending;$("refresh-mode").querySelector('[value="1"]').disabled=!s.global_clock_refresh;$("refresh-mode").querySelector('[value="2"]').disabled=!s.minute_region_refresh;for(const id of ["sync","probe"])$(id).disabled=!single||!d||pending;$("ota-install").disabled=!(single&&d&&s.protocol===1&&otaPackage)||pending;$("ota-target").textContent=ui("升级对象：{0}", single&&d?d.address:ui("请只选择一台屏幕"));$("settings-note").textContent=single&&d?ui("设置对象：{0}", d.address):ui("单台设置请只选择一台屏幕");fleet();}
 function loadSettings(){const d=selected();if(!d)return;const s=d.state||{},c=d.settings||{};const mode=(c.mode??s.mode)===1?1:2;$("refresh-mode").value=mode;$("full-every").value=Math.max(1,Math.min(60,c.full_every??s.full_every??10));const minutes=c.refresh_minutes??s.clock_refresh_minutes??5;const options=$("refresh-minutes");if(![...options.options].some(o=>Number(o.value)===minutes))options.add(new Option(ui("已保存：每 {0} 分钟", minutes),minutes));options.value=minutes;const zone=c.clock_timezone??s.clock_timezone??"local",menu=$("clock-timezone");if(menu.options&&![...menu.options].some(o=>o.value===zone))menu.add(new Option(zone,zone));menu.value=zone;updateClockPreview();minuteWarning();$("advertise-minutes").value=c.advertise_minutes??s.advertise_every_minutes??1;const window=c.window_seconds??s.advertise_window_seconds??0;$("connection-mode").value=window===0?"continuous":"window";$("window-seconds").value=window||60;connectionMode();showSaved();}
 function showSaved(){renderSelection();}
@@ -273,7 +278,36 @@ function presentSummary(next){
     return next;
 }
 
-async function updateState(){const previousProtocol=selected()?.state?.protocol;const sequence=++refreshSequence,epoch=operationEpoch,next=await api("/api/state/summary");if(sequence!==refreshSequence||epoch!==operationEpoch||deviceRequests>0)return;state=presentSummary(next);operationAwaiting=false;const images=state.templates.filter(t=>JSON.parse(t.spec).kind==="image").map(t=>({...t,choice_title:t.title+({calendar:ui(" · 日历图"),fullscreen:ui(" · 全屏图")}[JSON.parse(t.spec).builtin_layout]||"")}));selectOptions("device",state.devices,"address","name",ui("请选择设备"));selectOptions("publish-template",images,"id","choice_title",ui("请选择图片"));selectOptions("edit-template",images,"id","choice_title",ui("选择图片"));displayDevice();if(!$("device").value&&state.devices.length){$("device").value=state.devices[0].address;displayDevice();loadSettings();}else if(selected()?.state?.protocol!==previousProtocol)loadSettings();showSaved();savedImages(images);jobsTable();liveJobs();clearQueuedMessage();batchProgress();settingsProgress();reminderChoices();remindersList();editLabel();$("health").textContent=state.worker_alive?ui("浏览器本地运行"):ui("只读 · 另一标签页正在管理");if(state.worker_error)message(ui("设备后台异常：{0}", state.worker_error),true);operationLocks();if(typeof portableRecover==="function")portableRecover();}
+let summarySignature="";
+async function updateState(){
+    const previousProtocol=selected()?.state?.protocol,sequence=++refreshSequence,epoch=operationEpoch;
+    const next=await api("/api/state/summary");
+    if(sequence!==refreshSequence||epoch!==operationEpoch||deviceRequests>0)return;
+    const signature=JSON.stringify([ELinkI18n.language,next]);
+    if(!operationAwaiting&&signature===summarySignature){
+        if(typeof portableRecover==="function")portableRecover();
+        return;
+    }
+    state=presentSummary(next);operationAwaiting=false;
+    const images=state.templates.flatMap(t=>{
+        const spec=JSON.parse(t.spec);
+        if(spec.kind!=="image")return [];
+        const suffix=spec.builtin_layout==="calendar"?ui(" · 日历图"):spec.builtin_layout==="fullscreen"?ui(" · 全屏图"):"";
+        return [{...t,choice_title:t.title+suffix}];
+    });
+    selectOptions("device",state.devices,"address","name",ui("请选择设备"));
+    selectOptions("publish-template",images,"id","choice_title",ui("请选择图片"));
+    selectOptions("edit-template",images,"id","choice_title",ui("选择图片"));
+    if(!$("device").value&&state.devices.length){$("device").value=state.devices[0].address;loadSettings();}
+    else if(selected()?.state?.protocol!==previousProtocol)loadSettings();
+    displayDevice();showSaved();savedImages(images);jobsTable();liveJobs();clearQueuedMessage();batchProgress();settingsProgress();
+    reminderChoices();remindersList();editLabel();
+    $("health").textContent=state.worker_alive?ui("浏览器本地运行"):state.worker_error?ui("管理端不可用"):ui("可在此页搜索或连接屏幕");
+    if(state.worker_error)message(ui("设备后台异常：{0}",state.worker_error),true);
+    operationLocks();
+    summarySignature=signature;
+    if(typeof portableRecover==="function")portableRecover();
+}
 async function perform(button,fn){button.disabled=true;try{await fn();}catch(e){message(e.message,true);if(button.id==="settings")$("settings-result").textContent=ui("未下发：{0}", ELinkI18n.diagnostic(e.message));}finally{button.disabled=false;displayDevice();editLabel();operationLocks();}}
 function spec(){if(!upload||!cropImage)throw Error(ui("请先载入图片"));return {kind:"image",image:upload,crop:cropValues()};}
 async function queue(action,payload={}){const d=singleDevice();const result=await api("/api/jobs",{address:d.address,action,payload});message(ui("{0}：任务已加入队列，{1}。请在任务记录查看结果。", d.address, actions[action]||action),false,[result.id]);await refresh();return result;}
@@ -357,7 +391,7 @@ function savedImages(images){
 $("new-template").onclick=()=>{editingTemplate="";$("edit-template").value="";$("template-name").value=ui("我的图片");upload="";cropImage=null;cropOriginal=null;++cropLoad;$("upload").value="";kindControls();editLabel();};
 $("edit-template").onchange=editLabel;
 $("delete-template").onclick=()=>perform($("delete-template"),async()=>{const id=$("edit-template").value,t=state.templates.find(t=>t.id===id);if(!t)throw Error(ui("请选择要删除的模板"));if(!await confirmAction(ui("删除“{0}”？引用它的自动更新计划会停止，已排队任务和历史画面保留。", t.title)))return;const r=await api("/api/templates/delete",{id});if(editingTemplate===id)$("new-template").onclick();await refresh();editLabel();message(ui("模板已删除{0}。历史任务保留。", r.stopped_plans?ui("，已停止 {0} 项关联计划", r.stopped_plans):""));});
-$("backup").onclick=()=>perform($("backup"),async()=>{await ELinkLocal.ready;ELinkLocal.backup();message(ui("备份已下载；设备、图片和提醒仅保存在当前浏览器。"));});
+$("backup").onclick=()=>perform($("backup"),async()=>{await ELinkLocal.api("/api/state/summary");ELinkLocal.backup();message(ui("备份已下载；设备、图片和提醒仅保存在当前浏览器。"));});
 $("previous-backup").onclick=()=>perform($("previous-backup"),()=>ELinkLocal.previousBackup());
 $("restore-file").onchange=()=>perform($("restore-file"),async()=>{const file=$("restore-file").files[0];if(!file)return;if(file.size>150000000)throw Error(ui("备份过大"));const value=JSON.parse(await file.text());await ELinkLocal.validateImport(structuredClone(value));if(!await confirmAction(ui("将恢复此备份到当前浏览器，原数据会自动备份。旧队列和更新计划不会自动执行，请连接设备核对提醒。")))return;await ELinkLocal.importBackup(value);targets.clear();$("previous-backup").hidden=false;await refresh();message(ui("备份已导入；请连接屏幕并读取状态。旧队列已停止。"));});
 $("jobs-live").onchange=()=>jobsTable();
@@ -377,7 +411,10 @@ $("reminder-repeat").onchange=repeatFields;
 function reminderOptions(due){const value=$("reminder-repeat").value;const mask=value==="custom"?[...document.querySelectorAll('[name="repeat-day"]:checked')].reduce((n,input)=>n|Number(input.value),0):Number(value);if(value==="custom"&&!mask)throw Error(ui("请至少选择一个重复日期"));return {large_red:$("reminder-mode").value==="red"||$("reminder-mode").value==="both",led_blink:$("reminder-mode").value==="led"||$("reminder-mode").value==="both",repeat_mask:mask,check_minutes:Number($("reminder-check").value),duration_minutes:Number($("reminder-duration").value),utc_offset:-new Date(due*1000).getTimezoneOffset()*60};}
 
 let refreshPending=null;
-function refresh(){if(!refreshPending)refreshPending=updateState().finally(()=>{refreshPending=null;});return refreshPending;}
+function refresh(){
+    if(!refreshPending)refreshPending=updateState().finally(()=>{refreshPending=null;});
+    return refreshPending;
+}
 
 $("console-language").onchange=async event=>{
     const selector=event.target;

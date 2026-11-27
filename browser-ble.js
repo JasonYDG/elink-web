@@ -257,14 +257,26 @@ const ELinkBLE = (() => {
         const transferred=Date.now(),amount=uploaded.pixel_payload_bytes,receipt={transfer_id:transfer,sha256:p.sha256,generation_before:generation,bytes:8000,firmware_id:s.firmware_id,battery,pixel_payload_bytes:amount,pixel_packets:Math.ceil(8000/amount),transfer_seconds:(transferred-prepared)/1000};await L.updateJob(j,{receipt,progress:92});await committed(j,"图片已接收，等待清屏和刷新回执");await write(photo?Uint8Array.of(0x9c,english?14:3):P.packet(0x97,[[2,transfer]]),false,190000);const after=await completed(j,generation,photo?(english?18:6):2,transfer),refreshed=Date.now();
         const actual=await capture(j,after);if(photo?[0,4000].some(o=>!P.equal(actual.subarray(o+1216,o+4000),frame.subarray(o+1216,o+4000))):!P.equal(actual,frame))throw Error("刷新后的像素与发送图片不一致，请读取状态核对");L.stopPlans(j.address);return {...receipt,result:"busy_completed",generation_after:after.display_generation,refresh_seconds:(refreshed-transferred)/1000,readback_seconds:(Date.now()-refreshed)/1000,total_seconds:(Date.now()-started)/1000,optical_result_verified:false};
     }
+    async function readDevice(){
+        caps={};battery={};
+        let s;try{s=await query(Uint8Array.of(0x93),P.status);}catch(e){if(e.connection)throw e;s={protocol:0,display_mode:"legacy",note:"原版仅支持校时"};}
+        if(s.protocol===1){try{caps=await query(Uint8Array.of(0x9d),P.capabilities);}catch(e){if(e.connection||s.calendar_en)throw e;await query(Uint8Array.of(0x93),P.status);}}
+        try{battery={...P.battery(await read(volts)),battery_read_at:Date.now()/1000};}catch(e){battery={battery_mv:null,battery_percent:null,battery_error:e.message,battery_read_at:Date.now()/1000};if(!portable.device?.gatt.connected)throw e;}
+        return {...s,...caps,...battery};
+    }
+    async function readConnection(address){
+        let s=await readDevice();
+        if(s.offline_album&&!s.busy&&!s.error){
+            const album=await albumState();
+            s={...s,offline_album:!!album,album:album&&!album.writing?await L.restoreAlbum(album,[]):album};
+        }
+        await L.updateState(address,s);
+    }
     async function execute(j){
-        if(working)throw Error("蓝牙事务尚未结束");working=true;caps={};battery={};
+        if(working)throw Error("蓝牙事务尚未结束");working=true;
         try{
             if(portable.address!==j.address||!portable.device?.gatt.connected){const e=Error("目标屏幕未连接");e.connection=true;throw e;}
-            let s;try{s=await query(Uint8Array.of(0x93),P.status);}catch(e){if(e.connection)throw e;s={protocol:0,display_mode:"legacy",note:"原版仅支持校时"};}
-            if(s.protocol===1){try{caps=await query(Uint8Array.of(0x9d),P.capabilities);}catch(e){if(e.connection||s.calendar_en)throw e;await query(Uint8Array.of(0x93),P.status);}}
-            try{battery={...P.battery(await read(volts)),battery_read_at:Date.now()/1000};}catch(e){battery={battery_mv:null,battery_percent:null,battery_error:e.message,battery_read_at:Date.now()/1000};if(!portable.device?.gatt.connected)throw e;}
-            s={...s,...caps,...battery};await L.updateState(j.address,s);const c=L.device(j.address).settings;
+            let s=await readDevice();await L.updateState(j.address,s);const c=L.device(j.address).settings;
             if(j.action==="probe"){
                 s=await idle(s,190);if(s.offline_album){s.album=await albumState();s.offline_album=!!s.album;if(s.album&&!s.album.writing)s.album=await L.restoreAlbum(s.album,[]);}
                 if(s.offline_reminders){const values=await slots();s.reminder_slots=values;await L.reconcile(j.address,values);}
@@ -328,50 +340,61 @@ const ELinkBLE = (() => {
         return manual||"web-"+(await P.sha256(new TextEncoder().encode(device.id))).slice(0,32);
     }
     async function discover(){
-        if(portable.connecting)throw Error(ui("正在搜索或连接屏幕，请稍候"));await L.ready;L.assertOwner();if(working||L.summary().operation?.busy)throw Error(ui("屏幕操作尚未完成，请先等待或取消队列"));
+        if(portable.connecting)throw Error(ui("正在搜索或连接屏幕，请稍候"));if(working||(L.isOwner()&&L.summary().operation?.busy))throw Error(ui("屏幕操作尚未完成，请先等待或取消队列"));
         if(!navigator.bluetooth?.requestDevice)throw Error(ui("此浏览器不支持网页蓝牙；安卓请使用 Chrome"));if(!window.isSecureContext)throw Error(ui("网页蓝牙需要 HTTPS"));
         const manual=$("portable-address").value.trim().toUpperCase();if(manual&&!/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(manual))throw Error(ui("手动 MAC 格式不正确，可留空"));
-        const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"ELINK-"},{namePrefix:"DLG-"}],optionalServices:[P.service]}),saved=L.summary().devices?.find(d=>localStorage.getItem("elink-device-"+d.address)===dev.id),actual=manual?await address(dev,manual):saved?.address||await address(dev);
-        await L.api("/api/register",{address:actual,name:dev.name});knownDevices.set(actual,dev);localStorage.setItem("elink-device-"+actual,dev.id);$("portable-address").value="";
-        $("portable-status").textContent=ui("已找到 {0} · 请在屏幕卡片点击连接", dev.name);await refresh();return actual;
+        const dev=await chooseDevice();
+        return L.withOwner(async()=>{
+            if(L.summary().operation?.busy)throw Error(ui("屏幕操作尚未完成，请先等待或取消队列"));
+            const saved=L.summary().devices.find(d=>localStorage.getItem("elink-device-"+d.address)===dev.id),actual=manual?await address(dev,manual):saved?.address||await address(dev);
+            await L.api("/api/register",{address:actual,name:dev.name});knownDevices.set(actual,dev);localStorage.setItem("elink-device-"+actual,dev.id);$("portable-address").value="";
+            $("portable-status").textContent=ui("已找到 {0} · 请在屏幕卡片点击连接", dev.name);return actual;
+        });
     }
-    async function connect(expected,choose,restore){
+    function chooseDevice(){return navigator.bluetooth.requestDevice({filters:[{namePrefix:"ELINK-"},{namePrefix:"DLG-"}],optionalServices:[P.service]});}
+    async function connect(expected,choose,restore,initialRead=false){
         if(working)throw Error(ui("屏幕操作尚未完成，请查看顶部执行进度"));
-        L.assertOwner();let dev;
+        let dev;
         if(!navigator.bluetooth?.requestDevice)throw Error(ui("此浏览器不支持网页蓝牙；安卓请使用 Chrome"));if(!window.isSecureContext)throw Error(ui("网页蓝牙需要 HTTPS"));
         const manual=expected&&!expected.startsWith("web-")?expected:choose&&!expected?$("portable-address").value.trim().toUpperCase():"";
         if(manual&&!/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(manual))throw Error(ui("手动 MAC 格式不正确，可留空"));
         $("portable-status").textContent=ui("正在连接屏幕…");let prompted=false;
         if(!choose){if(portable.address===expected)dev=portable.device;if(!dev)dev=knownDevices.get(expected);if(!dev&&navigator.bluetooth.getDevices){const known=await navigator.bluetooth.getDevices(),saved=localStorage.getItem("elink-device-"+expected);dev=known.find(d=>d.id===saved);if(!dev)for(const d of known)if(await address(d)===expected){dev=d;break;}}}
-        if(!dev){if(restore||navigator.userActivation?.isActive===false)throw Error(ui("请在对应屏幕卡片点击连接"));dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"ELINK-"},{namePrefix:"DLG-"}],optionalServices:[P.service]});prompted=true;}
-        let actual=await address(dev,manual);
-        if(expected&&actual!==expected){
-            if(localStorage.getItem("elink-device-"+expected)===dev.id)actual=expected;
-            else if(prompted&&L.device(expected).name===dev.name&&await confirmAction(ui("将所选的 {0} 关联到当前屏幕记录？跨站点迁移后浏览器蓝牙标识会变化，请核对设备名称。", dev.name)))actual=expected;
-            else throw Error(ui("选择的不是当前屏幕，请核对设备名称"));
-        }
-        if(portable.device&&portable.device!==dev){if(working||pending(portable.address))throw Error(ui("当前屏幕任务尚未完成，请先等待或取消队列"));await stop();}
-        try{
-            for(let attempt=0;;attempt++){try{if(!dev.gatt.connected)await bounded(dev.gatt.connect(),ui("连接屏幕"),20000,dev);break;}catch(e){if(e.timeout||attempt===2)throw e;await sleep(500*(attempt+1));}}
-            await channels(dev);imagePayload=null;
-            await L.api("/api/register",{address:actual,name:dev.name});knownDevices.set(actual,dev);portable.device=dev;portable.address=actual;portable.session=dev.id;portable.paused=false;closing="";lastActivity=Date.now();sessionStorage.removeItem("elink-paused");localStorage.setItem("elink-last-address",actual);localStorage.setItem("elink-device-"+actual,dev.id);
-            dev.ongattserverdisconnected=()=>{if(portable.device!==dev||dev.gatt.connected)return;portable.session="";control=volts=null;$("portable-status").textContent=closing||ui("屏幕失联，下一次操作将自动重连 · 未确认提交不会重复发送");if(typeof operationLocks==="function")operationLocks();};
-            $("portable-status").textContent=ui("已连接 {0} · 本机蓝牙", dev.name);await refresh();return actual;
-        }catch(e){if(dev.gatt.connected)dev.gatt.disconnect();throw e;}
+        if(!dev){if(restore||navigator.userActivation?.isActive===false)throw Error(ui("请在对应屏幕卡片点击连接"));dev=await chooseDevice();prompted=true;}
+        return L.withOwner(async()=>{
+            if(working)throw Error(ui("屏幕操作尚未完成，请查看当前执行进度"));
+            let actual=await address(dev,manual);
+            if(expected&&actual!==expected){
+                if(localStorage.getItem("elink-device-"+expected)===dev.id)actual=expected;
+                else if(prompted&&L.device(expected).name===dev.name&&await confirmAction(ui("将所选的 {0} 关联到当前屏幕记录？跨站点迁移后浏览器蓝牙标识会变化，请核对设备名称。", dev.name)))actual=expected;
+                else throw Error(ui("选择的不是当前屏幕，请核对设备名称"));
+            }
+            if(portable.device&&portable.device!==dev){if(working||pending(portable.address))throw Error(ui("当前屏幕任务尚未完成，请先等待或取消队列"));await stop();}
+            try{
+                for(let attempt=0;;attempt++){try{if(!dev.gatt.connected)await bounded(dev.gatt.connect(),ui("连接屏幕"),20000,dev);break;}catch(e){if(e.timeout||attempt===2)throw e;await sleep(500*(attempt+1));}}
+                await channels(dev);imagePayload=null;
+                if(!L.summary().devices.some(d=>d.address===actual&&d.name===dev.name))await L.api("/api/register",{address:actual,name:dev.name});
+                knownDevices.set(actual,dev);portable.device=dev;portable.address=actual;portable.session=dev.id;portable.paused=false;closing="";lastActivity=Date.now();sessionStorage.removeItem("elink-paused");localStorage.setItem("elink-last-address",actual);localStorage.setItem("elink-device-"+actual,dev.id);
+                dev.ongattserverdisconnected=()=>{if(portable.device!==dev||dev.gatt.connected)return;portable.session="";control=volts=null;$("portable-status").textContent=closing||ui("屏幕失联，下一次操作将自动重连 · 未确认提交不会重复发送");if(typeof operationLocks==="function")operationLocks();};
+                $("portable-status").textContent=ui("已连接 {0} · 本机蓝牙", dev.name);
+                if(initialRead)await readConnection(actual);
+                return actual;
+            }catch(e){if(dev.gatt.connected)dev.gatt.disconnect();throw e;}
+        });
     }
     async function stop(forget=false,reason=ui("屏幕已断开 · 下次操作自动重连")){closing=reason;portable.session="";if(forget){portable.paused=true;sessionStorage.setItem("elink-paused","1");}portable.device?.gatt.disconnect();control=volts=null;$("portable-status").textContent=reason;if(typeof operationLocks==="function")operationLocks();}
-    async function releaseIdle(){const s=L.summary();if(working||portable.connecting||!portable.device?.gatt.connected||Date.now()-lastActivity<180000||(typeof operationBusy==="function"&&operationBusy())||s.operation?.busy||s.jobs.some(j=>["queued","waiting","running","awaiting_display"].includes(j.status)))return;await stop(false,ui("空闲 3 分钟，连接已释放 · 下次操作自动重连"));}
+    async function releaseIdle(){if(working||portable.connecting||!portable.device?.gatt.connected||Date.now()-lastActivity<180000)return;const s=L.summary();if((typeof operationBusy==="function"&&operationBusy())||s.operation?.busy||s.jobs.some(j=>["queued","waiting","running","awaiting_display"].includes(j.status)))return;await stop(false,ui("空闲 3 分钟，连接已释放 · 下次操作自动重连"));}
     return {execute,connect,discover,stop,releaseIdle,working:()=>working};
 })();
-async function ensurePortable(address,choose=false,restore=false){
+async function ensurePortable(address,choose=false,restore=false,initialRead=false){
     if(!restore){portable.paused=false;sessionStorage.removeItem("elink-paused");}
     if(address&&portable.address&&address!==portable.address&&!choose){const deadline=Date.now()+300000;while(ELinkLocal.summary().jobs.some(j=>j.address===portable.address&&["queued","waiting","running","awaiting_display"].includes(j.status))){if(portable.paused||Date.now()>deadline)throw Error(ui("上一台屏幕尚未完成，请查看顶部进度后重试"));await new Promise(r=>setTimeout(r,500));}}
     if(portable.connecting)await portable.connecting;if(!choose&&portable.address===address&&portable.session&&portable.device?.gatt.connected)return address;
-    portable.connecting=ELinkBLE.connect(address,choose,restore);try{return await portable.connecting;}catch(e){$("portable-status").textContent=ELinkI18n.diagnostic(e.message)+(portable.device?.gatt.connected?ui(" · 仍连接 {0}", portable.device.name):ui(" · 屏幕未连接"));throw e;}finally{portable.connecting=null;}
+    portable.connecting=ELinkBLE.connect(address,choose,restore,initialRead);if(typeof operationLocks==="function")operationLocks();try{return await portable.connecting;}catch(e){$("portable-status").textContent=ELinkI18n.diagnostic(e.message)+(portable.device?.gatt.connected?ui(" · 仍连接 {0}", portable.device.name):ui(" · 屏幕未连接"));throw e;}finally{portable.connecting=null;}
 }
-async function portableRestore(){const address=localStorage.getItem("elink-last-address");if(portable.paused||!address||!navigator.bluetooth?.getDevices)return;try{await ensurePortable(address,false,true);}catch{$("portable-status").textContent=ui("屏幕未连接 · 点击连接可恢复");}}
+async function portableRestore(){const address=localStorage.getItem("elink-last-address");if(!ELinkLocal.isOwner()||portable.paused||!address||!navigator.bluetooth?.getDevices)return;try{await ensurePortable(address,false,true,true);await refresh();}catch{$("portable-status").textContent=ui("屏幕未连接 · 点击连接可恢复");}}
 function portableRecover(){
-    if(portable.paused||portable.connecting||ELinkBLE.working()||Date.now()<portable.retryAfter)return;
+    if(!ELinkLocal.isOwner()||portable.paused||portable.connecting||ELinkBLE.working()||Date.now()<portable.retryAfter)return;
     const j=state.jobs.find(j=>["queued","waiting"].includes(j.status)&&(portable.address===j.address||localStorage.getItem("elink-device-"+j.address))),address=j?.address;
     if(!address||(portable.device?.gatt.connected&&portable.address===address&&portable.session))return;
     if(portable.device?.gatt.connected&&pending(portable.address))return;
@@ -380,13 +403,13 @@ function portableRecover(){
 async function connectScreen(address){
     await ELinkLocal.ready;const current=ELinkLocal.summary(),waiting=current.jobs.some(j=>j.address===address&&["queued","waiting"].includes(j.status));
     if(ELinkBLE.working()||portable.connecting||(current.operation?.busy&&!waiting))throw Error(ui("屏幕操作尚未完成，请先等待或取消队列"));
-    const actual=await ensurePortable(address);selectDevice(actual);if(!current.operation?.busy&&!pending(actual))await api("/api/jobs",{address:actual,action:"probe"});await refresh();
+    const actual=await ensurePortable(address,false,false,!waiting);await refresh();selectDevice(actual);void ELinkLocal.tick();
 }
 async function disconnectScreen(address){
     if(ELinkBLE.working()||portable.connecting||ELinkLocal.summary().operation?.busy)throw Error(ui("屏幕操作尚未完成；等待任务请先取消"));
     if(portable.address!==address||!portable.device?.gatt.connected)throw Error(ui("此屏幕未连接"));await ELinkBLE.stop(true);await refresh();
 }
-$("scan").onclick=()=>perform($("scan"),async()=>{portable.connecting=ELinkBLE.discover();if(typeof operationLocks==="function")operationLocks();try{const address=await portable.connecting;selectDevice(address);message(ui("已加入屏幕列表，请在对应卡片点击连接。搜索不会切换当前蓝牙连接。"));}finally{portable.connecting=null;}});
+$("scan").onclick=()=>perform($("scan"),async()=>{portable.connecting=ELinkBLE.discover();if(typeof operationLocks==="function")operationLocks();try{const address=await portable.connecting;await refresh();selectDevice(address);message(ui("已加入屏幕列表。请在对应卡片点击连接。"));}finally{portable.connecting=null;}});
 $("portable-status").textContent=ui("先搜索附近屏幕，再在对应卡片连接");
 window.addEventListener("pagehide",()=>ELinkBLE.stop());window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
 setInterval(()=>ELinkLocal.ready.then(()=>ELinkBLE.releaseIdle()).then(()=>ELinkLocal.tick()).catch(e=>message(e.message,true)),1000);
