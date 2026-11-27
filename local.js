@@ -4,18 +4,83 @@ const ELinkLocal = (() => {
     const P=ELinkProtocol, unfinished=["queued","waiting","running","awaiting_display"], active=["running","awaiting_display"], addressPattern=/^(?:web-[0-9a-f]{32}|(?:[0-9A-F]{2}:){5}[0-9A-F]{2})$/;
     const empty=()=>({format:"elink-web",schema:1,devices:[],templates:[],jobs:[],plans:[],reminders:[]});
     const now=()=>Date.now()/1000,id=()=>crypto.randomUUID().replaceAll("-",""),copy=v=>structuredClone(v);
-    let db,data,configuration,owner=false,fatal="",writing=Promise.resolve(),mutations=Promise.resolve(),workerRunning=false,releaseOwner;
+    const lockName="elink-web-workspace";
+    const channel=typeof BroadcastChannel==="function"?new BroadcastChannel(lockName):null;
+    let db,data,configuration,owner=false,fatal="",writing=Promise.resolve(),mutations=Promise.resolve(),workerRunning=false;
+    let releaseOwner,claimPending,claims=0,yielding,claimDeadline=0;
     const ready=(async()=>{
         if(!window.isSecureContext)throw Error("请使用 HTTPS 地址或本机 localhost");
         db=await new Promise((resolve,reject)=>{const r=indexedDB.open("elink-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("workspace");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("数据库正在升级，请关闭其他旧页面后重试"));});
         data=await read()||empty();configuration=await (await fetch("config.json",{cache:"no-cache"})).json();
-        if(navigator.locks){await new Promise((resolve,reject)=>{navigator.locks.request("elink-web-workspace",{ifAvailable:true},async lock=>{owner=!!lock;resolve();if(lock)await new Promise(r=>releaseOwner=r);}).catch(reject);});}
-        else throw Error("此浏览器缺少安全的多标签页控制；安卓请使用最新版 Chrome");
-        if(owner){data=await read()||empty();if(data.app_version!==configuration.version){for(const d of data.devices){d.state={...(d.state||{}),capabilities_stale:true};if(d.settings?.mode===0)d.settings.mode=2;}for(const t of data.templates){const item=galleryEntries().find(i=>i.path===JSON.parse(t.spec).builtin);if(item?.previous_title&&t.title===item.previous_title)t.title=item.title;}data.app_version=configuration.version;}for(const j of data.jobs)if(active.includes(j.status)){j.status="delivery_unknown";j.error="页面关闭时任务未取得完成回执，请连接屏幕后核对";j.updated=now();}await persist();}
+        if(!navigator.locks)throw Error("此浏览器缺少多标签页锁，请使用新版 Chrome");
+        await acquire({ifAvailable:true});
         return data;
     })();
+    async function initializeOwner(){
+        data=await read()||empty();
+        let changed=data.app_version!==configuration.version;
+        if(changed){
+            for(const d of data.devices){d.state={...(d.state||{}),capabilities_stale:true};if(d.settings?.mode===0)d.settings.mode=2;}
+            for(const t of data.templates){const item=galleryEntries().find(i=>i.path===JSON.parse(t.spec).builtin);if(item?.previous_title&&t.title===item.previous_title)t.title=item.title;}
+            data.app_version=configuration.version;
+        }
+        for(const j of data.jobs)if(active.includes(j.status)){
+            j.status="delivery_unknown";j.error="页面关闭时任务未取得完成回执，请连接屏幕后核对";j.updated=now();changed=true;
+        }
+        if(changed)await persist();
+    }
+    function acquire(options){
+        return new Promise((resolve,reject)=>{
+            navigator.locks.request(lockName,options,async lock=>{
+                if(!lock){resolve(false);return;}
+                const held=new Promise(done=>releaseOwner=done);
+                owner=true;claims++;
+                try{await initializeOwner();}
+                catch(e){releaseOwner();throw e;}
+                finally{claims--;}
+                try{resolve(true);yieldIfIdle();await held;}
+                finally{owner=false;releaseOwner=null;}
+            }).catch(e=>{owner=false;releaseOwner=null;reject(e);});
+        });
+    }
+    async function withOwner(action){
+        await ready;
+        claims++;
+        try{
+            if(yielding)await yielding;
+            if(!owner||claimPending){
+                if(!claimPending)claimPending=(async()=>{
+                    const abort=new AbortController();
+                    const timer=setTimeout(()=>abort.abort(),1800);
+                    channel?.postMessage("request-control");
+                    try{await acquire({signal:abort.signal});}
+                    catch(e){if(e.name==="AbortError")throw Error("另一标签页仍在使用屏幕，请等当前操作结束后重试");throw e;}
+                    finally{clearTimeout(timer);claimPending=null;}
+                })();
+                await claimPending;
+            }
+            assertOwner();
+            return await action();
+        }finally{claims--;yieldIfIdle();}
+    }
+    function yieldIfIdle(){
+        if(Date.now()>=claimDeadline||!owner||yielding||claims||workerRunning||data.jobs.some(j=>active.includes(j.status)))return;
+        if(typeof ELinkBLE!=="undefined"&&ELinkBLE.working())return;
+        claimDeadline=0;
+        yielding=(async()=>{
+            await writing.catch(()=>{});
+            if(typeof ELinkBLE!=="undefined")await ELinkBLE.stop(false,"已切换到另一标签页");
+            owner=false;
+            releaseOwner?.();
+        })().catch(error=>console.error(error)).finally(()=>{yielding=null;});
+    }
+    if(channel)channel.onmessage=event=>{
+        if(event.data!=="request-control"||!owner)return;
+        claimDeadline=Date.now()+1500;
+        yieldIfIdle();
+    };
     function read(key="current"){return new Promise((resolve,reject)=>{const r=db.transaction("workspace").objectStore("workspace").get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
-    function assertOwner(){if(!owner)throw Error("另一标签页正在管理此工作区，请关闭它后重新载入本页");if(fatal)throw Error(fatal);}
+    function assertOwner(){if(!owner)throw Error("另一标签页仍在使用屏幕，请等当前操作结束后重试");if(fatal)throw Error(fatal);}
     async function persist(){
         assertOwner();const snapshot=copy(data);
         writing=writing.then(()=>new Promise((resolve,reject)=>{const t=db.transaction("workspace","readwrite");t.objectStore("workspace").put(snapshot,"current");t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||Error("存储失败"));}));
@@ -77,7 +142,7 @@ const ELinkLocal = (() => {
     function randomToken(){let token;do{token=crypto.getRandomValues(new Uint32Array(1))[0];}while(!token||data.reminders.some(r=>r.token===token));return token;}
     function summary(){
         const jobs=[...data.jobs.filter(j=>unfinished.includes(j.status)),...data.jobs.filter(j=>!unfinished.includes(j.status)).sort((a,b)=>b.created-a.created).slice(0,100)];
-        return {devices:data.devices.map(d=>({...copy(d),browser_connected:typeof portable!=="undefined"&&portable.address===d.address&&!!portable.device?.gatt.connected,preview:preview(d)})),templates:data.templates.map(t=>{const s=JSON.parse(t.spec);delete s.image;return {...t,spec:JSON.stringify(s),frame:undefined,png:undefined};}),jobs:jobs.map(j=>({...copy(j),payload:undefined,sha256:j.payload.sha256,has_preview:!!(j.payload.display_png||j.payload.png)})),plans:copy(data.plans),reminders:data.reminders.map(r=>{const j=data.jobs.find(j=>j.id===r.job_id);return {...copy(r),job_status:j?.status,job_error:j?.error};}),operation:operationState(),worker_alive:owner&&!fatal,worker_error:fatal};
+        return {devices:data.devices.map(d=>({...copy(d),browser_connected:typeof portable!=="undefined"&&portable.address===d.address&&!!portable.device?.gatt.connected,preview:preview(d)})),templates:data.templates.map(t=>{const s=JSON.parse(t.spec);delete s.image;return {...t,spec:JSON.stringify(s),frame:undefined,png:undefined};}),jobs:jobs.map(({payload,...j})=>({...copy(j),sha256:payload.sha256,has_preview:!!(payload.display_png||payload.png)})),plans:copy(data.plans),reminders:data.reminders.map(r=>{const j=data.jobs.find(j=>j.id===r.job_id);return {...copy(r),job_status:j?.status,job_error:j?.error};}),operation:operationState(),worker_alive:owner&&!fatal,worker_error:fatal};
     }
     function preview(d){
         const s=d.state||{};if(s.busy||s.error||s.preview_error)return null;
@@ -103,16 +168,28 @@ const ELinkLocal = (() => {
         for(const p of value.plans){if(!addresses.has(p.address)||!ids.has(p.template_id))throw Error("备份计划引用无效");P.int(p.interval_minutes,1,10080,"计划间隔");p.enabled=false;}
         return {format:"elink-web",schema:1,...Object.fromEntries(Object.keys(limits).map(k=>[k,value[k]]))};
     }
-    function importBackup(value){const operation=mutations.then(()=>restoreBackup(value));mutations=operation.catch(()=>{});return operation;}
+    function importBackup(value){return withOwner(()=>mutateSerially(()=>restoreBackup(value)));}
     async function restoreBackup(value){
-        await ready;assertOwner();requireIdle();const next=await validateImport(copy(value));requireIdle();
+        assertOwner();requireIdle();const next=await validateImport(copy(value));requireIdle();
         const t=db.transaction("workspace","readwrite");t.objectStore("workspace").put(copy(data),"before-import");t.objectStore("workspace").put(next,"current");await new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error);});data=next;trim();await persist();
     }
     async function api(path,body){
         await ready;if(path==="/api/preview")return ELinkRenderer.render(body.spec);
         if(path==="/api/ota/validate"){const {raw,...meta}=await ELinkOTA.validate(body.package);return meta;}
-        if(!body){if(!owner)data=await read()||empty();if(path==="/api/config")return {...configuration,token:"local",browser_only:true,has_previous_backup:!!await read("before-import")};if(path==="/api/state/summary")return summary();const m=path.match(/^\/api\/templates\/([0-9a-f]{32})$/);if(m)return copy(template(m[1]));throw Error("本地读取路径不支持");}
-        const operation=mutations.then(async()=>{assertOwner();const result=await mutate(path,body);await persist();return result;});mutations=operation.catch(()=>{});return operation;
+        if(!body){
+            if(!owner){const snapshot=await read();if(!owner)data=snapshot||empty();}
+            if(path==="/api/config")return {...configuration,token:"local",browser_only:true,has_previous_backup:!!await read("before-import")};
+            if(path==="/api/state/summary")return summary();
+            const m=path.match(/^\/api\/templates\/([0-9a-f]{32})$/);
+            if(m)return copy(template(m[1]));
+            throw Error("本地读取路径不支持");
+        }
+        return withOwner(()=>mutateSerially(async()=>{const result=await mutate(path,body);await persist();return result;}));
+    }
+    function mutateSerially(action){
+        const operation=mutations.then(action);
+        mutations=operation.catch(()=>{});
+        return operation;
     }
     async function mutate(path,b){
         if(["/api/unregister","/api/jobs","/api/jobs/batch","/api/reminders","/api/reminders/retry","/api/plans"].includes(path))requireIdle();
@@ -170,18 +247,18 @@ const ELinkLocal = (() => {
     function albumMatches(album){const used=new Set();return album.crc32.map(crc=>{const id=data.templates.find(t=>{const layout=JSON.parse(t.spec).builtin_layout;return !used.has(t.id)&&(!layout||layout===(album.mode?"calendar":"fullscreen"))&&P.crc32(P.decode64(t.frame))===crc;})?.id||null;if(id)used.add(id);return id;});}
     function albumFrame(album,index){const t=data.templates.find(t=>P.crc32(P.decode64(t.frame))===album.crc32[index]);return t?P.decode64(t.frame):null;}
     async function restoreAlbum(album,frames){
-        const matches=albumMatches(album),items=[];
+        const matches=albumMatches(album),items=[];let imported=false;
         for(let i=0;i<album.count;i++){
             let t=matches[i]?template(matches[i]):null;
             if(!t&&frames[i]){
                 const frame=frames[i];if(frame.length!==8000||P.crc32(frame)!==album.crc32[i])throw Error("图库原图校验失败");if(data.templates.length>=200)throw Error("浏览器图片库已满，请导出备份并清理后读取图库");
                 const digest=await P.sha256(frame),candidates=galleryEntries().filter(x=>x.sha256===digest),known=candidates.find(x=>x.layout===(album.mode?"calendar":"fullscreen"))||candidates.find(x=>!x.layout)||candidates[0],png=ELinkRenderer.png(frame);
-                t={id:id(),title:known?.title||"屏幕图库 "+(i+1),spec:JSON.stringify({kind:"image",...(known?{builtin:known.path,builtin_layout:known.layout}:{}),native_frame:P.bytes64(frame),image:png}),frame:P.bytes64(frame),png,sha256:digest,created:now()};data.templates.push(t);
+                t={id:id(),title:known?.title||"屏幕图库 "+(i+1),spec:JSON.stringify({kind:"image",...(known?{builtin:known.path,builtin_layout:known.layout}:{}),native_frame:P.bytes64(frame),image:png}),frame:P.bytes64(frame),png,sha256:digest,created:now()};data.templates.push(t);imported=true;
             }
             const known=galleryEntries().find(x=>x.crc32===album.crc32[i]);
             items.push({template_id:t?.id||null,title:t?.title||known?.title||"未命名图片 "+(i+1),photo_x:album.photo_x[i],sha256:t?.sha256||known?.sha256||null});
         }
-        await persist();return {...album,items,editable:items.every(x=>!!x.template_id)};
+        if(imported)await persist();return {...album,items,editable:items.every(x=>!!x.template_id)};
     }
     async function saveSettings(address,settings){device(address).settings=P.settings(settings);await persist();}
     async function reconcile(address,slots){
@@ -196,7 +273,7 @@ const ELinkLocal = (() => {
         for(const p of data.plans.filter(p=>p.enabled&&p.next_due<=now())){if(!busy(p.address)){const last=[...data.jobs].reverse().find(j=>j.address===p.address&&j.action==="publish");if(last?.status==="delivery_unknown"||!data.templates.some(t=>t.id===p.template_id))p.enabled=false;else enqueue(p.address,"publish",{...snapshot(template(p.template_id)),scheduled:true});}p.next_due=now()+p.interval_minutes*60;await persist();}
     }
     async function tick(){
-        await ready;if(!owner||workerRunning||fatal)return;workerRunning=true;
+        await ready;if(!owner||yielding||claims||workerRunning||fatal)return;workerRunning=true;
         try{
             await mutations;await dispatch();const j=data.jobs.filter(j=>["queued","waiting"].includes(j.status)&&j.due<=now()).sort((a,b)=>a.created-b.created).find(j=>typeof portable!=="undefined"&&portable.address===j.address&&portable.device?.gatt.connected);
             if(!j){for(const pending of data.jobs.filter(j=>j.status==="queued")){await updateJob(pending,{status:"waiting",phase:"等待此浏览器连接屏幕"});}return;}
@@ -204,9 +281,9 @@ const ELinkLocal = (() => {
             try{const receipt=await ELinkBLE.execute(j);if(j.action==="reminder"){const r=data.reminders.find(r=>r.id===j.payload.reminder_id);if(r){if(j.payload.operation==="cancel"){if(r.delete_after)data.reminders=data.reminders.filter(x=>x.id!==r.id);else r.status="completed";}else{r.status=receipt.slot_state===252?"displayed":"armed";r.previous_token=0;r.next_due=receipt.next_due||0;r.last_due=receipt.last_due||0;}}}
                 await updateJob(j,{status:"succeeded",progress:100,receipt,error:null,phase:"设备回执已核对"});
             }catch(e){const submitted=j.committed||e.submitted;await updateJob(j,{status:submitted?"delivery_unknown":e.connection?"waiting":"failed",due:now()+15,error:e.message,phase:submitted?"提交结果待核对，停止自动重发":"等待重连或检查参数"});}
-        }catch(e){fatal="任务执行已停止："+e.message;console.error(fatal);}finally{workerRunning=false;}
+        }catch(e){fatal="任务执行已停止："+e.message;console.error(fatal);}finally{workerRunning=false;yieldIfIdle();}
     }
     function stopPlans(address){for(const p of data.plans)if(p.address===address)p.enabled=false;}
     window.addEventListener("pagehide",()=>releaseOwner?.());
-    return {ready,api,resource,backup,previousBackup,importBackup,validateImport,assertOwner,tick,updateJob,updateState,saveSettings,reconcile,stopPlans,device,job,summary,persist,albumMatches,albumFrame,restoreAlbum};
+    return {ready,api,resource,backup,previousBackup,importBackup,validateImport,assertOwner,withOwner,isOwner:()=>owner&&!yielding,tick,updateJob,updateState,saveSettings,reconcile,stopPlans,device,job,summary,persist,albumMatches,albumFrame,restoreAlbum};
 })();
