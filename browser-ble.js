@@ -21,12 +21,16 @@ const ELinkBLE = (() => {
     async function idle(s,seconds=95){const end=Date.now()+seconds*1000;while(true){if(s.error&&s.error!==2)throw Error("设备报错："+s.error);if(!s.busy)return s;if(Date.now()>end)throw Error("屏幕仍忙，请等待后读取状态");await sleep(1000);s=await status();}}
     async function committed(j,phase){await L.updateJob(j,{committed:true,status:"awaiting_display",phase});}
     async function configure(c,s){
-        c=P.settings({...c,advertise_minutes:1,window_seconds:0});if(c.mode===1&&!s.global_clock_refresh)throw Error("此固件不支持笔画局刷，请先升级固件");if(c.mode===2&&!s.minute_region_refresh)throw Error("此固件不支持分钟局刷");if(c.clock_timezone!=="local"&&!s.timezone_clock)throw Error("荷兰时钟需要 V1.3.0 固件");
-        s=await idle(s);if(s.timezone_clock)await write(P.timezone(c.clock_timezone));await write(Uint8Array.of(0x94,c.mode,c.full_every));await write(Uint8Array.of(0x99,c.refresh_minutes,1,0));const actual=await status(),wanted={mode:c.mode,full_every:c.full_every,clock_refresh_minutes:c.refresh_minutes,advertise_every_minutes:1,advertise_window_seconds:0};if(s.timezone_clock)wanted.clock_timezone=c.clock_timezone;if(actual.error||Object.entries(wanted).some(([k,v])=>actual[k]!==v))throw Error("设备设置读回不一致");return actual;
+        c=P.settings({...c,advertise_minutes:1,window_seconds:0});if(c.mode===1&&!s.global_clock_refresh)throw Error("此固件不支持笔画局刷，请先升级固件");if(c.mode===2&&!s.minute_region_refresh)throw Error("此固件不支持分钟局刷");if(c.clock_timezone!=="local"&&!s.timezone_clock)throw Error("欧洲时钟需要 V1.3.0 固件");
+        s=await idle(s);if(s.timezone_clock)await write(P.timezone(c.clock_timezone,new Date(),s.english_clock&&P.englishClock(c.clock_timezone,c.clock_language)));await write(Uint8Array.of(0x94,c.mode,c.full_every));await write(Uint8Array.of(0x99,c.refresh_minutes,1,0));const actual=await status(),wanted={mode:c.mode,full_every:c.full_every,clock_refresh_minutes:c.refresh_minutes,advertise_every_minutes:1,advertise_window_seconds:0};if(s.timezone_clock)wanted.clock_timezone=P.europeanClock(c.clock_timezone)?"Europe/Amsterdam":"local";if(s.english_clock)wanted.clock_language=P.englishClock(c.clock_timezone,c.clock_language)?"en":"zh-CN";if(actual.error||Object.entries(wanted).some(([k,v])=>actual[k]!==v))throw Error("设备设置读回不一致");return actual;
+    }
+    function reminderOffset(zone,now=new Date()){
+        return P.europeanClock(zone)?-now.getTimezoneOffset()*60:P.zoneOffset(zone,now);
     }
     async function sync(c,s,quiet){
+        const now=new Date();
         const album=s.offline_album&&[7,8,19].includes(s.display_mode)?await albumState():null,resume=album?.enabled&&!album.writing;
-        if(s.offline_reminders)await write(P.packet(0xb3,[[4,-new Date().getTimezoneOffset()*60,true]]));const packet=P.sync(c.clock_timezone,new Date(),!!(quiet||resume)&&!!s.quiet_sync);await write(packet);await sleep(300);
+        if(s.offline_reminders)await write(P.packet(0xb3,[[4,reminderOffset(c.clock_timezone,now),true]]));const packet=P.sync(c.clock_timezone,now,!!(quiet||resume)&&!!s.quiet_sync);await write(packet);await sleep(300);
         if(resume)try{await write(P.packet(0xbd,[[1,3],[1,album.calendar_language==="en"?9:album.mode],[2,album.interval_minutes]]));const check=await status();if(check.error)throw Error("校时后图库恢复未确认："+check.error);}catch(e){e.submitted=true;throw e;}
         return packet;
     }
@@ -103,7 +107,14 @@ const ELinkBLE = (() => {
         }
         // Only metadata creation can write here; all first-use region checks have already yielded between requests.
         if(!reuse){await L.updateJob(j,{phase:"检查图库分区，准备非活动图像区（首次检查可能较慢，请保持连接）",progress:3,committed:true});await write(Uint8Array.of(0xbd,1),false,30000);const check=await status(30000);if(check.error)throw Error("图库分区拒绝写入："+check.error);}
-        if(p.mode==="calendar"){s=await configure(L.device(j.address).settings,s);if(!reuse||!s.time_initialized)await sync(L.device(j.address).settings,s,true);s=await idle(await status(),190);}
+        if(p.mode==="calendar"){
+            const previous=L.device(j.address).settings;
+            const settings=P.settings({...previous,clock_timezone:p.clock_timezone??previous.clock_timezone});
+            s=await configure(settings,s);
+            if(!reuse||!s.time_initialized||p.clock_timezone!==undefined)await sync(settings,s,true);
+            s=await idle(await status(),190);
+            await L.saveSettings(j.address,settings);
+        }
         a=await albumState();const sequence=(((a.has_config?a.sequence:1)+1)>>>0),generation=s.display_generation;
         for(let i=0;i<(reuse?0:frames.length);i++){
             const transfer=1+crypto.getRandomValues(new Uint16Array(1))[0]%65535;
@@ -193,7 +204,7 @@ const ELinkBLE = (() => {
     async function overview(j,s){
         s=await stopAlbum(j,s);
         if(!s.reminder_summary)throw Error("任务汇总需要 V1.5.0 固件");s=await idle(s,190);if(!s.time_initialized)s=await initialized(L.device(j.address).settings,s);
-        await write(P.packet(0xb3,[[4,-new Date().getTimezoneOffset()*60,true]]));const generation=s.display_generation;await committed(j,"切换今日任务汇总，等待屏幕完成");await write(Uint8Array.of(0xb9));const after=await completed(j,generation,5),frame=await ram(),check=await status();if(check.busy||check.display_mode!==5||check.display_generation!==after.display_generation)throw Error("读回期间页面已变化，请重新读取状态");
+        await write(P.packet(0xb3,[[4,reminderOffset(L.device(j.address).settings.clock_timezone),true]]));const generation=s.display_generation;await committed(j,"切换今日任务汇总，等待屏幕完成");await write(Uint8Array.of(0xb9));const after=await completed(j,generation,5),frame=await ram(),check=await status();if(check.busy||check.display_mode!==5||check.display_generation!==after.display_generation)throw Error("读回期间页面已变化，请重新读取状态");
         j.payload.display_png=ELinkRenderer.png(frame);await L.updateJob(j,{payload:j.payload});L.stopPlans(j.address);return {...check,result:"reminder_summary_ram_verified",generation_after:check.display_generation,summary_sha256:await P.sha256(frame),optical_result_verified:false};
     }
     async function cancelTokens(j,tokens,values){
@@ -204,7 +215,7 @@ const ELinkBLE = (() => {
         const apiActive=P.isApiMode(s.display_mode);
         if(p.operation==="cancel"){await cancelTokens(j,[p.token,p.previous_token],values);const after=await status();return {...(apiActive?after:await overview(j,after)),result:"reminder_cancel_verified",token:p.token};}
         if(apiActive)throw Error("本屏正在显示 API 推送，请先切换显示页面再写入提醒");
-        if(!s.time_initialized)s=await initialized(L.device(j.address).settings,s);await write(P.packet(0xb3,[[4,-new Date().getTimezoneOffset()*60,true]]));const frame=P.decode64(p.frame);if(frame.length!==8000||await P.sha256(frame)!==p.sha256)throw Error("提醒像素校验失败");
+        if(!s.time_initialized)s=await initialized(L.device(j.address).settings,s);await write(P.packet(0xb3,[[4,reminderOffset(L.device(j.address).settings.clock_timezone),true]]));const frame=P.decode64(p.frame);if(frame.length!==8000||await P.sha256(frame)!==p.sha256)throw Error("提醒像素校验失败");
         if(P.options(p.options).led_blink&&!s.reminder_led)throw Error("LED提醒需要 V1.5.27 或更新固件，请先升级；尚未写入日程");
         const checksum=P.crc32(frame),metadata=await ELinkRenderer.metadata(p.title,p.options,s.reminder_large_text),existing=values.find(v=>v.token===p.token&&[254,252].includes(v.state));let slot;
         if(existing){if(existing.due!==p.due||existing.crc32!==checksum)throw Error("提醒标识与设备内容冲突");slot=existing.slot;}
@@ -235,7 +246,13 @@ const ELinkBLE = (() => {
         let p=j.payload;if(p.kind==="notice"){p={...p,...await ELinkRenderer.noticeBattery(p.png,s.battery_percent),battery};await L.updateJob(j,{payload:p});}
         const frame=P.decode64(p.frame);if(frame.length!==8000||await P.sha256(frame)!==p.sha256)throw Error("排队画面像素校验失败");
         if(p.scheduled){const old=L.summary().jobs.find(old=>old.address===j.address&&old.action==="publish"&&old.status==="succeeded");if(old?.sha256===p.sha256&&s.display_mode===2&&!s.busy&&old.receipt.transfer_id===s.transfer_id&&old.receipt.generation_after===s.display_generation&&old.receipt.firmware_id===s.firmware_id)return {...old.receipt,result:"content_unchanged"};}
-        s=await initialized(L.device(j.address).settings,s);if(photo){await sync(L.device(j.address).settings,s,true);s=await idle(await status());}const transfer=1+crypto.getRandomValues(new Uint16Array(1))[0]%65535,generation=s.display_generation,prepared=Date.now();
+        const previous=L.device(j.address).settings;
+        if(photo){
+            const settings=P.settings({...previous,clock_timezone:p.clock_timezone??previous.clock_timezone});
+            s=await configure(settings,s);await sync(settings,s,true);s=await idle(await status());
+            await L.saveSettings(j.address,settings);
+        }else s=await initialized(previous,s);
+        const transfer=1+crypto.getRandomValues(new Uint16Array(1))[0]%65535,generation=s.display_generation,prepared=Date.now();
         const uploaded=await uploadFrame(j,frame,transfer,n=>({phase:"传输已核对 "+n+"/8000 字节",progress:5+Math.floor(85*n/8000)}));
         const transferred=Date.now(),amount=uploaded.pixel_payload_bytes,receipt={transfer_id:transfer,sha256:p.sha256,generation_before:generation,bytes:8000,firmware_id:s.firmware_id,battery,pixel_payload_bytes:amount,pixel_packets:Math.ceil(8000/amount),transfer_seconds:(transferred-prepared)/1000};await L.updateJob(j,{receipt,progress:92});await committed(j,"图片已接收，等待清屏和刷新回执");await write(photo?Uint8Array.of(0x9c,english?14:3):P.packet(0x97,[[2,transfer]]),false,190000);const after=await completed(j,generation,photo?(english?18:6):2,transfer),refreshed=Date.now();
         const actual=await capture(j,after);if(photo?[0,4000].some(o=>!P.equal(actual.subarray(o+1216,o+4000),frame.subarray(o+1216,o+4000))):!P.equal(actual,frame))throw Error("刷新后的像素与发送图片不一致，请读取状态核对");L.stopPlans(j.address);return {...receipt,result:"busy_completed",generation_after:after.display_generation,refresh_seconds:(refreshed-transferred)/1000,readback_seconds:(Date.now()-refreshed)/1000,total_seconds:(Date.now()-started)/1000,optical_result_verified:false};
@@ -264,11 +281,12 @@ const ELinkBLE = (() => {
                 await L.updateState(j.address,s);return {...s,generation_after:s.display_generation,result:j.payload.display_png?"pixel_readback_verified":"state_read_verified",optical_result_verified:false};
             }
             if(j.action==="sync"){
-                if(s.protocol===1)s=await configure(c,s);else if(c.clock_timezone!=="local")throw Error("此固件不支持荷兰时间");const quiet=![0,3,17].includes(s.display_mode);await committed(j,"校时已提交，等待屏幕完成回执");const packet=await sync(c,s,quiet);if(s.protocol===1){await L.updateJob(j,{progress:95});s=await idle(await status(),190);if(s.display_mode===5)s=await overview(j,s);await L.updateState(j.address,s);if(s.offline_reminders)await L.reconcile(j.address,await slots());}return {result:"gatt_write_confirmed",packet_hex:P.hex(packet),physical_display_confirmed:false};
+                if(s.protocol===1)s=await configure(c,s);else if(c.clock_timezone!=="local")throw Error("此固件不支持欧洲时间");const quiet=![0,3,17].includes(s.display_mode);await committed(j,"校时已提交，等待屏幕完成回执");const packet=await sync(c,s,quiet);if(s.protocol===1){await L.updateJob(j,{progress:95});s=await idle(await status(),190);if(s.display_mode===5)s=await overview(j,s);await L.updateState(j.address,s);if(s.offline_reminders)await L.reconcile(j.address,await slots());}return {result:"gatt_write_confirmed",packet_hex:P.hex(packet),physical_display_confirmed:false};
             }
             if(s.protocol!==1)throw Error("此操作需要 ELK1 优化固件，原版仅能校时");
+            if(["resume","settings"].includes(j.action)&&j.payload.clock_language&&P.englishClock(j.payload.clock_timezone??c.clock_timezone,j.payload.clock_language)&&!s.english_clock)throw Error("英文节日时钟需要固件 1.5.38，请升级并读取状态");
             if(j.action==="settings"){
-                const settings=P.settings(j.payload);let actual=await configure(settings,s);if(!s.time_initialized||s.clock_timezone!==settings.clock_timezone){await committed(j,"设置已提交，等待校时和屏幕完成回执");await sync(settings,actual,![0,3,17].includes(s.display_mode));actual=await status();if(s.display_mode===5)actual=await overview(j,actual);}await L.updateJob(j,{progress:95});actual=await idle(actual,190);await L.saveSettings(j.address,{...settings,advertise_minutes:1,window_seconds:0});await L.updateState(j.address,actual);return actual;
+                const settings=P.settings(j.payload);let actual=await configure(settings,s);if(!s.time_initialized||s.clock_language!==actual.clock_language||(c.clock_timezone!==settings.clock_timezone||s.clock_timezone!==(P.europeanClock(settings.clock_timezone)?"Europe/Amsterdam":"local"))){await committed(j,"设置已提交，等待校时和屏幕完成回执");await sync(settings,actual,![0,3,17].includes(s.display_mode));actual=await status();if(s.display_mode===5)actual=await overview(j,actual);}await L.updateJob(j,{progress:95});actual=await idle(actual,190);await L.saveSettings(j.address,{...settings,advertise_minutes:1,window_seconds:0});await L.updateState(j.address,actual);return actual;
             }
             if(j.action==="overview")return await overview(j,s);if(j.action==="reminder")return await install(j,s);if(["publish","photo_calendar"].includes(j.action))return await publish(j,s);
             if(j.action==="album")return await installAlbum(j,s);if(j.action==="album_stop")return await stopAlbum(j,s);if(j.action==="album_rotation")return await rotateAlbum(j,s);

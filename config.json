@@ -1,5 +1,5 @@
 {
-  "version": "1.1.39",
+  "version": "1.1.40",
   "firmware_versions": {
     "de05d8d1": "1.0.3",
     "768fcd19": "1.0.4",
@@ -53,7 +53,8 @@
     "fcbc43cc": "1.5.34",
     "d920c87b": "1.5.35",
     "d31cd380": "1.5.36",
-    "cd7f3e0e": "1.5.37"
+    "cd7f3e0e": "1.5.37",
+    "a8832072": "1.5.38"
   },
   "width": 250,
   "height": 122,
@@ -406,11 +407,8 @@
       "pair": "18-born-to-shine",
       "english": {
         "title": "Born with a gift",
-        "caption": "My gifts will find a use.",
-        "path": "image/en/fullscreen/18-born-to-shine.png",
-        "frame": "image/en/fullscreen/18-born-to-shine.bin",
-        "sha256": "855b72433bedd7acc15f79a46e70cbf4346b73f285acda1105dcbe419cda5bb0",
-        "crc32": 1497952702
+        "caption": "Heaven gave me these gifts for a purpose. Even if I spend a thousand pieces of gold, they will come my way again.",
+        "previous_path": "image/en/fullscreen/18-born-to-shine.png"
       }
     },
     {
@@ -425,11 +423,8 @@
       "pair": "18-born-to-shine",
       "english": {
         "title": "Born with a gift",
-        "caption": "My gifts will find a use.",
-        "path": "image/en/calendar/18-born-to-shine.png",
-        "frame": "image/en/calendar/18-born-to-shine.bin",
-        "sha256": "364da4e7ad286e8fc17714af164bbcb94fe4a8cc3defd43e20ce9bc78bb457e1",
-        "crc32": 3725796977
+        "caption": "Heaven gave me these gifts for a purpose. Even if I spend a thousand pieces of gold, they will come my way again.",
+        "previous_path": "image/en/calendar/18-born-to-shine.png"
       }
     },
     {
@@ -444,11 +439,8 @@
       "pair": "19-wind-and-waves",
       "english": {
         "title": "Wind and waves",
-        "caption": "I will ride the wind and waves.",
-        "path": "image/en/fullscreen/19-wind-and-waves.png",
-        "frame": "image/en/fullscreen/19-wind-and-waves.bin",
-        "sha256": "74759d3dcf644d69d0049a07dbeae5ecfe1dc6c9d169fd501494a3f7ce56f30b",
-        "crc32": 445771199
+        "caption": "My day will come to ride the wind and break the waves. I will hoist a sail high as a cloud and cross the open sea.",
+        "previous_path": "image/en/fullscreen/19-wind-and-waves.png"
       }
     },
     {
@@ -463,11 +455,8 @@
       "pair": "19-wind-and-waves",
       "english": {
         "title": "Wind and waves",
-        "caption": "I will ride the wind and waves.",
-        "path": "image/en/calendar/19-wind-and-waves.png",
-        "frame": "image/en/calendar/19-wind-and-waves.bin",
-        "sha256": "431e10a5721c232d707765cf524c02f464667ab6bd7ef9b27425366b6f50efc5",
-        "crc32": 797265661
+        "caption": "My day will come to ride the wind and break the waves. I will hoist a sail high as a cloud and cross the open sea.",
+        "previous_path": "image/en/calendar/19-wind-and-waves.png"
       }
     },
     {
@@ -482,11 +471,8 @@
       "pair": "21-desert-cavalry",
       "english": {
         "title": "Armor in the desert",
-        "caption": "Our armor wears thin in battle.",
-        "path": "image/en/fullscreen/21-desert-cavalry.png",
-        "frame": "image/en/fullscreen/21-desert-cavalry.bin",
-        "sha256": "0c1fc5bc3eeb848118cc1e9e0e85d6044487cb61709b35ef470aaf454ae502bc",
-        "crc32": 2255098258
+        "caption": "A hundred battles in the yellow sands have worn through our golden armor. Until we take Loulan, we swear we will not go home.",
+        "previous_path": "image/en/fullscreen/21-desert-cavalry.png"
       }
     },
     {
@@ -501,11 +487,8 @@
       "pair": "21-desert-cavalry",
       "english": {
         "title": "Armor in the desert",
-        "caption": "Our armor wears thin in battle.",
-        "path": "image/en/calendar/21-desert-cavalry.png",
-        "frame": "image/en/calendar/21-desert-cavalry.bin",
-        "sha256": "53676d0d47dcc9ba6d64695e375533e0a2337cb4a9bcc5bcbc089fb3991fb961",
-        "crc32": 2318502750
+        "caption": "A hundred battles in the yellow sands have worn through our golden armor. Until we take Loulan, we swear we will not go home.",
+        "previous_path": "image/en/calendar/21-desert-cavalry.png"
       }
     },
     {
@@ -520,11 +503,8 @@
       "pair": "22-distant-friend",
       "english": {
         "title": "A distant friend",
-        "caption": "Far apart, still neighbors.",
-        "path": "image/en/fullscreen/22-distant-friend.png",
-        "frame": "image/en/fullscreen/22-distant-friend.bin",
-        "sha256": "d79521b8780bc68e7529004bdf6fdde621203cfdf65cec7f2ddbf05c9f07c27b",
-        "crc32": 1182374997
+        "caption": "Somewhere within the four seas lives a friend who truly knows me. With such a friend, even the far ends of the earth feel as close as next door.",
+        "previous_path": "image/en/fullscreen/22-distant-friend.png"
       }
     },
     {
@@ -539,11 +519,8 @@
       "pair": "22-distant-friend",
       "english": {
         "title": "A distant friend",
-        "caption": "Far apart, still neighbors.",
-        "path": "image/en/calendar/22-distant-friend.png",
-        "frame": "image/en/calendar/22-distant-friend.bin",
-        "sha256": "c139e34c08af5b97266d20cc88d62ff3e282f9d9cedc78a2b9ae782edbeed341",
-        "crc32": 2789328
+        "caption": "Somewhere within the four seas lives a friend who truly knows me. With such a friend, even the far ends of the earth feel as close as next door.",
+        "previous_path": "image/en/calendar/22-distant-friend.png"
       }
     },
     {
@@ -558,11 +535,8 @@
       "pair": "23-bamboo-in-wind",
       "english": {
         "title": "Bamboo in the wind",
-        "caption": "Bamboo bends and holds.",
-        "path": "image/en/fullscreen/23-bamboo-in-wind.png",
-        "frame": "image/en/fullscreen/23-bamboo-in-wind.bin",
-        "sha256": "aa3fed7ff97e7d01caa19888cc55012fffaa2422a11617618a5dae6d3dcb7843",
-        "crc32": 3851095654
+        "caption": "After a thousand blows and ten thousand trials, the bamboo still stands firm. Let the winds come at it from east or west, north or south.",
+        "previous_path": "image/en/fullscreen/23-bamboo-in-wind.png"
       }
     },
     {
@@ -577,11 +551,8 @@
       "pair": "23-bamboo-in-wind",
       "english": {
         "title": "Bamboo in the wind",
-        "caption": "Bamboo bends and holds.",
-        "path": "image/en/calendar/23-bamboo-in-wind.png",
-        "frame": "image/en/calendar/23-bamboo-in-wind.bin",
-        "sha256": "8737707aec06d51304b4faae90bd694ec8596196400bd98a60695df28d5db4c6",
-        "crc32": 2017573164
+        "caption": "After a thousand blows and ten thousand trials, the bamboo still stands firm. Let the winds come at it from east or west, north or south.",
+        "previous_path": "image/en/calendar/23-bamboo-in-wind.png"
       }
     },
     {
@@ -596,11 +567,8 @@
       "pair": "25-maple-pavilion",
       "english": {
         "title": "Life is a dream",
-        "caption": "How brief our joy can be.",
-        "path": "image/en/fullscreen/25-maple-pavilion.png",
-        "frame": "image/en/fullscreen/25-maple-pavilion.bin",
-        "sha256": "5e5d4bdbf53c36a3fed02b987f5836525ba8cae79843cb82673a7f754edd0099",
-        "crc32": 2244203607
+        "caption": "Our fleeting lives are like a dream. How much time do we really have to spend in joy?",
+        "previous_path": "image/en/fullscreen/25-maple-pavilion.png"
       }
     },
     {
@@ -615,11 +583,8 @@
       "pair": "25-maple-pavilion",
       "english": {
         "title": "Life is a dream",
-        "caption": "How brief our joy can be.",
-        "path": "image/en/calendar/25-maple-pavilion.png",
-        "frame": "image/en/calendar/25-maple-pavilion.bin",
-        "sha256": "f1721d36c8bebb9bd3f51e7804c3cd33802ce5e73be5090cc21a2b71ae27ff2f",
-        "crc32": 3304434771
+        "caption": "Our fleeting lives are like a dream. How much time do we really have to spend in joy?",
+        "previous_path": "image/en/calendar/25-maple-pavilion.png"
       }
     },
     {
@@ -634,11 +599,8 @@
       "pair": "26-summit-overlook",
       "english": {
         "title": "At the summit",
-        "caption": "All peaks lie below me.",
-        "path": "image/en/fullscreen/26-summit-overlook.png",
-        "frame": "image/en/fullscreen/26-summit-overlook.bin",
-        "sha256": "524b8d90e1819f16a5ca3b039ffee0cccf28eb02027175b2f58902f15556494c",
-        "crc32": 3689928693
+        "caption": "One day I shall stand on the highest summit. In a single glance, all the mountains around me will seem small.",
+        "previous_path": "image/en/fullscreen/26-summit-overlook.png"
       }
     },
     {
@@ -653,11 +615,8 @@
       "pair": "26-summit-overlook",
       "english": {
         "title": "At the summit",
-        "caption": "All peaks lie below me.",
-        "path": "image/en/calendar/26-summit-overlook.png",
-        "frame": "image/en/calendar/26-summit-overlook.bin",
-        "sha256": "473496864ed150c27b06ab2fbd22798eafd42ed21c1c5e0d6b834b03ea4d416d",
-        "crc32": 3770935732
+        "caption": "One day I shall stand on the highest summit. In a single glance, all the mountains around me will seem small.",
+        "previous_path": "image/en/calendar/26-summit-overlook.png"
       }
     },
     {
@@ -672,11 +631,8 @@
       "pair": "28-higher-horizons",
       "english": {
         "title": "A wider horizon",
-        "caption": "Climb for a wider view.",
-        "path": "image/en/fullscreen/28-higher-horizons.png",
-        "frame": "image/en/fullscreen/28-higher-horizons.bin",
-        "sha256": "8814657beed203049c70a9be9fc23fdd1f1b735a84591e9c3bb699e77507d31e",
-        "crc32": 71206221
+        "caption": "If you wish to see a thousand miles farther, climb one more storey of the tower.",
+        "previous_path": "image/en/fullscreen/28-higher-horizons.png"
       }
     },
     {
@@ -691,11 +647,8 @@
       "pair": "28-higher-horizons",
       "english": {
         "title": "A wider horizon",
-        "caption": "Climb for a wider view.",
-        "path": "image/en/calendar/28-higher-horizons.png",
-        "frame": "image/en/calendar/28-higher-horizons.bin",
-        "sha256": "82e5b4a17f52bb28d25e4e005f91109bf5dfd58f04aed93a3d369a9e17396a4e",
-        "crc32": 1854541229
+        "caption": "If you wish to see a thousand miles farther, climb one more storey of the tower.",
+        "previous_path": "image/en/calendar/28-higher-horizons.png"
       }
     },
     {
@@ -710,11 +663,8 @@
       "pair": "29-soaring-eagle",
       "english": {
         "title": "The soaring roc",
-        "caption": "The wind lifts the great roc.",
-        "path": "image/en/fullscreen/29-soaring-eagle.png",
-        "frame": "image/en/fullscreen/29-soaring-eagle.bin",
-        "sha256": "650580916fb3cf2ad6e5350d16e600b54096a90df4a1ed688221e60b4459517f",
-        "crc32": 1824665804
+        "caption": "One day the great roc rises with the wind. Riding the whirlwind, it soars ninety thousand li into the sky.",
+        "previous_path": "image/en/fullscreen/29-soaring-eagle.png"
       }
     },
     {
@@ -729,11 +679,8 @@
       "pair": "29-soaring-eagle",
       "english": {
         "title": "The soaring roc",
-        "caption": "The wind lifts the great roc.",
-        "path": "image/en/calendar/29-soaring-eagle.png",
-        "frame": "image/en/calendar/29-soaring-eagle.bin",
-        "sha256": "bdb89f27dbf857d69eb424206358df12ba2b4cbf2f480e7308bfc245597086e6",
-        "crc32": 1666956058
+        "caption": "One day the great roc rises with the wind. Riding the whirlwind, it soars ninety thousand li into the sky.",
+        "previous_path": "image/en/calendar/29-soaring-eagle.png"
       }
     },
     {
@@ -748,11 +695,8 @@
       "pair": "30-self-renewal",
       "english": {
         "title": "Self-renewal",
-        "caption": "Strive anew each day.",
-        "path": "image/en/fullscreen/30-self-renewal.png",
-        "frame": "image/en/fullscreen/30-self-renewal.bin",
-        "sha256": "79b85f10eee2f851c5eb71addf4dca050fcc5999b4aaaa415344c3d9c9ca1e4e",
-        "crc32": 814333715
+        "caption": "Heaven moves with tireless strength. Taking it as an example, a person keeps striving to become better.",
+        "previous_path": "image/en/fullscreen/30-self-renewal.png"
       }
     },
     {
@@ -767,11 +711,8 @@
       "pair": "30-self-renewal",
       "english": {
         "title": "Self-renewal",
-        "caption": "Strive anew each day.",
-        "path": "image/en/calendar/30-self-renewal.png",
-        "frame": "image/en/calendar/30-self-renewal.bin",
-        "sha256": "5cbe5b901249fd9204a440d8a4fa2653e3d5d8f2674fe8e39c706f7bb2e33b75",
-        "crc32": 2720552572
+        "caption": "Heaven moves with tireless strength. Taking it as an example, a person keeps striving to become better.",
+        "previous_path": "image/en/calendar/30-self-renewal.png"
       }
     },
     {
@@ -786,11 +727,8 @@
       "pair": "31-endless-quest",
       "english": {
         "title": "The long search",
-        "caption": "The road is long. I search on.",
-        "path": "image/en/fullscreen/31-endless-quest.png",
-        "frame": "image/en/fullscreen/31-endless-quest.bin",
-        "sha256": "f0df76262a119e576b6753ba78122997da126cc4e6b5123acca6354106bf695b",
-        "crc32": 34742856
+        "caption": "The road before me stretches far, far into the distance. I shall search high and low for what I seek.",
+        "previous_path": "image/en/fullscreen/31-endless-quest.png"
       }
     },
     {
@@ -805,11 +743,8 @@
       "pair": "31-endless-quest",
       "english": {
         "title": "The long search",
-        "caption": "The road is long. I search on.",
-        "path": "image/en/calendar/31-endless-quest.png",
-        "frame": "image/en/calendar/31-endless-quest.bin",
-        "sha256": "37df4ab82291647a89bc945679b50d6b5c2e10ffd064cbe43d9877b6faee9a8d",
-        "crc32": 1365981261
+        "caption": "The road before me stretches far, far into the distance. I shall search high and low for what I seek.",
+        "previous_path": "image/en/calendar/31-endless-quest.png"
       }
     },
     {
@@ -824,11 +759,8 @@
       "pair": "32-rainy-riverside",
       "english": {
         "title": "Walking in the rain",
-        "caption": "I walk on through the rain.",
-        "path": "image/en/fullscreen/32-rainy-riverside.png",
-        "frame": "image/en/fullscreen/32-rainy-riverside.bin",
-        "sha256": "7ccc3c1b128a5b9d7d758e60c6d3503b5f76b88c6a3fd68d443c308d4ae7bb80",
-        "crc32": 4146701861
+        "caption": "With only a straw rain cape, I walk on through the mist and rain. I can meet the weather of a whole lifetime in that same spirit.",
+        "previous_path": "image/en/fullscreen/32-rainy-riverside.png"
       }
     },
     {
@@ -843,11 +775,8 @@
       "pair": "32-rainy-riverside",
       "english": {
         "title": "Walking in the rain",
-        "caption": "I walk on through the rain.",
-        "path": "image/en/calendar/32-rainy-riverside.png",
-        "frame": "image/en/calendar/32-rainy-riverside.bin",
-        "sha256": "2664cee30c6d9d079fd86ac129b7b1bfccd464282d7e0b12738a677de173eb1d",
-        "crc32": 2934554355
+        "caption": "With only a straw rain cape, I walk on through the mist and rain. I can meet the weather of a whole lifetime in that same spirit.",
+        "previous_path": "image/en/calendar/32-rainy-riverside.png"
       }
     },
     {
@@ -862,11 +791,8 @@
       "pair": "33-loulan-sword",
       "english": {
         "title": "The sword at Loulan",
-        "caption": "I offer my sword in service.",
-        "path": "image/en/fullscreen/33-loulan-sword.png",
-        "frame": "image/en/fullscreen/33-loulan-sword.bin",
-        "sha256": "b2c7931d6e7adce9ba116c0861b5eb965c358d3adad8b8ab3ff8576b8c4ed2bd",
-        "crc32": 3628372402
+        "caption": "I would gladly draw the sword at my waist to cut down the foe at Loulan. The warrior offers the blade he carries for his country's defense.",
+        "previous_path": "image/en/fullscreen/33-loulan-sword.png"
       }
     },
     {
@@ -881,11 +807,8 @@
       "pair": "33-loulan-sword",
       "english": {
         "title": "The sword at Loulan",
-        "caption": "I offer my sword in service.",
-        "path": "image/en/calendar/33-loulan-sword.png",
-        "frame": "image/en/calendar/33-loulan-sword.bin",
-        "sha256": "672d4a054f481b820368ee2bebe22d008cd30ee344b616a55e29c8bd552227f7",
-        "crc32": 345791656
+        "caption": "I would gladly draw the sword at my waist to cut down the foe at Loulan. The warrior offers the blade he carries for his country's defense.",
+        "previous_path": "image/en/calendar/33-loulan-sword.png"
       }
     },
     {
@@ -900,11 +823,8 @@
       "pair": "34-celestial-archer",
       "english": {
         "title": "The celestial archer",
-        "caption": "My bow curves like the moon.",
-        "path": "image/en/fullscreen/34-celestial-archer.png",
-        "frame": "image/en/fullscreen/34-celestial-archer.bin",
-        "sha256": "8d5f722d1ada537e2d483cb5f731c98fd41f4b14c229090eb9762fd94ea71fda",
-        "crc32": 2178586281
+        "caption": "I shall draw my carved bow into a circle as round as the full moon, then aim at the Celestial Wolf, the star that stands for the enemy.",
+        "previous_path": "image/en/fullscreen/34-celestial-archer.png"
       }
     },
     {
@@ -919,11 +839,8 @@
       "pair": "34-celestial-archer",
       "english": {
         "title": "The celestial archer",
-        "caption": "My bow curves like the moon.",
-        "path": "image/en/calendar/34-celestial-archer.png",
-        "frame": "image/en/calendar/34-celestial-archer.bin",
-        "sha256": "01b603e3460e7667239537ed4856b3250c6d2ddc96a15926adbb8c123b7b987d",
-        "crc32": 3025417732
+        "caption": "I shall draw my carved bow into a circle as round as the full moon, then aim at the Celestial Wolf, the star that stands for the enemy.",
+        "previous_path": "image/en/calendar/34-celestial-archer.png"
       }
     },
     {
@@ -938,11 +855,8 @@
       "pair": "35-lamplit-sword",
       "english": {
         "title": "Sword by lamplight",
-        "caption": "By lamplight I study my sword.",
-        "path": "image/en/fullscreen/35-lamplit-sword.png",
-        "frame": "image/en/fullscreen/35-lamplit-sword.bin",
-        "sha256": "f5cf3560451c62b8206380dc5c58c95984aa3570603a5b45a685277036b18060",
-        "crc32": 2870658259
+        "caption": "Deep in my cups, I turn up the lamp to look at my sword. Its gleam draws my thoughts back to the battlefield.",
+        "previous_path": "image/en/fullscreen/35-lamplit-sword.png"
       }
     },
     {
@@ -957,11 +871,8 @@
       "pair": "35-lamplit-sword",
       "english": {
         "title": "Sword by lamplight",
-        "caption": "By lamplight I study my sword.",
-        "path": "image/en/calendar/35-lamplit-sword.png",
-        "frame": "image/en/calendar/35-lamplit-sword.bin",
-        "sha256": "4db910eba9a5a5f2b2e6c103fd79c7103d61e37f2525e8b9cce44a93289def01",
-        "crc32": 4236335319
+        "caption": "Deep in my cups, I turn up the lamp to look at my sword. Its gleam draws my thoughts back to the battlefield.",
+        "previous_path": "image/en/calendar/35-lamplit-sword.png"
       }
     },
     {
@@ -976,11 +887,8 @@
       "pair": "36-fearless-road",
       "english": {
         "title": "The road ahead",
-        "caption": "Friends await on the road.",
-        "path": "image/en/fullscreen/36-fearless-road.png",
-        "frame": "image/en/fullscreen/36-fearless-road.bin",
-        "sha256": "98fdd0249fe97cb3d7f57981490bc47ddb4ec32936875741897b3dbd9cb4a899",
-        "crc32": 1628668734
+        "caption": "Do not fear that the road ahead holds no friend who understands you. Who in all the world has not heard your name?",
+        "previous_path": "image/en/fullscreen/36-fearless-road.png"
       }
     },
     {
@@ -995,11 +903,8 @@
       "pair": "36-fearless-road",
       "english": {
         "title": "The road ahead",
-        "caption": "Friends await on the road.",
-        "path": "image/en/calendar/36-fearless-road.png",
-        "frame": "image/en/calendar/36-fearless-road.bin",
-        "sha256": "171921537410ced7991e16178cf47494d3d34a904c36318585f74e13e88d3116",
-        "crc32": 1825607527
+        "caption": "Do not fear that the road ahead holds no friend who understands you. Who in all the world has not heard your name?",
+        "previous_path": "image/en/calendar/36-fearless-road.png"
       }
     },
     {
@@ -1014,11 +919,8 @@
       "pair": "37-spring-triumph",
       "english": {
         "title": "Spring in Chang'an",
-        "caption": "I see the city's blooms today.",
-        "path": "image/en/fullscreen/37-spring-triumph.png",
-        "frame": "image/en/fullscreen/37-spring-triumph.bin",
-        "sha256": "6873d8cca859af7d7658a5c22007ec2d0f69d446a5d9bfb6c53811519f33d486",
-        "crc32": 3487280954
+        "caption": "In the spring breeze, elated, I ride through Chang'an. In a single day I seem to see every blossom in the city.",
+        "previous_path": "image/en/fullscreen/37-spring-triumph.png"
       }
     },
     {
@@ -1033,11 +935,8 @@
       "pair": "37-spring-triumph",
       "english": {
         "title": "Spring in Chang'an",
-        "caption": "I see the city's blooms today.",
-        "path": "image/en/calendar/37-spring-triumph.png",
-        "frame": "image/en/calendar/37-spring-triumph.bin",
-        "sha256": "09b7f6a80c0c1f2e0ae813a442e5cb188d07b7a7b5ce5927d40cf951767420f9",
-        "crc32": 2798593214
+        "caption": "In the spring breeze, elated, I ride through Chang'an. In a single day I seem to see every blossom in the city.",
+        "previous_path": "image/en/calendar/37-spring-triumph.png"
       }
     },
     {
@@ -1052,11 +951,8 @@
       "pair": "38-golden-sands",
       "english": {
         "title": "Gold in the sand",
-        "caption": "When sand is gone, gold stays.",
-        "path": "image/en/fullscreen/38-golden-sands.png",
-        "frame": "image/en/fullscreen/38-golden-sands.bin",
-        "sha256": "3b3f7ccca00b649e9c5e73d488b2c0ce82b0ac4e995d684c6036be41bef4a866",
-        "crc32": 2152282761
+        "caption": "Gold must be washed and sifted a thousand times. Only when the last of the swirling sand is blown away does the gold itself appear.",
+        "previous_path": "image/en/fullscreen/38-golden-sands.png"
       }
     },
     {
@@ -1071,11 +967,8 @@
       "pair": "38-golden-sands",
       "english": {
         "title": "Gold in the sand",
-        "caption": "When sand is gone, gold stays.",
-        "path": "image/en/calendar/38-golden-sands.png",
-        "frame": "image/en/calendar/38-golden-sands.bin",
-        "sha256": "3d606c8579796b2322c28360a444d3902574c2e8d11ba9540614ff41f3132a09",
-        "crc32": 1979067367
+        "caption": "Gold must be washed and sifted a thousand times. Only when the last of the swirling sand is blown away does the gold itself appear.",
+        "previous_path": "image/en/calendar/38-golden-sands.png"
       }
     },
     {
@@ -1090,11 +983,8 @@
       "pair": "39-lofty-ambition",
       "english": {
         "title": "High ambitions",
-        "caption": "I was born for greater things.",
-        "path": "image/en/fullscreen/39-lofty-ambition.png",
-        "frame": "image/en/fullscreen/39-lofty-ambition.bin",
-        "sha256": "126378b7a11cdf08fcf5511fbd764da130a4943376b90f9d999284ab21b4b4fa",
-        "crc32": 2795620016
+        "caption": "My ambition reaches as high as the clouds. How could someone like me spend a lifetime in obscurity among the wild weeds?",
+        "previous_path": "image/en/fullscreen/39-lofty-ambition.png"
       }
     },
     {
@@ -1109,11 +999,8 @@
       "pair": "39-lofty-ambition",
       "english": {
         "title": "High ambitions",
-        "caption": "I was born for greater things.",
-        "path": "image/en/calendar/39-lofty-ambition.png",
-        "frame": "image/en/calendar/39-lofty-ambition.bin",
-        "sha256": "2fb1a93d3478b3a1e30b490bae33f63192bb7d57fdbd08ace31ad5d612deea6b",
-        "crc32": 3501703937
+        "caption": "My ambition reaches as high as the clouds. How could someone like me spend a lifetime in obscurity among the wild weeds?",
+        "previous_path": "image/en/calendar/39-lofty-ambition.png"
       }
     },
     {
@@ -1128,11 +1015,8 @@
       "pair": "40-poetry-and-wine",
       "english": {
         "title": "Poetry and wine",
-        "caption": "Brew new tea over fresh fire.",
-        "path": "image/en/fullscreen/40-poetry-and-wine.png",
-        "frame": "image/en/fullscreen/40-poetry-and-wine.bin",
-        "sha256": "de5c4f6cd5b78ca19894052f5dd245d892540bd439903b2cf7cd65d81df31744",
-        "crc32": 1730579089
+        "caption": "For now, let us kindle a fresh fire and brew the season's new tea. While our best years are here, let us enjoy them with poetry and wine.",
+        "previous_path": "image/en/fullscreen/40-poetry-and-wine.png"
       }
     },
     {
@@ -1147,11 +1031,8 @@
       "pair": "40-poetry-and-wine",
       "english": {
         "title": "Poetry and wine",
-        "caption": "Brew new tea over fresh fire.",
-        "path": "image/en/calendar/40-poetry-and-wine.png",
-        "frame": "image/en/calendar/40-poetry-and-wine.bin",
-        "sha256": "eb33351be0e0470eaf082cb14469bf8f1b0d8c35546c4de1a8baa22bfd351e8a",
-        "crc32": 2319129284
+        "caption": "For now, let us kindle a fresh fire and brew the season's new tea. While our best years are here, let us enjoy them with poetry and wine.",
+        "previous_path": "image/en/calendar/40-poetry-and-wine.png"
       }
     },
     {
@@ -1166,11 +1047,8 @@
       "pair": "41-promising-journey",
       "english": {
         "title": "A scholar's journey",
-        "caption": "With book and sword, I go.",
-        "path": "image/en/fullscreen/41-promising-journey.png",
-        "frame": "image/en/fullscreen/41-promising-journey.bin",
-        "sha256": "93f9f79ccc59d3bfdcc101ff608cea483a2c47731a3c89a094e22b47727a1b6e",
-        "crc32": 1680511693
+        "caption": "Once more I take up my books and sword and set out on a road whose end I cannot see. The great roc's long flight expresses my hopes for the journey.",
+        "previous_path": "image/en/fullscreen/41-promising-journey.png"
       }
     },
     {
@@ -1185,11 +1063,8 @@
       "pair": "41-promising-journey",
       "english": {
         "title": "A scholar's journey",
-        "caption": "With book and sword, I go.",
-        "path": "image/en/calendar/41-promising-journey.png",
-        "frame": "image/en/calendar/41-promising-journey.bin",
-        "sha256": "c2bfe0202eb89c95cf89f83891165cc699e2e97fe8d9d4cbdd1e24d0a12c9779",
-        "crc32": 3363335954
+        "caption": "Once more I take up my books and sword and set out on a road whose end I cannot see. The great roc's long flight expresses my hopes for the journey.",
+        "previous_path": "image/en/calendar/41-promising-journey.png"
       }
     },
     {
@@ -1204,11 +1079,8 @@
       "pair": "42-patriotic-heart",
       "english": {
         "title": "A loyal heart",
-        "caption": "I live to serve my country.",
-        "path": "image/en/fullscreen/42-patriotic-heart.png",
-        "frame": "image/en/fullscreen/42-patriotic-heart.bin",
-        "sha256": "e736fb98a9ef4c159f4d8b6932a1c40fce12e667db71c9e4e44ae0cac54200f2",
-        "crc32": 3042642748
+        "caption": "My deepest wish is to give all the years of this life to the service of my country. The red heart in the title is an image of unwavering loyalty.",
+        "previous_path": "image/en/fullscreen/42-patriotic-heart.png"
       }
     },
     {
@@ -1223,11 +1095,8 @@
       "pair": "42-patriotic-heart",
       "english": {
         "title": "A loyal heart",
-        "caption": "I live to serve my country.",
-        "path": "image/en/calendar/42-patriotic-heart.png",
-        "frame": "image/en/calendar/42-patriotic-heart.bin",
-        "sha256": "8c57622aeff0da66c34215dc26684dadd9abda5a01ed9334fc0e93c2e3bb0e06",
-        "crc32": 1653889556
+        "caption": "My deepest wish is to give all the years of this life to the service of my country. The red heart in the title is an image of unwavering loyalty.",
+        "previous_path": "image/en/calendar/42-patriotic-heart.png"
       }
     },
     {
@@ -1242,11 +1111,8 @@
       "pair": "43-youthful-spirit",
       "english": {
         "title": "Youthful spirit",
-        "caption": "My courage will have its day.",
-        "path": "image/en/fullscreen/43-youthful-spirit.png",
-        "frame": "image/en/fullscreen/43-youthful-spirit.bin",
-        "sha256": "1ba5d2b2c0a0ccad089022c2732ad3ee705aff80fcda1bf487ccb5cf21c3e0ab",
-        "crc32": 1375651977
+        "caption": "The young carry a bold spirit within them. The time will come when that courage can be put into action.",
+        "previous_path": "image/en/fullscreen/43-youthful-spirit.png"
       }
     },
     {
@@ -1261,11 +1127,8 @@
       "pair": "43-youthful-spirit",
       "english": {
         "title": "Youthful spirit",
-        "caption": "My courage will have its day.",
-        "path": "image/en/calendar/43-youthful-spirit.png",
-        "frame": "image/en/calendar/43-youthful-spirit.bin",
-        "sha256": "0125ef9ef2aa503b28883c01289360977f1aeb7762929586bf06318a83ff83dd",
-        "crc32": 592051389
+        "caption": "The young carry a bold spirit within them. The time will come when that courage can be put into action.",
+        "previous_path": "image/en/calendar/43-youthful-spirit.png"
       }
     }
   ],
@@ -1581,6 +1444,558 @@
       "frame": "image/43-youthful-spirit.bin",
       "sha256": "33cb99936c23ddbfa64c9a57fd6c298d94aca42531da22932753879f479c2019",
       "crc32": 3628255727
+    },
+    {
+      "title": "Born with a gift",
+      "path": "image/en/fullscreen/18-born-to-shine.png",
+      "frame": "image/en/fullscreen/18-born-to-shine.bin",
+      "sha256": "855b72433bedd7acc15f79a46e70cbf4346b73f285acda1105dcbe419cda5bb0",
+      "crc32": 1497952702,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "18-born-to-shine",
+      "caption": "My gifts will find a use."
+    },
+    {
+      "title": "Born with a gift",
+      "path": "image/en/calendar/18-born-to-shine.png",
+      "frame": "image/en/calendar/18-born-to-shine.bin",
+      "sha256": "364da4e7ad286e8fc17714af164bbcb94fe4a8cc3defd43e20ce9bc78bb457e1",
+      "crc32": 3725796977,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "18-born-to-shine",
+      "caption": "My gifts will find a use."
+    },
+    {
+      "title": "Wind and waves",
+      "path": "image/en/fullscreen/19-wind-and-waves.png",
+      "frame": "image/en/fullscreen/19-wind-and-waves.bin",
+      "sha256": "74759d3dcf644d69d0049a07dbeae5ecfe1dc6c9d169fd501494a3f7ce56f30b",
+      "crc32": 445771199,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "19-wind-and-waves",
+      "caption": "I will ride the wind and waves."
+    },
+    {
+      "title": "Wind and waves",
+      "path": "image/en/calendar/19-wind-and-waves.png",
+      "frame": "image/en/calendar/19-wind-and-waves.bin",
+      "sha256": "431e10a5721c232d707765cf524c02f464667ab6bd7ef9b27425366b6f50efc5",
+      "crc32": 797265661,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "19-wind-and-waves",
+      "caption": "I will ride the wind and waves."
+    },
+    {
+      "title": "Armor in the desert",
+      "path": "image/en/fullscreen/21-desert-cavalry.png",
+      "frame": "image/en/fullscreen/21-desert-cavalry.bin",
+      "sha256": "0c1fc5bc3eeb848118cc1e9e0e85d6044487cb61709b35ef470aaf454ae502bc",
+      "crc32": 2255098258,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "21-desert-cavalry",
+      "caption": "Our armor wears thin in battle."
+    },
+    {
+      "title": "Armor in the desert",
+      "path": "image/en/calendar/21-desert-cavalry.png",
+      "frame": "image/en/calendar/21-desert-cavalry.bin",
+      "sha256": "53676d0d47dcc9ba6d64695e375533e0a2337cb4a9bcc5bcbc089fb3991fb961",
+      "crc32": 2318502750,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "21-desert-cavalry",
+      "caption": "Our armor wears thin in battle."
+    },
+    {
+      "title": "A distant friend",
+      "path": "image/en/fullscreen/22-distant-friend.png",
+      "frame": "image/en/fullscreen/22-distant-friend.bin",
+      "sha256": "d79521b8780bc68e7529004bdf6fdde621203cfdf65cec7f2ddbf05c9f07c27b",
+      "crc32": 1182374997,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "22-distant-friend",
+      "caption": "Far apart, still neighbors."
+    },
+    {
+      "title": "A distant friend",
+      "path": "image/en/calendar/22-distant-friend.png",
+      "frame": "image/en/calendar/22-distant-friend.bin",
+      "sha256": "c139e34c08af5b97266d20cc88d62ff3e282f9d9cedc78a2b9ae782edbeed341",
+      "crc32": 2789328,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "22-distant-friend",
+      "caption": "Far apart, still neighbors."
+    },
+    {
+      "title": "Bamboo in the wind",
+      "path": "image/en/fullscreen/23-bamboo-in-wind.png",
+      "frame": "image/en/fullscreen/23-bamboo-in-wind.bin",
+      "sha256": "aa3fed7ff97e7d01caa19888cc55012fffaa2422a11617618a5dae6d3dcb7843",
+      "crc32": 3851095654,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "23-bamboo-in-wind",
+      "caption": "Bamboo bends and holds."
+    },
+    {
+      "title": "Bamboo in the wind",
+      "path": "image/en/calendar/23-bamboo-in-wind.png",
+      "frame": "image/en/calendar/23-bamboo-in-wind.bin",
+      "sha256": "8737707aec06d51304b4faae90bd694ec8596196400bd98a60695df28d5db4c6",
+      "crc32": 2017573164,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "23-bamboo-in-wind",
+      "caption": "Bamboo bends and holds."
+    },
+    {
+      "title": "Life is a dream",
+      "path": "image/en/fullscreen/25-maple-pavilion.png",
+      "frame": "image/en/fullscreen/25-maple-pavilion.bin",
+      "sha256": "5e5d4bdbf53c36a3fed02b987f5836525ba8cae79843cb82673a7f754edd0099",
+      "crc32": 2244203607,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "25-maple-pavilion",
+      "caption": "How brief our joy can be."
+    },
+    {
+      "title": "Life is a dream",
+      "path": "image/en/calendar/25-maple-pavilion.png",
+      "frame": "image/en/calendar/25-maple-pavilion.bin",
+      "sha256": "f1721d36c8bebb9bd3f51e7804c3cd33802ce5e73be5090cc21a2b71ae27ff2f",
+      "crc32": 3304434771,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "25-maple-pavilion",
+      "caption": "How brief our joy can be."
+    },
+    {
+      "title": "At the summit",
+      "path": "image/en/fullscreen/26-summit-overlook.png",
+      "frame": "image/en/fullscreen/26-summit-overlook.bin",
+      "sha256": "524b8d90e1819f16a5ca3b039ffee0cccf28eb02027175b2f58902f15556494c",
+      "crc32": 3689928693,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "26-summit-overlook",
+      "caption": "All peaks lie below me."
+    },
+    {
+      "title": "At the summit",
+      "path": "image/en/calendar/26-summit-overlook.png",
+      "frame": "image/en/calendar/26-summit-overlook.bin",
+      "sha256": "473496864ed150c27b06ab2fbd22798eafd42ed21c1c5e0d6b834b03ea4d416d",
+      "crc32": 3770935732,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "26-summit-overlook",
+      "caption": "All peaks lie below me."
+    },
+    {
+      "title": "A wider horizon",
+      "path": "image/en/fullscreen/28-higher-horizons.png",
+      "frame": "image/en/fullscreen/28-higher-horizons.bin",
+      "sha256": "8814657beed203049c70a9be9fc23fdd1f1b735a84591e9c3bb699e77507d31e",
+      "crc32": 71206221,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "28-higher-horizons",
+      "caption": "Climb for a wider view."
+    },
+    {
+      "title": "A wider horizon",
+      "path": "image/en/calendar/28-higher-horizons.png",
+      "frame": "image/en/calendar/28-higher-horizons.bin",
+      "sha256": "82e5b4a17f52bb28d25e4e005f91109bf5dfd58f04aed93a3d369a9e17396a4e",
+      "crc32": 1854541229,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "28-higher-horizons",
+      "caption": "Climb for a wider view."
+    },
+    {
+      "title": "The soaring roc",
+      "path": "image/en/fullscreen/29-soaring-eagle.png",
+      "frame": "image/en/fullscreen/29-soaring-eagle.bin",
+      "sha256": "650580916fb3cf2ad6e5350d16e600b54096a90df4a1ed688221e60b4459517f",
+      "crc32": 1824665804,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "29-soaring-eagle",
+      "caption": "The wind lifts the great roc."
+    },
+    {
+      "title": "The soaring roc",
+      "path": "image/en/calendar/29-soaring-eagle.png",
+      "frame": "image/en/calendar/29-soaring-eagle.bin",
+      "sha256": "bdb89f27dbf857d69eb424206358df12ba2b4cbf2f480e7308bfc245597086e6",
+      "crc32": 1666956058,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "29-soaring-eagle",
+      "caption": "The wind lifts the great roc."
+    },
+    {
+      "title": "Self-renewal",
+      "path": "image/en/fullscreen/30-self-renewal.png",
+      "frame": "image/en/fullscreen/30-self-renewal.bin",
+      "sha256": "79b85f10eee2f851c5eb71addf4dca050fcc5999b4aaaa415344c3d9c9ca1e4e",
+      "crc32": 814333715,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "30-self-renewal",
+      "caption": "Strive anew each day."
+    },
+    {
+      "title": "Self-renewal",
+      "path": "image/en/calendar/30-self-renewal.png",
+      "frame": "image/en/calendar/30-self-renewal.bin",
+      "sha256": "5cbe5b901249fd9204a440d8a4fa2653e3d5d8f2674fe8e39c706f7bb2e33b75",
+      "crc32": 2720552572,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "30-self-renewal",
+      "caption": "Strive anew each day."
+    },
+    {
+      "title": "The long search",
+      "path": "image/en/fullscreen/31-endless-quest.png",
+      "frame": "image/en/fullscreen/31-endless-quest.bin",
+      "sha256": "f0df76262a119e576b6753ba78122997da126cc4e6b5123acca6354106bf695b",
+      "crc32": 34742856,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "31-endless-quest",
+      "caption": "The road is long. I search on."
+    },
+    {
+      "title": "The long search",
+      "path": "image/en/calendar/31-endless-quest.png",
+      "frame": "image/en/calendar/31-endless-quest.bin",
+      "sha256": "37df4ab82291647a89bc945679b50d6b5c2e10ffd064cbe43d9877b6faee9a8d",
+      "crc32": 1365981261,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "31-endless-quest",
+      "caption": "The road is long. I search on."
+    },
+    {
+      "title": "Walking in the rain",
+      "path": "image/en/fullscreen/32-rainy-riverside.png",
+      "frame": "image/en/fullscreen/32-rainy-riverside.bin",
+      "sha256": "7ccc3c1b128a5b9d7d758e60c6d3503b5f76b88c6a3fd68d443c308d4ae7bb80",
+      "crc32": 4146701861,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "32-rainy-riverside",
+      "caption": "I walk on through the rain."
+    },
+    {
+      "title": "Walking in the rain",
+      "path": "image/en/calendar/32-rainy-riverside.png",
+      "frame": "image/en/calendar/32-rainy-riverside.bin",
+      "sha256": "2664cee30c6d9d079fd86ac129b7b1bfccd464282d7e0b12738a677de173eb1d",
+      "crc32": 2934554355,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "32-rainy-riverside",
+      "caption": "I walk on through the rain."
+    },
+    {
+      "title": "The sword at Loulan",
+      "path": "image/en/fullscreen/33-loulan-sword.png",
+      "frame": "image/en/fullscreen/33-loulan-sword.bin",
+      "sha256": "b2c7931d6e7adce9ba116c0861b5eb965c358d3adad8b8ab3ff8576b8c4ed2bd",
+      "crc32": 3628372402,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "33-loulan-sword",
+      "caption": "I offer my sword in service."
+    },
+    {
+      "title": "The sword at Loulan",
+      "path": "image/en/calendar/33-loulan-sword.png",
+      "frame": "image/en/calendar/33-loulan-sword.bin",
+      "sha256": "672d4a054f481b820368ee2bebe22d008cd30ee344b616a55e29c8bd552227f7",
+      "crc32": 345791656,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "33-loulan-sword",
+      "caption": "I offer my sword in service."
+    },
+    {
+      "title": "The celestial archer",
+      "path": "image/en/fullscreen/34-celestial-archer.png",
+      "frame": "image/en/fullscreen/34-celestial-archer.bin",
+      "sha256": "8d5f722d1ada537e2d483cb5f731c98fd41f4b14c229090eb9762fd94ea71fda",
+      "crc32": 2178586281,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "34-celestial-archer",
+      "caption": "My bow curves like the moon."
+    },
+    {
+      "title": "The celestial archer",
+      "path": "image/en/calendar/34-celestial-archer.png",
+      "frame": "image/en/calendar/34-celestial-archer.bin",
+      "sha256": "01b603e3460e7667239537ed4856b3250c6d2ddc96a15926adbb8c123b7b987d",
+      "crc32": 3025417732,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "34-celestial-archer",
+      "caption": "My bow curves like the moon."
+    },
+    {
+      "title": "Sword by lamplight",
+      "path": "image/en/fullscreen/35-lamplit-sword.png",
+      "frame": "image/en/fullscreen/35-lamplit-sword.bin",
+      "sha256": "f5cf3560451c62b8206380dc5c58c95984aa3570603a5b45a685277036b18060",
+      "crc32": 2870658259,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "35-lamplit-sword",
+      "caption": "By lamplight I study my sword."
+    },
+    {
+      "title": "Sword by lamplight",
+      "path": "image/en/calendar/35-lamplit-sword.png",
+      "frame": "image/en/calendar/35-lamplit-sword.bin",
+      "sha256": "4db910eba9a5a5f2b2e6c103fd79c7103d61e37f2525e8b9cce44a93289def01",
+      "crc32": 4236335319,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "35-lamplit-sword",
+      "caption": "By lamplight I study my sword."
+    },
+    {
+      "title": "The road ahead",
+      "path": "image/en/fullscreen/36-fearless-road.png",
+      "frame": "image/en/fullscreen/36-fearless-road.bin",
+      "sha256": "98fdd0249fe97cb3d7f57981490bc47ddb4ec32936875741897b3dbd9cb4a899",
+      "crc32": 1628668734,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "36-fearless-road",
+      "caption": "Friends await on the road."
+    },
+    {
+      "title": "The road ahead",
+      "path": "image/en/calendar/36-fearless-road.png",
+      "frame": "image/en/calendar/36-fearless-road.bin",
+      "sha256": "171921537410ced7991e16178cf47494d3d34a904c36318585f74e13e88d3116",
+      "crc32": 1825607527,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "36-fearless-road",
+      "caption": "Friends await on the road."
+    },
+    {
+      "title": "Spring in Chang'an",
+      "path": "image/en/fullscreen/37-spring-triumph.png",
+      "frame": "image/en/fullscreen/37-spring-triumph.bin",
+      "sha256": "6873d8cca859af7d7658a5c22007ec2d0f69d446a5d9bfb6c53811519f33d486",
+      "crc32": 3487280954,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "37-spring-triumph",
+      "caption": "I see the city's blooms today."
+    },
+    {
+      "title": "Spring in Chang'an",
+      "path": "image/en/calendar/37-spring-triumph.png",
+      "frame": "image/en/calendar/37-spring-triumph.bin",
+      "sha256": "09b7f6a80c0c1f2e0ae813a442e5cb188d07b7a7b5ce5927d40cf951767420f9",
+      "crc32": 2798593214,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "37-spring-triumph",
+      "caption": "I see the city's blooms today."
+    },
+    {
+      "title": "Gold in the sand",
+      "path": "image/en/fullscreen/38-golden-sands.png",
+      "frame": "image/en/fullscreen/38-golden-sands.bin",
+      "sha256": "3b3f7ccca00b649e9c5e73d488b2c0ce82b0ac4e995d684c6036be41bef4a866",
+      "crc32": 2152282761,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "38-golden-sands",
+      "caption": "When sand is gone, gold stays."
+    },
+    {
+      "title": "Gold in the sand",
+      "path": "image/en/calendar/38-golden-sands.png",
+      "frame": "image/en/calendar/38-golden-sands.bin",
+      "sha256": "3d606c8579796b2322c28360a444d3902574c2e8d11ba9540614ff41f3132a09",
+      "crc32": 1979067367,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "38-golden-sands",
+      "caption": "When sand is gone, gold stays."
+    },
+    {
+      "title": "High ambitions",
+      "path": "image/en/fullscreen/39-lofty-ambition.png",
+      "frame": "image/en/fullscreen/39-lofty-ambition.bin",
+      "sha256": "126378b7a11cdf08fcf5511fbd764da130a4943376b90f9d999284ab21b4b4fa",
+      "crc32": 2795620016,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "39-lofty-ambition",
+      "caption": "I was born for greater things."
+    },
+    {
+      "title": "High ambitions",
+      "path": "image/en/calendar/39-lofty-ambition.png",
+      "frame": "image/en/calendar/39-lofty-ambition.bin",
+      "sha256": "2fb1a93d3478b3a1e30b490bae33f63192bb7d57fdbd08ace31ad5d612deea6b",
+      "crc32": 3501703937,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "39-lofty-ambition",
+      "caption": "I was born for greater things."
+    },
+    {
+      "title": "Poetry and wine",
+      "path": "image/en/fullscreen/40-poetry-and-wine.png",
+      "frame": "image/en/fullscreen/40-poetry-and-wine.bin",
+      "sha256": "de5c4f6cd5b78ca19894052f5dd245d892540bd439903b2cf7cd65d81df31744",
+      "crc32": 1730579089,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "40-poetry-and-wine",
+      "caption": "Brew new tea over fresh fire."
+    },
+    {
+      "title": "Poetry and wine",
+      "path": "image/en/calendar/40-poetry-and-wine.png",
+      "frame": "image/en/calendar/40-poetry-and-wine.bin",
+      "sha256": "eb33351be0e0470eaf082cb14469bf8f1b0d8c35546c4de1a8baa22bfd351e8a",
+      "crc32": 2319129284,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "40-poetry-and-wine",
+      "caption": "Brew new tea over fresh fire."
+    },
+    {
+      "title": "A scholar's journey",
+      "path": "image/en/fullscreen/41-promising-journey.png",
+      "frame": "image/en/fullscreen/41-promising-journey.bin",
+      "sha256": "93f9f79ccc59d3bfdcc101ff608cea483a2c47731a3c89a094e22b47727a1b6e",
+      "crc32": 1680511693,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "41-promising-journey",
+      "caption": "With book and sword, I go."
+    },
+    {
+      "title": "A scholar's journey",
+      "path": "image/en/calendar/41-promising-journey.png",
+      "frame": "image/en/calendar/41-promising-journey.bin",
+      "sha256": "c2bfe0202eb89c95cf89f83891165cc699e2e97fe8d9d4cbdd1e24d0a12c9779",
+      "crc32": 3363335954,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "41-promising-journey",
+      "caption": "With book and sword, I go."
+    },
+    {
+      "title": "A loyal heart",
+      "path": "image/en/fullscreen/42-patriotic-heart.png",
+      "frame": "image/en/fullscreen/42-patriotic-heart.bin",
+      "sha256": "e736fb98a9ef4c159f4d8b6932a1c40fce12e667db71c9e4e44ae0cac54200f2",
+      "crc32": 3042642748,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "42-patriotic-heart",
+      "caption": "I live to serve my country."
+    },
+    {
+      "title": "A loyal heart",
+      "path": "image/en/calendar/42-patriotic-heart.png",
+      "frame": "image/en/calendar/42-patriotic-heart.bin",
+      "sha256": "8c57622aeff0da66c34215dc26684dadd9abda5a01ed9334fc0e93c2e3bb0e06",
+      "crc32": 1653889556,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "42-patriotic-heart",
+      "caption": "I live to serve my country."
+    },
+    {
+      "title": "Youthful spirit",
+      "path": "image/en/fullscreen/43-youthful-spirit.png",
+      "frame": "image/en/fullscreen/43-youthful-spirit.bin",
+      "sha256": "1ba5d2b2c0a0ccad089022c2732ad3ee705aff80fcda1bf487ccb5cf21c3e0ab",
+      "crc32": 1375651977,
+      "layout": "fullscreen",
+      "width": 250,
+      "height": 122,
+      "pair": "43-youthful-spirit",
+      "caption": "My courage will have its day."
+    },
+    {
+      "title": "Youthful spirit",
+      "path": "image/en/calendar/43-youthful-spirit.png",
+      "frame": "image/en/calendar/43-youthful-spirit.bin",
+      "sha256": "0125ef9ef2aa503b28883c01289360977f1aeb7762929586bf06318a83ff83dd",
+      "crc32": 592051389,
+      "layout": "calendar",
+      "width": 174,
+      "height": 122,
+      "pair": "43-youthful-spirit",
+      "caption": "My courage will have its day."
     }
   ]
 }

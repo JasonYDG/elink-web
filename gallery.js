@@ -38,7 +38,7 @@ function initGallery(items){
     galleryItems=items;
     for(const item of items){
         galleryByPath.set(item.path,item);
-        if(item.english?.path)galleryByPath.set(item.english.path,item);
+        if(item.english?.previous_path)galleryByPath.set(item.english.previous_path,item);
     }
     renderGalleryCards();
     $("gallery-fullscreen").onclick=()=>chooseGallery("fullscreen");$("gallery-calendar").onclick=()=>chooseGallery("calendar");
@@ -86,7 +86,8 @@ function renderSelection(){
     if(calendarArtwork(id))$("photo-x").value=0;
     if(!id){previewKey="";previewLoad++;previewImage=null;previewDate=null;return;}
     const classic=usesClassicCalendar(selected()?.state);
-    const zone=selected()?.settings?.clock_timezone||selected()?.state?.clock_timezone||"local",day=new Intl.DateTimeFormat("en-CA",{timeZone:zone==="local"?undefined:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),key=[id,row?.sha256,zone,day,ELinkI18n.language,classic].join("|");
+    if(photo&&ELinkI18n.language==="en"&&$("calendar-zone").value==="custom"&&!$("calendar-zone-custom").validity.valid){previewLoad++;previewKey="";previewDate=null;paintPhoto();return;}
+    const zone=photo&&ELinkI18n.language==="en"?calendarZone():selected()?.settings?.clock_timezone||selected()?.state?.clock_timezone||"local",day=new Intl.DateTimeFormat("en-CA",{timeZone:zone==="local"?undefined:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),key=[id,row?.sha256,zone,day,ELinkI18n.language,classic].join("|");
     if(key===previewKey){paintPhoto();return;}previewKey=key;previewImage=null;previewDate=null;paintPhoto();
     const position=photoPositions[id];$("photo-x").value=calendarArtwork(id)?0:Number.isInteger(position)&&position>=0?Math.min(position,76):38;
     const seq=++previewLoad,src=resource("/api/templates/"+encodeURIComponent(id)+"/preview.png"),im=new Image(),date=new Image();
@@ -161,7 +162,7 @@ function albumMinutes(){
 }
 function albumPayload(){
     if(!albumSelection.length)throw Error(ui("请选择图库图片"));
-    return {...(pageAction()==="photo_calendar"?{calendar_language:ELinkI18n.language}:{}),mode:pageAction()==="photo_calendar"?"calendar":"image",auto_rotate:$("album-auto").checked,interval_minutes:albumMinutes(),items:albumSelection.map(id=>({template_id:id,photo_x:calendarArtwork(id)?0:Math.min(photoPositions[id]??38,76)}))};
+    return {...(pageAction()==="photo_calendar"?{calendar_language:ELinkI18n.language,...calendarZonePayload()}:{}),mode:pageAction()==="photo_calendar"?"calendar":"image",auto_rotate:$("album-auto").checked,interval_minutes:albumMinutes(),items:albumSelection.map(id=>({template_id:id,photo_x:calendarArtwork(id)?0:Math.min(photoPositions[id]??38,76)}))};
 }
 async function replaceAlbumImage(){
     const id=$("publish-template").value,index=albumDraftSlot,old=albumSelection[index];
