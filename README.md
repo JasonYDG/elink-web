@@ -1,4 +1,8 @@
-# ELINK Web 1.1.42
+# ELINK Web 1.1.43
+
+Firmware **1.5.40** shares Terminus Bold across English labels and WenQuanYi Bitmap Song across Chinese labels. The monthly calendar and photo calendar share the same red day glyphs. The black month heading has an 18-pixel cap height, the week has a 14-pixel cap height, and highlighting preserves the date baseline. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.43)
+
+## Web 1.1.42
 
 The photo calendar now opens the image picker when no photo is selected. After selecting an image, use **Enable photo calendar** in either console language. Firmware **1.5.39** remains the online update. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.42)
 

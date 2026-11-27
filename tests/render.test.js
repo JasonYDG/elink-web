@@ -10,7 +10,7 @@ function harness(changeResponse){
         const ctx={fillStyle:"black",fillRect(x,y,w,h){pixels??=new Uint8ClampedArray(c.width*c.height*4);const color=colors[this.fillStyle];assert.ok(color);for(let yy=Math.max(0,y);yy<Math.min(c.height,y+h);yy++)for(let xx=Math.max(0,x);xx<Math.min(c.width,x+w);xx++)pixels.set(color,(yy*c.width+xx)*4);},getImageData(){return {data:pixels};},putImageData(im){pixels=im.data.slice();},drawImage(im){pixels=im.data.slice();},fillText(){throw Error("Browser text must not be used");},measureText(){throw Error("Browser text must not be measured");}};
         c.getContext=()=>ctx;c.toDataURL=()=>"data:image/png;base64,"+Buffer.from(pixels).toString("base64");return c;
     }
-    const context=localeContext({ELinkProtocol:P,Uint8Array,Uint8ClampedArray,DataView,ImageData:class{constructor(data){this.data=data;}},Image:class{set src(value){this.data=Uint8ClampedArray.from(Buffer.from(value.split(",")[1],"base64"));this.naturalWidth=this.width=250;this.naturalHeight=this.height=122;queueMicrotask(()=>this.onload());}},document:{createElement:canvas},fetch:async url=>{requests.push(url);const file=path.join(root,url.split("?")[0]),data=fs.readFileSync(file),response={ok:true,json:async()=>JSON.parse(data),arrayBuffer:async()=>Uint8Array.from(data).buffer};return changeResponse?.(url,response,requests)||response;}});
+    const context=localeContext({ELinkProtocol:P,Blob,Response,DecompressionStream,Uint8Array,Uint8ClampedArray,DataView,ImageData:class{constructor(data){this.data=data;}},Image:class{set src(value){this.data=Uint8ClampedArray.from(Buffer.from(value.split(",")[1],"base64"));this.naturalWidth=this.width=250;this.naturalHeight=this.height=122;queueMicrotask(()=>this.onload());}},document:{createElement:canvas},fetch:async url=>{requests.push(url);const file=path.join(root,url.split("?")[0]),data=fs.readFileSync(file),response={ok:true,json:async()=>JSON.parse(data),arrayBuffer:async()=>Uint8Array.from(data).buffer};return changeResponse?.(url,response,requests)||response;}});
     return {renderer:vm.runInContext(source+"\nELinkRenderer;",context),requests};
 }
 
@@ -36,7 +36,7 @@ test("battery refresh changes only its reserved rectangle and uses the fixed 12p
     assert.equal(after.frame,direct.frame);const a=P.pixels(P.decode64(before.frame)),b=P.pixels(P.decode64(after.frame));for(let y=0;y<122;y++)for(let x=0;x<250;x++)if(x<176||y<8||y>=23){const offset=(y*250+x)*4;assert.deepEqual(a.subarray(offset,offset+4),b.subarray(offset,offset+4));}
     for(const percent of [null,100]){const pixels=P.pixels(P.decode64((await renderer.render(item.spec,percent)).frame)),ys=[];
         for(let y=8;y<23;y++)for(let x=218;x<250;x++)if(pixels[(y*250+x)*4]===0)ys.push(y);
-        assert.deepEqual([Math.min(...ys),Math.max(...ys)],[10,20],"Label ink must share the battery body's top and bottom");}
+        assert.deepEqual([Math.min(...ys),Math.max(...ys)],[11,20],"Ten native digit rows align with the bottom of the battery");}
 });
 
 test("fonts are cached across concurrent requests and failed loads can be retried",async()=>{
@@ -73,7 +73,7 @@ test("large red reminders use fixed32px bitmap rows without shrink or cropping",
     const {renderer}=harness();const spec={kind:"notice",large_red:true,title:"测试",body:"按时喝水休息记得按时吃药"};
     const r=await renderer.render(spec,100),pixels=P.pixels(P.decode64(r.frame));let count=0;
     for(let y=0;y<122;y++)for(let x=0;x<250;x++)if(pixels[(y*250+x)*4]===190){count++;assert.ok(y>=40&&y<110&&x>=8&&x<242);}
-    assert.ok(count>1000);const expected=await renderer.font(32);assert.ok(expected.glyphs.size>1000);
+    assert.equal(count,760);const expected=await renderer.font(32);assert.ok(expected.glyphs.size>1000);
     await assert.rejects(renderer.render({...spec,body:spec.body+"哦"}),/12字/);
     await assert.rejects(renderer.render({...spec,body:"一二三四五六七\n八"}),/每行/);
     const meta=await renderer.metadata("喝水",{led_blink:true,large_red:true});assert.equal(meta[2],1);assert.equal(meta[156],165);assert.equal(P.view(meta).getUint32(152,true),P.crc32(meta.subarray(0,152)));
@@ -93,5 +93,14 @@ test("English photo sidebar matches native firmware pixels on leap, solar-term a
         const frame=await renderer.dateColumn("local",new Date(year,month-1,date,12),"en",true);
         const hash=crypto.createHash("sha256").update(frame.subarray(0,1216)).update(frame.subarray(4000,5216)).digest("hex");
         assert.equal(hash,expected,day);
+    }
+});
+
+test("both new photo sidebars match the installed 1.5.40 firmware at native resolution",async()=>{
+    const {renderer}=harness(),samples=require("./native-calendar-sidebars.json");
+    for(const [sample,expected] of Object.entries(samples)){
+        const [language,date]=sample.split(" ");
+        const frame=await renderer.dateColumn("local",new Date(date+"T12:00:00"),language,false,true);
+        assert.equal(crypto.createHash("sha256").update(frame.subarray(0,1216)).update(frame.subarray(4000,5216)).digest("hex"),expected,sample);
     }
 });

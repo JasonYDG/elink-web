@@ -8,8 +8,8 @@ function node(tag="div") {return {tag,children:[],dataset:{},hidden:false,value:
 test("upgrade notice compares the read firmware to the actual online OTA target",()=>{
     const ota=html.match(/id="ota-online"[^>]*data-package="([^"]+)"[^>]*data-version="([^"]+)"/);assert.ok(ota);
     const pack=JSON.parse(fs.readFileSync(path.join(root,ota[1]),"utf8"));assert.equal(ota[2],pack.version);assert.equal(config.firmware_versions[pack.firmware_id],pack.version);
-    const c={$:()=>({dataset:{version:ota[2]}}),firmwareVersions:{...config.firmware_versions,future:"1.5.40"}};localeContext(c);vm.runInContext(line("firmwareUpgrade"),c);
-    for(const id of ["feacec0e","9c096ccc","b826f754","9ee31968","ac45dbde","5e6aa405","f9a128cd","16472064","5a4fe0a1","fcbc43cc","d920c87b","d31cd380","cd7f3e0e","a8832072"])assert.match(c.firmwareUpgrade({protocol:1,firmware_id:id}),/旧固件.*1\.5\.39/);
+    const c={$:()=>({dataset:{version:ota[2]}}),firmwareVersions:{...config.firmware_versions,future:"1.5.41"}};localeContext(c);vm.runInContext(line("firmwareUpgrade"),c);
+    for(const id of ["feacec0e","9c096ccc","b826f754","9ee31968","ac45dbde","5e6aa405","f9a128cd","16472064","5a4fe0a1","fcbc43cc","d920c87b","d31cd380","cd7f3e0e","a8832072","1478bc3e"])assert.match(c.firmwareUpgrade({protocol:1,firmware_id:id}),/旧固件.*1\.5\.40/);
     for(const s of [{protocol:1,firmware_id:pack.firmware_id},{protocol:1,firmware_id:"future"},{protocol:1,firmware_id:"unknown"},{protocol:1,firmware_id:"9c096ccc",capabilities_stale:true},{}])assert.equal(c.firmwareUpgrade(s),"");
 });
 
@@ -43,14 +43,14 @@ test("calendar selector previews all four firmware layouts through the normal pa
         theme.value=layout.theme;color.value=layout.red?"red":"black";c.largeDatePreview();
         assert.equal(c.pageAction(),key);assert.equal(field.hidden,false);assert.equal(image.hidden,false);
         assert.equal(protocol.largeDateMode(layout.mode),layout);
-        assert.equal(image.src,layout.preview);assert.ok(fs.existsSync(path.join(root,image.src)));
+        assert.equal(image.src,layout.preview.replace("-1.5.31","").replace(".png","-1.5.40.png"));assert.ok(fs.existsSync(path.join(root,image.src)));
     }
     for(const key of ["calendar","photo_calendar"]){
         theme.value=key;c.largeDatePreview();assert.equal(image.hidden,false);assert.ok(fs.existsSync(path.join(root,image.src)));assert.equal(field.hidden,true);assert.equal(c.pageAction(),key);
     }
     vm.runInContext('ELinkI18n.select("en")',c);
     theme.value="calendar";state.calendar_en=true;state.compact_english_calendar=true;
-    for(const [id,preview] of [[undefined,"page-calendar-en-1.5.39.png"],["1478bc3e","page-calendar-en-1.5.39.png"],["a8832072","page-calendar-en-basic.png?v=1.5.38"],["cd7f3e0e","page-calendar-en-1.5.37.png"]]){
+    for(const [id,preview] of [[undefined,"page-calendar-en-1.5.40.png"],["9eec94a2","page-calendar-en-1.5.40.png"],["1478bc3e","page-calendar-en-1.5.39.png"],["a8832072","page-calendar-en-basic.png?v=1.5.38"],["cd7f3e0e","page-calendar-en-1.5.37.png"]]){
         state.firmware_id=id;c.largeDatePreview();
         assert.equal(image.src,preview);assert.equal(thumb.src,preview);
         assert.ok(fs.existsSync(path.join(root,preview.split("?")[0])));

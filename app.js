@@ -47,7 +47,7 @@ function initCalendarZones(){
 function updateClockPreview(){
     const zone=$("clock-timezone").value||"local",english=ELinkProtocol.englishClock(zone,ELinkI18n.language);
     $("clock-page-summary").textContent=ui(english?"AM / PM · 星期 · 西方节日":"AM / PM · 农历 · 节气");
-    const image=$("clock-page-preview"),src=english?"page-clock-en.png":"page-clock.png";
+    const image=$("clock-page-preview"),src=panelPreview(english?"page-clock-en.png":"page-clock.png",selected()?.state);
     if(image.getAttribute("src")!==src)image.src=src;
     const hint=$("clock-zone-hint");
     hint.hidden=!english;
@@ -86,9 +86,12 @@ function transferTiming(r){return Number.isFinite(r?.transfer_seconds)?ui("传�
 function modeLabel(s){const layout=ELinkProtocol.largeDateMode(s.display_mode);return s.busy?ui("正在刷新"):s.display_mode===0?(!s.time_initialized?ui("画面待确认"):s.bold_clock?ui("新版时钟"):ui("旧版时钟")):layout?ui("大字日历 · {0}", ELinkI18n.diagnostic(layout.title)):({1:ui("正在接收图片"),2:ui("图片 / 任务提醒"),3:ui("整月月历"),17:ui("英文月历"),18:ui("英文图片日历"),19:ui("英文离线图片日历"),4:ui("默认界面"),5:ui("今日任务汇总"),6:ui("图片日历"),7:ui("离线图片图库"),8:ui("离线图片日历"),33:ui("正在接收 API 推送"),34:ui("API 推送")}[s.display_mode]||ui("待读取"));}
 function pageAction(){const page=document.querySelector('[name="page"]:checked').value;if(page!=="calendar")return page;const theme=$("calendar-theme").value;return Object.hasOwn(ELinkProtocol.largeDates,theme)&&$("date-color").value==="red"?theme+"_red":theme;}
 function usesClassicCalendar(s){return !!s?.calendar_en&&!s.compact_english_calendar;}
+function nativeCalendarType(s){return !s?.firmware_id||firmwareVersions[s.firmware_id]==="1.5.40";}
+function panelPreview(path,s){return nativeCalendarType(s)?path.replace("-1.5.31","").replace(".png","-1.5.40.png"):path;}
 function monthlyPreview(s){
-    if(ELinkI18n.language!=="en")return "page-calendar.png";
-    if(!s?.firmware_id||firmwareVersions[s.firmware_id]==="1.5.39")return "page-calendar-en-1.5.39.png";
+    if(ELinkI18n.language!=="en")return panelPreview("page-calendar.png",s);
+    if(nativeCalendarType(s))return "page-calendar-en-1.5.40.png";
+    if(firmwareVersions[s?.firmware_id]==="1.5.39")return "page-calendar-en-1.5.39.png";
     if(firmwareVersions[s?.firmware_id]==="1.5.37")return "page-calendar-en-1.5.37.png";
     if(usesClassicCalendar(s))return "page-calendar-en.png";
     return "page-calendar-en-basic.png?v=1.5.38";
@@ -102,9 +105,9 @@ function largeDatePreview(){
     const thumb=document.querySelector('.page-choices input[value="calendar"] ~ img');
     if(thumb.getAttribute("src")!==monthly)thumb.src=monthly;
     const compact=ELinkI18n.language==="en"&&!usesClassicCalendar(s);
-    if(photo){image.src=compact?"page-photo-calendar-en-basic.png":ELinkI18n.language==="en"?"page-photo-calendar-en.png":"page-photo-calendar.png";image.alt=ui("图片日历");}
+    if(photo){image.src=compact&&nativeCalendarType(s)?"page-photo-calendar-en-1.5.40.png":compact?"page-photo-calendar-en-basic.png":ELinkI18n.language==="en"?"page-photo-calendar-en.png":panelPreview("page-photo-calendar.png",s);image.alt=ui("图片日历");}
     if(month){image.src=monthly;image.alt=ui("设备月历");}
-    if(choice){image.src=choice.preview;image.alt=ui("大字日历 {0}", ELinkI18n.diagnostic(choice.title));}
+    if(choice){image.src=panelPreview(choice.preview,s);image.alt=ui("大字日历 {0}", ELinkI18n.diagnostic(choice.title));}
 }
 function pageControls(){
     restoreDeviceAlbum();
