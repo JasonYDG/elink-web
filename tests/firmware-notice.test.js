@@ -7,7 +7,7 @@ function node(tag="div") {return {tag,children:[],dataset:{},hidden:false,value:
 
 test("the current firmware is available in the manual OTA panel",()=>{
     const button=html.match(/<button id="ota-online"[^>]*>/)[0];
-    assert.match(button,/data-package="firmware\/elink-bwr-1\.5\.43\.elink-update\.json" data-version="1\.5\.43"/);
+    assert.match(button,/data-package="firmware\/elink-bwr-1\.5\.45\.elink-update\.json" data-version="1\.5\.45"/);
     assert.doesNotMatch(button,/\bhidden\b|\bdisabled\b/);
     assert.doesNotMatch(source,/firmware-notice|firmwareNotice/);
 });
@@ -33,14 +33,15 @@ test("calendar selector previews all four firmware layouts through the normal pa
         theme.value=layout.theme;color.value=layout.red?"red":"black";c.largeDatePreview();
         assert.equal(c.pageAction(),key);assert.equal(field.hidden,false);assert.equal(image.hidden,false);
         assert.equal(protocol.largeDateMode(layout.mode),layout);
-        assert.equal(image.src,layout.preview.replace("-1.5.31","").replace(".png","-1.5.40.png"));assert.ok(fs.existsSync(path.join(root,image.src)));
+        const suffix=layout.preview==="page-large-b-red.png"?"-1.5.45.png":"-1.5.40.png";
+        assert.equal(image.src,layout.preview.replace("-1.5.31","").replace(".png",suffix));assert.ok(fs.existsSync(path.join(root,image.src)));
     }
     for(const key of ["calendar","photo_calendar"]){
         theme.value=key;c.largeDatePreview();assert.equal(image.hidden,false);assert.ok(fs.existsSync(path.join(root,image.src)));assert.equal(field.hidden,true);assert.equal(c.pageAction(),key);
     }
     vm.runInContext('ELinkI18n.select("en")',c);
     theme.value="calendar";state.calendar_en=true;state.compact_english_calendar=true;
-    for(const [id,preview] of [[undefined,"page-calendar-en-1.5.40.png"],["9eec94a2","page-calendar-en-1.5.40.png"],["1478bc3e","page-calendar-en-1.5.39.png"],["a8832072","page-calendar-en-basic.png?v=1.5.38"],["cd7f3e0e","page-calendar-en-1.5.37.png"]]){
+    for(const [id,preview] of [[undefined,"page-calendar-en-1.5.45.png"],["8e31d783","page-calendar-en-1.5.45.png"],["9eec94a2","page-calendar-en-1.5.40.png"],["1478bc3e","page-calendar-en-1.5.39.png"],["a8832072","page-calendar-en-basic.png?v=1.5.38"],["cd7f3e0e","page-calendar-en-1.5.37.png"]]){
         state.firmware_id=id;c.largeDatePreview();
         assert.equal(image.src,preview);assert.equal(thumb.src,preview);
         assert.ok(fs.existsSync(path.join(root,preview.split("?")[0])));

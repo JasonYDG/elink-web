@@ -11,6 +11,10 @@ const source = ["messages-en.js", "i18n.js"]
 module.exports = function localeContext(globals, language = "zh-CN") {
     const context = vm.createContext(globals);
     vm.runInContext(source, context);
+    // Route mocked device I/O through the same firmware selector as the console.
+    if (globals.ELinkRenderer) globals.ELinkFontRenderer ??= globals.ELinkRenderer;
+    const fonts = fs.readFileSync(path.join(__dirname, "..", "render-1.5.45.js"), "utf8");
+    vm.runInContext(fonts.slice(fonts.indexOf("function usesNewPanelFonts(")), context);
     vm.runInContext("ELinkI18n.select(" + JSON.stringify(language) + ")", context);
     return context;
 };
