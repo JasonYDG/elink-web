@@ -100,6 +100,7 @@ const ELinkLocal = (() => {
     }
     function snapshot(t){return {template_id:t.id,...ELinkSnapshot(t)};}
     function activeArtwork(){return configuration.gallery.flatMap(item=>item.english?.path?[item,{...item,...item.english}]:[item]);}
+    function nativeReminderList(state){return (configuration.native_reminder_list_firmware||[]).includes(state?.firmware_id);}
     function reminderDisplay(state){return (configuration.reminder_display_firmware||[]).includes(state?.firmware_id);}
     function galleryEntries(){return [...activeArtwork(),...configuration.retired_gallery||[],...configuration.legacy_gallery||[]];}
     function imageLayout(t,layout){const kind=JSON.parse(t.spec).builtin_layout;if(kind&&kind!==layout)throw Error(layout==="calendar"?"请选用日历专用图，避免裁切全屏图":"此图为日历专用，请选择全屏版或切换图片日历");}
@@ -175,7 +176,7 @@ const ELinkLocal = (() => {
         const t=db.transaction("workspace","readwrite");t.objectStore("workspace").put(copy(data),"before-import");t.objectStore("workspace").put(next,"current");await new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error);});data=next;trim();await persist();
     }
     async function api(path,body){
-        await ready;if(path==="/api/preview")return ELinkRenderer.render(body.spec);
+        await ready;if(path==="/api/preview")return (body.spec.kind==="reminder"?rendererForFirmware(body):ELinkRenderer).render(body.spec);
         if(path==="/api/ota/validate"){const {raw,...meta}=await ELinkOTA.validate(body.package);return meta;}
         if(!body){
             if(!owner){const snapshot=await read();if(!owner)data=snapshot||empty();}
@@ -235,7 +236,7 @@ const ELinkLocal = (() => {
         for(const address of addresses){const reason=P.reminderPageError(device(address).state);if(reason)throw Error(ui(reason));}
         if(config.led_minutes!==undefined){
             if(addresses.some(address=>!reminderDisplay(device(address).state)))throw Error(ui("此屏幕的固件不支持红底白字提醒。"));
-            await ELinkRenderer.reminderPackage(title,body,b.due,config);
+            for(const renderer of new Set(addresses.map(address=>rendererForFirmware(device(address).state))))await renderer.reminderPackage(title,body,b.due,config);
         }else if(config.large_red)P.reminderLines(title,body);
         let old;if(b.id){old=reminder(b.id);if(addresses.length!==1||addresses[0]!==old.address||!["pending","armed","needs_sync","displayed"].includes(old.status)||(old.job_id&&active.includes(job(old.job_id).status)))throw Error("请先等待日程任务完成");}
         for(const address of addresses){device(address);if(data.reminders.filter(r=>r.address===address&&r.id!==b.id&&!["completed","cancelled"].includes(r.status)).length>=7)throw Error("每台屏幕最多 7 项日程");}
@@ -273,7 +274,7 @@ const ELinkLocal = (() => {
     async function dispatch(){
         for(const r of data.reminders.filter(r=>r.status==="pending"&&!P.isApiMode(device(r.address).state?.display_mode)&&!busy(r.address))){
             const source=copy(r),options=JSON.parse(source.options),date=new Date(source.due*1000);
-            const rendered=options.led_minutes!==undefined?await ELinkRenderer.reminderPackage(source.title,source.body,source.due,options):await ELinkRenderer.render({kind:"notice",large_red:!!options.large_red,title:source.title,body:source.body||source.title,footer:date.toLocaleString(ELinkI18n.language),red:true});
+            const rendered=options.led_minutes!==undefined?await rendererForFirmware(device(r.address).state).reminderPackage(source.title,source.body,source.due,options):await ELinkRenderer.render({kind:"notice",large_red:!!options.large_red,title:source.title,body:source.body||source.title,footer:date.toLocaleString(ELinkI18n.language),red:true});
             if(!data.reminders.includes(r)||r.status!=="pending"||r.token!==source.token||P.isApiMode(device(r.address).state?.display_mode)||busy(r.address))continue;
             const j=enqueue(r.address,"reminder",{reminder_id:r.id,operation:"install",token:r.token,previous_token:r.previous_token,due:r.due,title:r.title,options:JSON.parse(r.options),...rendered});r.status="dispatched";r.job_id=j.id;await persist();
         }
@@ -292,5 +293,5 @@ const ELinkLocal = (() => {
     }
     function stopPlans(address){for(const p of data.plans)if(p.address===address)p.enabled=false;}
     window.addEventListener("pagehide",()=>releaseOwner?.());
-    return {ready,api,resource,backup,previousBackup,importBackup,validateImport,assertOwner,withOwner,isOwner:()=>owner&&!yielding,tick,updateJob,updateState,saveSettings,reconcile,stopPlans,device,job,summary,persist,albumMatches,albumFrame,restoreAlbum,reminderDisplay};
+    return {ready,api,resource,backup,previousBackup,importBackup,validateImport,assertOwner,withOwner,isOwner:()=>owner&&!yielding,tick,updateJob,updateState,saveSettings,reconcile,stopPlans,device,job,summary,persist,albumMatches,albumFrame,restoreAlbum,reminderDisplay,nativeReminderList};
 })();

@@ -205,6 +205,11 @@ const ELinkRenderer = (() => {
             stamp(ctx,cell,x,y+index*(size+gap),"white",bold&&lines.length===1&&size>=48?2:1);
         }
     }
+    async function listLines(title,limit){
+        const lines=await wrapReminder(title,16,168);
+        if(lines.length>limit)lines[limit-1]=await ellipsizeReminder(lines[limit-1],16,168);
+        return lines.slice(0,limit);
+    }
     async function reminderList(ctx,items,percent,date){
         await reminderHeader(ctx,percent,date,false);
         if(!items.length){
@@ -212,19 +217,16 @@ const ELinkRenderer = (() => {
             stamp(ctx,empty,Math.floor((250-empty.width)/2),67,"black");
             return;
         }
-        let y=33,shown=0;
-        for(const [index,item] of items.entries()){
-            const size=12,limit=index===0?2:1,maxWidth=168;
-            const lines=await wrapReminder(item.title,size,maxWidth);
-            const visible=lines.slice(0,limit),height=Math.max(1,visible.length);
-            if(y>102)break;
-            if(lines.length>limit)visible[limit-1]=await ellipsizeReminder(visible[limit-1],size,maxWidth);
-            for(const [row,line] of visible.entries())if(line)
-                stamp(ctx,await mask(line,size),8,y+row*size,"black",index===0?2:1,1);
+        let y=31;
+        const shown=Math.min(5,items.length);
+        for(const [index,item] of items.slice(0,shown).entries()){
+            const lines=await listLines(item.title,index===0&&shown<5?2:1);
             const [month,day]=item.date.split("/").map(Number);
-            stamp(ctx,await mask(`${month}月${day}号`,12),184,y,"black");
-            y+=height*size+6;
-            shown++;
+            stamp(ctx,await mask(`${month}月${day}号`,12),184,y+2,"black");
+            for(const line of lines){
+                stamp(ctx,await mask(line,16),8,y,"black");
+                y+=18;
+            }
         }
         if(shown<items.length)stamp(ctx,await mask(`另有${items.length-shown}项`,12),96,8,"black");
     }
@@ -382,5 +384,26 @@ const ELinkRenderer = (() => {
         const name=terms[index],countdown=days?days+"天后":"今日",width=Array.from(countdown,ch=>glyphs[12][ch].width).reduce((a,b)=>a+b,0),termWidth=panel?32:36,x=212-Math.floor((termWidth+width)/2);await draw(name,18,101,x,"#be0000");await draw(countdown,12,106,x+termWidth);
         return P.quantize(ctx.getImageData(0,0,250,122).data).frame;
     }
-    return {render,png,metadata,reminderSpec,reminderPackage,noticeBattery,font,dateColumn};
+    async function nativeListRecord(title,frame,metadata){
+        // The alert card is black/white above y=28 and red/white below.
+        // Its black plane fully determines these visible red-plane pixels.
+        const wire=frame.slice(),red=wire.subarray(4000);
+        for(let i=0;i<1008;i++){
+            const row=i%16,mask=row<3?0:row===3?15:row===15?192:255;
+            if((red[i]&(row===15?192:255))!==((~wire[i])&mask))
+                throw Error("提醒版式与屏幕像素格式不匹配");
+        }
+        red.fill(0,0,1008);
+        const compact=await listLines(title,1),expanded=await listLines(title,2);
+        for(const [row,line] of [compact[0],...expanded].entries()){
+            const m=await mask(line||"",16);
+            for(let y=0;y<16;y++)for(let x=0;x<m.width;x++)if(m.bits[y*m.width+x])
+                red[row*336+y*21+(x>>3)]|=128>>(x&7);
+        }
+        const meta=metadata.slice();
+        meta[0]=expanded.length>1?168:167;
+        P.view(meta).setUint32(152,P.crc32(meta.subarray(0,152)),true);
+        return {frame:wire,metadata:meta};
+    }
+    return {render,png,metadata,reminderSpec,reminderPackage,nativeListRecord,noticeBattery,font,dateColumn};
 })();

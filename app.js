@@ -86,11 +86,14 @@ function transferTiming(r){return Number.isFinite(r?.transfer_seconds)?ui("传�
 function modeLabel(s){const layout=ELinkProtocol.largeDateMode(s.display_mode);return s.busy?ui("正在刷新"):s.display_mode===0?(!s.time_initialized?ui("画面待确认"):s.bold_clock?ui("新版时钟"):ui("旧版时钟")):layout?ui("大字日历 · {0}", ELinkI18n.diagnostic(layout.title)):({1:ui("正在接收图片"),2:ui("图片 / 任务提醒"),3:ui("整月月历"),17:ui("英文月历"),18:ui("英文图片日历"),19:ui("英文离线图片日历"),4:ui("默认界面"),5:ui("今日任务汇总"),6:ui("图片日历"),7:ui("离线图片图库"),8:ui("离线图片日历"),33:ui("正在接收 API 推送"),34:ui("API 推送")}[s.display_mode]||ui("待读取"));}
 function pageAction(){const page=document.querySelector('[name="page"]:checked').value;if(page!=="calendar")return page;const theme=$("calendar-theme").value;return Object.hasOwn(ELinkProtocol.largeDates,theme)&&$("date-color").value==="red"?theme+"_red":theme;}
 function usesClassicCalendar(s){return !!s?.calendar_en&&!s.compact_english_calendar;}
-function nativeCalendarType(s){return !s?.firmware_id||["1.5.40","1.5.41","1.5.42","1.5.43"].includes(firmwareVersions[s.firmware_id]);}
-function panelPreview(path,s){return nativeCalendarType(s)?path.replace("-1.5.31","").replace(".png","-1.5.40.png"):path;}
+function nativeCalendarType(s){return !s?.firmware_id||["1.5.40","1.5.41","1.5.42","1.5.43","1.5.44","1.5.45"].includes(firmwareVersions[s.firmware_id]);}
+function panelPreview(path,s){
+    if(usesNewPanelFonts(s)&&/^page-(clock(-en)?|calendar(-en)?|photo-calendar(-en)?|large-b-red)\.png$/.test(path))
+        return path.replace(".png","-1.5.45.png");
+    return nativeCalendarType(s)?path.replace("-1.5.31","").replace(".png","-1.5.40.png"):path;}
 function monthlyPreview(s){
     if(ELinkI18n.language!=="en")return panelPreview("page-calendar.png",s);
-    if(nativeCalendarType(s))return "page-calendar-en-1.5.40.png";
+    if(nativeCalendarType(s))return panelPreview("page-calendar-en.png",s);
     if(firmwareVersions[s?.firmware_id]==="1.5.39")return "page-calendar-en-1.5.39.png";
     if(firmwareVersions[s?.firmware_id]==="1.5.37")return "page-calendar-en-1.5.37.png";
     if(usesClassicCalendar(s))return "page-calendar-en.png";
@@ -102,10 +105,13 @@ function largeDatePreview(){
     const month=theme==="calendar",photo=theme==="photo_calendar";
     image.hidden=!choice&&!month&&!photo;
     const s=selected()?.state,monthly=monthlyPreview(s);
+    const reminderPreview=$("reminder-page-preview");
+    const reminderImage=usesNewPanelFonts(s)?"page-reminders-1.5.45.png":firmwareVersions[s.firmware_id]==="1.5.44"?"page-reminders-1.5.44.png":"page-reminders.png";
+    if(reminderPreview&&reminderPreview.getAttribute("src")!==reminderImage)reminderPreview.src=reminderImage;
     const thumb=document.querySelector('.page-choices input[value="calendar"] ~ img');
     if(thumb.getAttribute("src")!==monthly)thumb.src=monthly;
     const compact=ELinkI18n.language==="en"&&!usesClassicCalendar(s);
-    if(photo){image.src=compact&&nativeCalendarType(s)?"page-photo-calendar-en-1.5.40.png":compact?"page-photo-calendar-en-basic.png":ELinkI18n.language==="en"?"page-photo-calendar-en.png":panelPreview("page-photo-calendar.png",s);image.alt=ui("图片日历");}
+    if(photo){image.src=compact&&nativeCalendarType(s)?panelPreview("page-photo-calendar-en.png",s):compact?"page-photo-calendar-en-basic.png":ELinkI18n.language==="en"?"page-photo-calendar-en.png":panelPreview("page-photo-calendar.png",s);image.alt=ui("图片日历");}
     if(month){image.src=monthly;image.alt=ui("设备月历");}
     if(choice){image.src=panelPreview(choice.preview,s);image.alt=ui("大字日历 {0}", ELinkI18n.diagnostic(choice.title));}
 }
@@ -335,7 +341,7 @@ async function reminderPreview(){
     const seq=++reminderPreviewSequence,due=new Date($("reminder-due").value).getTime()/1000;
     if(!Number.isFinite(due))return;
     const options=reminderOptions(due,true),title=$("reminder-title").value||ui("任务提醒");
-    const r=await api("/api/preview",{spec:ELinkRenderer.reminderSpec(title,$("reminder-body").value,due,ELinkProtocol.options(options))});
+    const r=await api("/api/preview",{firmware_id:state.devices.find(d=>d.address===document.querySelector('[name="reminder-device"]:checked')?.value)?.state?.firmware_id||selected()?.state?.firmware_id,spec:ELinkRenderer.reminderSpec(title,$("reminder-body").value,due,ELinkProtocol.options(options))});
     if(seq!==reminderPreviewSequence)return;
     $("reminder-preview").src="data:image/png;base64,"+r.png;$("reminder-preview").hidden=false;$("reminder-preview-empty").hidden=true;
 }

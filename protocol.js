@@ -83,7 +83,7 @@ const ELinkProtocol = (() => {
         return {slot:b[5],state:b[6],writing:!!(b[7]&1),last_slot:(b[7]>>4)-1,token:v.getUint32(8,true),due:v.getUint32(12,true),crc32:v.getUint32(16,true),received:v.getUint16(20,true),active_slot:b[22],clock_ready:!!b[23]};
     }
     function runtime(b){
-        if(b.length!==20||!starts(b,"ERM2")||b[4]>127||![1,5,15,60].includes(b[5])||b[6]>120||![165,166,255].includes(b[7]))throw Error("提醒运行策略返回无效");const v=view(b);
+        if(b.length!==20||!starts(b,"ERM2")||b[4]>127||![1,5,15,60].includes(b[5])||b[6]>120||![165,166,167,168,255].includes(b[7]))throw Error("提醒运行策略返回无效");const v=view(b);
         return {repeat_mask:b[4],check_minutes:b[5],duration_minutes:b[6],metadata_ready:b[7]!==255,next_due:v.getUint32(8,true),last_due:v.getUint32(12,true),utc_offset:v.getInt32(16,true)};
     }
     function settings(changes={}){
