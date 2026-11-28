@@ -135,7 +135,14 @@ function pageControls(){
     for(const input of document.querySelectorAll('[name="page"],.fleet input'))input.disabled=batching;
     connectionLocks();
 }
-function firmwareUpgrade(s){const version=firmwareVersions[s.firmware_id],latest=$("ota-online").dataset.version;if(s.protocol!==1||s.capabilities_stale||typeof version!=="string"||!latest)return "";const current=version.split(".").map(Number),target=latest.split(".").map(Number);for(let i=0;i<3;i++)if(current[i]!==target[i])return current[i]<target[i]?ui("旧固件 V{0}，建议先升级至 V{1} · 前往升级", version, latest):"";return "";}
+function firmwareUpgrade(s){
+    if(s.protocol===0)return ui("原厂固件需要先有线安装；后续蓝牙 OTA 须输入大写 UPDATE 确认。");
+    const version=firmwareVersions[s.firmware_id],latest=$("ota-online").dataset.version;
+    if(s.protocol!==1||typeof version!=="string"||!latest)return "";
+    const current=version.split(".").map(Number),target=latest.split(".").map(Number);
+    for(let i=0;i<3;i++)if(current[i]!==target[i])return current[i]<target[i]?ui("旧固件 V{0}，建议升级至 V{1}。开始蓝牙 OTA 时请输入大写 UPDATE。",version,latest):"";
+    return "";
+}
 function fleet(){
     const host=$("fleet"),cards=new Map([...host.querySelectorAll('[data-address]')].map(el=>[el.dataset.address,el]));
     const addresses=new Set(state.devices.map(d=>d.address));for(const a of targets)if(!addresses.has(a))targets.delete(a);
@@ -188,7 +195,7 @@ async function batch(action,payload={}){
 function batchProgress(){$("batch-result").textContent=batchResults.map(r=>{const j=state.jobs.find(j=>j.id===r.id);return r.address+"："+(r.error||(j?labels[j.status]+(j.error?" · "+j.error:""):ui("已提交 · 请查看任务记录")));}).join("\n");}
 function confirmAction(text,phrase=""){return new Promise(resolve=>{
     const dialog=$("confirm-dialog"),input=$("confirm-phrase"),button=dialog.querySelector('[value="confirm"]');
-    $("confirm-title").textContent=phrase?ui("确认固件升级"):ui("确认操作");$("confirm-text").textContent=text;$("confirm-phrase-label").hidden=!phrase;$("confirm-phrase-instruction").textContent=ui("请输入 {0} 以继续", phrase);
+    $("confirm-title").textContent=phrase?ui("确认固件升级"):ui("确认操作");$("confirm-text").textContent=text;$("confirm-phrase-label").hidden=!phrase;$("confirm-phrase-instruction").textContent=phrase==="UPDATE"?ui("请输入大写 UPDATE 确认升级"):ui("请输入 {0} 以继续",phrase);
     input.value="";input.required=!!phrase;input.oninput=()=>button.disabled=!!phrase&&input.value.trim()!==phrase;input.oninput();button.textContent=phrase?ui("确认升级"):ui("确认");
     dialog.returnValue="";dialog.onclose=()=>resolve(dialog.returnValue==="confirm"&&(!phrase||input.value.trim()===phrase));dialog.showModal();
 });}
@@ -370,7 +377,7 @@ async function loadOTAPackage(read){
         if(f.size>200000)throw Error(ui("升级包过大，不能使用完整 SPI 镜像"));
         const candidate=JSON.parse(await f.text()),r=await api("/api/ota/validate",{package:candidate});
         otaPackage=candidate;$("ota-package").textContent=ui("版本 {0} · {1} bytes · ID {2} · SHA256 {3}", r.version, r.bytes, r.firmware_id, r.sha256);
-        message(ui("OTA 升级包验证通过，点击“开始蓝牙 OTA”才会升级设备。"));
+        message(ui("OTA 升级包验证通过。点击“开始蓝牙 OTA”，并输入大写 UPDATE 确认。"));
     }catch(e){$("ota-package").textContent=ui("升级包未就绪：{0}", ELinkI18n.diagnostic(e.message));throw e;}
     finally{for(const id of ["ota-file","ota-online"])$(id).disabled=false;}
 }
