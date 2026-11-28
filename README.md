@@ -1,4 +1,8 @@
-# ELINK Web 1.1.47
+# ELINK Web 1.1.48
+
+Device cards recommend upgrading older firmware to **1.5.41**. The OTA panel and confirmation dialog show the required uppercase confirmation `UPDATE`. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.48)
+
+## Web 1.1.47
 
 Firmware **1.5.41** adds full-screen reminders with white text on a red content area. The offline list wraps the nearest reminder and shows it in bold. Daily reminders update their date when they trigger. The full-screen view stays for five minutes by default. The optional LED blinks once per minute for a separate, configurable duration of up to 30 minutes. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.47)
 

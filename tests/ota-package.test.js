@@ -21,6 +21,23 @@ test("bundled firmware is the exact 1.5.41 application and produces a valid OTA 
     assert.deepEqual(image.subarray(64,64+meta.bytes),meta.raw);assert.ok(image.subarray(64+meta.bytes).every(b=>b===255));
 });
 
+test("OTA confirmation shows uppercase UPDATE and rejects lowercase or mixed case",async()=>{
+    const button={},dialog={querySelector:()=>button,showModal(){}},input={};
+    const elements={"confirm-dialog":dialog,"confirm-phrase":input,"confirm-title":{},"confirm-text":{},"confirm-phrase-label":{},"confirm-phrase-instruction":{}};
+    const c={$:id=>elements[id]};
+    require("./locale-context.cjs")(c);
+    vm.runInContext(source.slice(source.indexOf("function confirmAction("),source.indexOf("function message(")),c);
+    for(const value of ["update","Update","UPDATE"]){
+        const confirmed=c.confirmAction("Firmware 1.5.41","UPDATE");
+        assert.match(elements["confirm-phrase-instruction"].textContent,/大写 UPDATE/);
+        assert.equal(button.disabled,true);
+        input.value=value;input.oninput();
+        assert.equal(button.disabled,value!=="UPDATE");
+        dialog.returnValue="confirm";dialog.onclose();
+        assert.equal(await confirmed,value==="UPDATE");
+    }
+});
+
 test("online and local selection share validation, use the Pages subpath and never queue a device write",async()=>{
     assert.doesNotMatch(html,/id="ota-download"/);assert.doesNotMatch(html,/<a[^>]+href="firmware\//);
     const h=harness();await h.elements["ota-online"].onclick();
