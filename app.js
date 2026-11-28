@@ -82,12 +82,20 @@ function connectionLocks(){const busy=operationBusy()||batching,link=typeof port
 function operationLocks(){const busy=operationBusy();$("restore-file").disabled=busy;connectionLocks();for(const id of ["display-controls","reminders","content"]){const panel=$(id);panel.inert=busy;panel.classList.toggle("operation-locked",busy);}$("operation-note").textContent=busy?ui("正在处理，请稍候。排队任务可取消。"):ui("设备控制已就绪。完成结果会保留在这里。");$("live-tasks").setAttribute("data-busy",String(busy));if(typeof updateOperationDialog==="function")updateOperationDialog(busy);}
 function pending(address){return state.jobs.some(j=>j.address===address&&unfinished.includes(j.status));}
 function pageIssue(d,action){if(pending(d.address))return ui("已有未完成任务");const s=d.state||{};if(action==="reminder"||action==="overview"){const reason=ELinkProtocol.reminderPageError(s);if(reason)return ui(reason);}if(s.capabilities_stale)return ui("网页已更新，请重新读取状态以确认设备能力");if(s.protocol!==1)return ui("请先读取状态或升级固件");if(action==="resume"&&ELinkProtocol.englishClock($("clock-timezone").value,ELinkI18n.language)&&!s.english_clock)return ui("英文节日时钟需要固件 1.5.38，请升级并读取状态");if(ELinkI18n.language==="en"&&(action==="calendar"||action==="photo_calendar"||action==="album"&&pageAction()==="photo_calendar")&&!s.calendar_en)return ui("英文月历和图片日历需要固件 1.5.36，请升级并读取状态");if(action==="api"&&!s.api_page)return ui("API 显示需要 1.5.32 或更新固件，请先升级并读取状态");if(ELinkProtocol.largeDates[action]?.compactEnglish&&!s.compact_english_calendar)return ui("此固件不支持新版英文大字日历");if(ELinkProtocol.largeDates[action]?.red&&!s.large_date_red)return ui("红色日期数字需要 1.5.31 或更新固件，请升级并读取状态");if(ELinkProtocol.largeDates[action]?.theme==="large_en"&&!s.large_date_en)return ui("英文大字日历需要 1.5.29 或更新固件，请升级并读取状态");if(action.startsWith("large_")&&!s.large_date)return ui("大字日历需要 1.5.28 或更新固件，请升级并读取状态");if((action==="album"||action==="album_stop")&&!s.offline_album)return ui("离线图库需要1.5.8，请先升级并读取状态");if(action==="album"&&(s.album?.protocol_version||0)<2)return s.album?ui("保存图库需1.5.8分步写入固件，请升级并读取状态"):ui("请读取状态，确认图库设置");if(action==="album"&&!s.album_minute_tick)return ui("离线轮播需升级1.5.9，修复换图计时");if(action==="photo_calendar"&&!s.photo_calendar_wide)return ui("新版宽图日历需要1.5.9固件");if(action==="album"&&albumSelection.length>(s.album_capacity||4))return ui("此固件最多 {0} 张；7张需升级1.5.11或减少选图", s.album_capacity||4);const cap={default:"default_page",resume:"bold_clock",calendar:"embedded_calendar",photo_calendar:"photo_calendar",reminder:"reminder_summary",overview:"reminder_summary"}[action];if(cap&&!s[cap])return action==="photo_calendar"&&["d78aa415","6c3279f4","14271ec2"].includes(s.firmware_id)?ui("请先读取状态以识别图片日历能力"):ui("所选页面需要升级固件");if(action==="photo_calendar"&&!s.photo_calendar_native_digits)return s.firmware_id==="14271ec2"?ui("请先读取状态以识别新版日历"):ui("新图片日历需要1.5.6，请先升级固件");return action==="resume"&&$("clock-timezone").value==="Europe/Amsterdam"&&!s.timezone_clock?ui("欧洲时钟需要 1.3.0 或更新固件，请先升级或读取状态"):"";}
-function transferTiming(r){return Number.isFinite(r?.transfer_seconds)?ui("传图 {0} 秒 · 刷新 {1} 秒 · 读回 {2} 秒", r.transfer_seconds.toFixed(1), (r.refresh_seconds??0).toFixed(1), (r.readback_seconds??0).toFixed(1)):"";}
+function transferTiming(r){
+    if(!Number.isFinite(r?.transfer_seconds))return "";
+    const send=r.transfer_seconds.toFixed(1),refresh=(r.refresh_seconds??0).toFixed(1);
+    return r.display_pixels_read===false?ui("传图 {0} 秒 · 刷新 {1} 秒",send,refresh):ui("传图 {0} 秒 · 刷新 {1} 秒 · 读回 {2} 秒",send,refresh,(r.readback_seconds??0).toFixed(1));
+}
 function modeLabel(s){const layout=ELinkProtocol.largeDateMode(s.display_mode);return s.busy?ui("正在刷新"):s.display_mode===0?(!s.time_initialized?ui("画面待确认"):s.bold_clock?ui("新版时钟"):ui("旧版时钟")):layout?ui("大字日历 · {0}", ELinkI18n.diagnostic(layout.title)):({1:ui("正在接收图片"),2:ui("图片 / 任务提醒"),3:ui("整月月历"),17:ui("英文月历"),18:ui("英文图片日历"),19:ui("英文离线图片日历"),4:ui("默认界面"),5:ui("今日任务汇总"),6:ui("图片日历"),7:ui("离线图片图库"),8:ui("离线图片日历"),33:ui("正在接收 API 推送"),34:ui("API 推送")}[s.display_mode]||ui("待读取"));}
 function pageAction(){const page=document.querySelector('[name="page"]:checked').value;if(page!=="calendar")return page;const theme=$("calendar-theme").value;return Object.hasOwn(ELinkProtocol.largeDates,theme)&&$("date-color").value==="red"?theme+"_red":theme;}
 function usesClassicCalendar(s){return !!s?.calendar_en&&!s.compact_english_calendar;}
-function nativeCalendarType(s){return !s?.firmware_id||["1.5.40","1.5.41","1.5.42","1.5.43","1.5.44","1.5.45"].includes(firmwareVersions[s.firmware_id]);}
+function nativeCalendarType(s){return usesLargePanelText(s)||["1.5.40","1.5.41","1.5.42","1.5.43","1.5.44","1.5.45"].includes(firmwareVersions[s.firmware_id]);}
 function panelPreview(path,s){
+    if(usesInsetStatus(s)&&/^page-(calendar(-en)?|clock(-en)?)\.png$/.test(path))
+        return path.replace(".png","-1.5.48.png");
+    if(path==="page-calendar.png"&&(!s?.firmware_id||s.firmware_id==="4e0b27e3"))return "page-calendar-1.5.47.png";
+    if(usesLargePanelText(s))return path.replace("-1.5.31","").replace(".png","-1.5.46.png");
     if(usesNewPanelFonts(s)&&/^page-(clock(-en)?|calendar(-en)?|photo-calendar(-en)?|large-b-red)\.png$/.test(path))
         return path.replace(".png","-1.5.45.png");
     return nativeCalendarType(s)?path.replace("-1.5.31","").replace(".png","-1.5.40.png"):path;}
@@ -106,10 +114,15 @@ function largeDatePreview(){
     image.hidden=!choice&&!month&&!photo;
     const s=selected()?.state,monthly=monthlyPreview(s);
     const reminderPreview=$("reminder-page-preview");
-    const reminderImage=usesNewPanelFonts(s)?"page-reminders-1.5.45.png":firmwareVersions[s.firmware_id]==="1.5.44"?"page-reminders-1.5.44.png":"page-reminders.png";
+    const reminderImage=usesInsetStatus(s)?"page-reminders-1.5.48.png":usesLargePanelText(s)?"page-reminders-1.5.46.png":usesNewPanelFonts(s)?"page-reminders-1.5.45.png":firmwareVersions[s?.firmware_id]==="1.5.44"?"page-reminders-1.5.44.png":"page-reminders.png";
     if(reminderPreview&&reminderPreview.getAttribute("src")!==reminderImage)reminderPreview.src=reminderImage;
     const thumb=document.querySelector('.page-choices input[value="calendar"] ~ img');
     if(thumb.getAttribute("src")!==monthly)thumb.src=monthly;
+    const boot=$("default-page-preview");
+    if(boot){
+        const bootImage=usesInsetStatus(s)?"page-default-1.5.48.png":s?.firmware_id==="4e0b27e3"?"page-default-1.5.47.png":usesLargePanelText(s)?"page-default-1.5.46.png":"page-default.png";
+        if(boot.getAttribute("src")!==bootImage)boot.src=bootImage;
+    }
     const compact=ELinkI18n.language==="en"&&!usesClassicCalendar(s);
     if(photo){image.src=compact&&nativeCalendarType(s)?panelPreview("page-photo-calendar-en.png",s):compact?"page-photo-calendar-en-basic.png":ELinkI18n.language==="en"?"page-photo-calendar-en.png":panelPreview("page-photo-calendar.png",s);image.alt=ui("图片日历");}
     if(month){image.src=monthly;image.alt=ui("设备月历");}
@@ -202,7 +215,7 @@ async function api(path,body,signal){
     const device=!!body&&["/api/jobs","/api/jobs/batch","/api/reminders","/api/reminders/delete","/api/reminders/complete","/api/reminders/retry","/api/plans","/api/unregister"].includes(path);
     if(device&&operationBusy())throw Error(ui("屏幕操作尚未完成，请查看顶部执行进度"));
     if(device){deviceRequests++;operationAwaiting=true;operationEpoch++;operationLocks();liveJobs();}
-    try{if(body&&["/api/jobs","/api/jobs/batch"].includes(path))await ensurePortable(body.address||body.addresses[0]);const result=await ELinkLocal.api(path,body);for(const row of result?.results||[])if(row.error)row.error=ELinkI18n.diagnostic(row.error);if(device&&result.results?.some(r=>r.error))operationFailure(result.results.filter(r=>r.error).map(r=>r.address+"："+r.error).join("\n"));return result;}
+    try{if(body&&["/api/jobs","/api/jobs/batch"].includes(path))await ensurePortable(body.address||body.addresses[0]);const result=await ELinkLocal.api(path,body);if(device)void ELinkLocal.tick();for(const row of result?.results||[])if(row.error)row.error=ELinkI18n.diagnostic(row.error);if(device&&result.results?.some(r=>r.error))operationFailure(result.results.filter(r=>r.error).map(r=>r.address+"："+r.error).join("\n"));return result;}
     catch(e){if(device)operationFailure(ELinkI18n.diagnostic(e.message));throw e;}
     finally{if(device){deviceRequests--;operationEpoch++;operationLocks();}}
 }
@@ -318,6 +331,15 @@ function openTab(id){for(const tab of document.querySelectorAll(".tab"))tab.hidd
 for(const b of document.querySelectorAll("[data-tab]"))b.onclick=()=>openTab(b.dataset.tab);
 $("device").onchange=()=>selectDevice($("device").value);$("publish-template").onchange=()=>{showSaved();pageControls();};
 $("register").onclick=()=>perform($("register"),async()=>{const r=await api("/api/register",{address:$("manual-address").value.trim()});await refresh();selectDevice(r.address);$("manual-address").value="";message(r.created?ui("已新增登记，请读取设备状态；扫描到标签时会同步蓝牙名称。"):ui("此地址已登记，保留原名称、设置和历史记录。"));});
+const pixelPreference=$("strict-pixels");
+pixelPreference.checked=localStorage.getItem("elink-strict-pixels")==="1";
+pixelPreference.onchange=()=>localStorage.setItem("elink-strict-pixels",pixelPreference.checked?"1":"0");
+window.addEventListener("elink-job-progress",({detail})=>{
+    const row=state.jobs.find(j=>j.id===detail.id);
+    if(!row||!unfinished.includes(row.status)||row.updated>detail.updated)return;
+    Object.assign(row,detail,{phase:ELinkI18n.diagnostic(detail.phase)});
+    liveJobs();
+});
 for(const id of ["probe","sync"])$(id).onclick=()=>perform($(id),()=>queue(id));
 $("select-all").onclick=()=>{for(const d of state.devices)targets.add(d.address);selectionChanged();};
 $("select-none").onclick=()=>{targets.clear();selectionChanged();};

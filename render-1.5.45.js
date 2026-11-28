@@ -1,6 +1,7 @@
 "use strict";
-const ELinkFontRenderer = (() => {
+function createPanelRenderer(largeText=false,insetStatus=false){
     const P=ELinkProtocol;
+    const batteryX=insetStatus?188:194,statusLeft=batteryX-18;
     let fontIndex;const fonts=new Map();
     function canvas(w=250,h=122){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
     async function font(size){
@@ -61,21 +62,24 @@ const ELinkFontRenderer = (() => {
         return {width,height:size,bits};
     }
     async function paint(ctx,text,x,y,size,color="black",limit=24,right=244,bottom=122){
-        let s=Array.from(String(text)).slice(0,limit).join("");if(!s)return;let m=await mask(s,size);
-        for(const next of [32,28,24,20,18,16,14,12])if(next<size&&(m.width>right-x||y+m.height>bottom)){size=next;m=await mask(s,size);}
-        while(s&&m.width>right-x){s=Array.from(s).slice(0,-1).join("");m=await mask(s+"…",size);}if(!s)return;
+        let s=Array.from(String(text)).slice(0,limit).join("");if(!s)return;
+        const readCell=largeText?alertCell:panelCell;
+        if(largeText)size=Math.max(16,size);
+        let m=await mask(s,size,readCell);
+        for(const next of (largeText?[32,28,24,20,18,16]:[32,28,24,20,18,16,14,12]))if(next<size&&(m.width>right-x||y+m.height>bottom)){size=next;m=await mask(s,size,readCell);}
+        while(s&&m.width>right-x){s=Array.from(s).slice(0,-1).join("");m=await mask(s+"…",size,readCell);}if(!s)return;
         let left=m.width,top=m.height;for(let yy=0;yy<m.height;yy++)for(let xx=0;xx<m.width;xx++)if(m.bits[yy*m.width+xx]){left=Math.min(left,xx);top=Math.min(top,yy);}
         ctx.fillStyle=color==="#be0000"&&size<18?"black":color;
         for(let yy=top;yy<m.height;yy++)for(let xx=left;xx<m.width;xx++)if(m.bits[yy*m.width+xx])ctx.fillRect(x+xx-left,y+yy-top,1,1);
     }
     async function statusIcon(ctx,percent){
         ctx.fillStyle="black";const rows=[48,56,60,567,1843,1023,252,120,252,1023,1843,567,60,56,48];
-        rows.forEach((row,y)=>{for(let x=0;x<11;x++)if(row&(1<<(10-x)))ctx.fillRect(176+x,8+y,1,1);});
-        ctx.fillRect(194,10,17,11);ctx.fillStyle="white";ctx.fillRect(196,12,13,7);ctx.fillStyle="black";ctx.fillRect(211,13,2,5);
-        if(Number.isFinite(percent))ctx.fillRect(197,13,Math.round(percent*11/100),5);
-        // The 11px label cap aligns with the battery body's top and bottom edges.
-        const m=await mask(Number.isFinite(percent)?percent+"%":"--%",12);
-        for(let y=0;y<m.height;y++)for(let x=0;x<m.width;x++)if(m.bits[y*m.width+x])ctx.fillRect(218+x,10+y,1,1);
+        rows.forEach((row,y)=>{for(let x=0;x<11;x++)if(row&(1<<(10-x)))ctx.fillRect(statusLeft+x,8+y,1,1);});
+        ctx.fillRect(batteryX,10,17,11);ctx.fillStyle="white";ctx.fillRect(batteryX+2,12,13,7);
+        ctx.fillStyle="black";ctx.fillRect(batteryX+17,13,2,5);
+        if(Number.isFinite(percent))ctx.fillRect(batteryX+3,13,Math.round(percent*11/100),5);
+        const m=await mask(Number.isFinite(percent)?percent+"%":"--%",largeText?16:12);
+        for(let y=0;y<m.height;y++)for(let x=0;x<m.width;x++)if(m.bits[y*m.width+x])ctx.fillRect(batteryX+24+x,10+y,1,1);
     }
     function stamp(ctx,cell,x,y,color,weight=1,weightY=weight){
         ctx.fillStyle=color;
@@ -119,14 +123,18 @@ const ELinkFontRenderer = (() => {
         const supplied=typeof date==="string"?/^\d{4}-(\d{2})-(\d{2})$/u.exec(date):null;
         const today=new Date(),month=supplied?Number(supplied[1]):today.getMonth()+1;
         const day=supplied?Number(supplied[2]):today.getDate();
-        stamp(ctx,await mask(`${month}月${day}号`,12),8,8,"black");
+        const size=largeText?16:12,readCell=largeText?alertCell:panelCell;
+        stamp(ctx,await mask(`${month}月${day}号`,size,readCell),8,8,"black");
         await statusIcon(ctx,percent);
         if(due){
-            const label=await mask(ui("到期"),12);
+            const label=await mask(ui("到期"),size,readCell);
             ctx.fillStyle="black";
-            ctx.fillRect(84,5,label.width+10,18);
+            ctx.fillRect(84,5,label.width+10,largeText?21:18);
             stamp(ctx,label,89,8,"white");
-            if(daily)stamp(ctx,await mask(ui("每天"),12),102+label.width,8,"black");
+            if(daily){
+                const dailyLabel=await mask(largeText&&ELinkI18n.language==="en"?"DAILY":ui("每天"),size,readCell);
+                stamp(ctx,dailyLabel,Math.min(102+label.width,statusLeft-3-dailyLabel.width),8,"black");
+            }
         }else{
             ctx.fillStyle="black";ctx.fillRect(8,27,236,1);
         }
@@ -138,6 +146,25 @@ const ELinkFontRenderer = (() => {
             if(raw)return unpackCell(raw,17,16,16,0);
         }
         return panelCell(ch,size);
+    }
+    async function largeAlert(value,width,height,gap){
+        const chars=Array.from(value);
+        if(chars.length<2||chars.length>10||!/^[^\n]+$/u.test(value)||!hanGlyph.test(value))return null;
+        const full=await mask(value,16,alertCell);
+        for(const scale of [4,3,2]){
+            if(full.width*scale<=width)return {cells:[full],scale};
+            if(32*scale+gap>height)continue;
+            const middle=value.length/2;
+            const words=new Intl.Segmenter("zh-CN",{granularity:"word"}).segment(value);
+            const breaks=Array.from(words,word=>word.index).slice(1).sort((a,b)=>Math.abs(a-middle)-Math.abs(b-middle));
+            breaks.push(chars.slice(0,Math.ceil(chars.length/2)).join("").length);
+            for(const split of breaks){
+                const first=await mask(value.slice(0,split),16,alertCell);
+                const second=await mask(value.slice(split),16,alertCell);
+                if(Math.max(first.width,second.width)*scale<=width)return {cells:[first,second],scale};
+            }
+        }
+        return null;
     }
     async function reminderPage(ctx,spec,percent){
         const title=String(spec.title??"").trim(),body=String(spec.body??"").trim();
@@ -156,6 +183,17 @@ const ELinkFontRenderer = (() => {
         }
         ctx.fillStyle="#be0000";ctx.fillRect(0,contentY,250,122-contentY);
         await reminderHeader(ctx,percent,spec.date,true,spec.repeat_mask===127);
+        const big=largeText?await largeAlert(value,width,contentHeight,gap):null;
+        if(big){
+            const height=16*big.scale,y=contentY+Math.floor((contentHeight-big.cells.length*height-(big.cells.length-1)*gap)/2);
+            for(const [index,cell] of big.cells.entries()){
+                const left=Math.floor((250-cell.width*big.scale)/2),top=y+index*(height+gap);
+                ctx.fillStyle="white";
+                for(let row=0;row<16;row++)for(let col=0;col<cell.width;col++)
+                    if(cell.bits[row*cell.width+col])ctx.fillRect(left+col*big.scale,top+row*big.scale,big.scale,big.scale);
+            }
+            return;
+        }
         const y=contentY+Math.floor((contentHeight-lines.length*size-(lines.length-1)*gap)/2);
         for(const [index,line] of lines.entries()){
             if(!line)continue;
@@ -165,14 +203,16 @@ const ELinkFontRenderer = (() => {
         }
     }
     async function listLines(title,limit){
-        const lines=await wrapReminder(title,16,168);
-        if(lines.length>limit)lines[limit-1]=await ellipsizeReminder(lines[limit-1],16,168);
+        const readCell=largeText?alertCell:panelCell;
+        const lines=await wrapReminder(title,16,168,readCell);
+        if(lines.length>limit)lines[limit-1]=await ellipsizeReminder(lines[limit-1],16,168,readCell);
         return lines.slice(0,limit);
     }
     async function reminderList(ctx,items,percent,date){
+        const size=largeText?16:12,readCell=largeText?alertCell:panelCell;
         await reminderHeader(ctx,percent,date,false);
         if(!items.length){
-            const empty=await mask("今日无任务",12);
+            const empty=await mask("今日无任务",size,readCell);
             stamp(ctx,empty,Math.floor((250-empty.width)/2),67,"black");
             return;
         }
@@ -181,13 +221,13 @@ const ELinkFontRenderer = (() => {
         for(const [index,item] of items.slice(0,shown).entries()){
             const lines=await listLines(item.title,index===0&&shown<5?2:1);
             const [month,day]=item.date.split("/").map(Number);
-            stamp(ctx,await mask(`${month}月${day}号`,12),184,y+2,"black");
+            stamp(ctx,await mask(`${month}月${day}号`,size,readCell),largeText?182:184,largeText?y:y+2,"black");
             for(const line of lines){
-                stamp(ctx,await mask(line,16),8,y,"black");
+                stamp(ctx,await mask(line,16,readCell),8,y,"black");
                 y+=18;
             }
         }
-        if(shown<items.length)stamp(ctx,await mask(`另有${items.length-shown}项`,12),96,8,"black");
+        if(shown<items.length)stamp(ctx,await mask(`另有${items.length-shown}项`,size,readCell),96,8,"black");
     }
     function png(frame){const c=canvas();c.getContext("2d").putImageData(new ImageData(P.pixels(frame),250,122),0,0);return c.toDataURL("image/png").split(",")[1];}
     async function result(c){const r=P.quantize(c.getContext("2d").getImageData(0,0,250,122).data);return {png:png(r.frame),frame:P.bytes64(r.frame),sha256:await P.sha256(r.frame),red_pixels:r.red_pixels};}
@@ -270,7 +310,7 @@ const ELinkFontRenderer = (() => {
         }
         P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;
     }
-    async function noticeBattery(encoded,percent){const c=canvas(),ctx=c.getContext("2d");ctx.drawImage(await image(encoded),0,0);ctx.fillStyle="white";ctx.fillRect(176,8,74,15);await statusIcon(ctx,percent);return result(c);}
+    async function noticeBattery(encoded,percent){const c=canvas(),ctx=c.getContext("2d");ctx.drawImage(await image(encoded),0,0);ctx.fillStyle="white";ctx.fillRect(statusLeft,8,250-statusLeft,15);await statusIcon(ctx,percent);return result(c);}
     let calendarGlyphs, photoDays, englishCalendar;
     function englishLabel(ctx,art,center,y,text,scale=1,color="black"){
         const width=Array.from(text,ch=>ch===" "?3:6).reduce((a,b)=>a+b,0);
@@ -312,7 +352,7 @@ const ELinkFontRenderer = (() => {
         }
         if(en&&!classic)await englishCaption(1,en.months[t.month-1]);
         else if(en)englishLabel(ctx,en,212,5,en.months[t.month-1]+" "+t.year);
-        else await draw(t.year+"/"+String(t.month).padStart(2,"0"),12,2);ctx.fillStyle="#be0000";
+        else await draw(t.year+"/"+String(t.month).padStart(2,"0"),largeText&&panel?16:12,2);ctx.fillStyle="#be0000";
         for(const [index,x,y] of art.days[t.day-1]){
             const {w,h,bits}=art.sprites[index],stride=Math.ceil(w/8);
             const bytes=Uint8Array.from(bits.match(/../g),pair=>parseInt(pair,16));
@@ -330,7 +370,7 @@ const ELinkFontRenderer = (() => {
         }
         const [,m,n]=P.lunar(t.year,t.month,t.day),label=({10:"初十",20:"二十",30:"三十"})[n]||((n<10?"初":n<20?"十":"廿")+"一二三四五六七八九"[n%10-1]);
         if(en)englishLabel(ctx,en,212,82,(m&128?"LEAP ":"LUNAR ")+String((m&127)+1).padStart(2,"0")+"/"+String(n).padStart(2,"0"));
-        else await draw((m&128?"闰":"")+"正二三四五六七八九十冬腊"[m&127]+"月"+label,m&128?12:panel?16:18,81);
+        else await draw((m&128?"闰":"")+"正二三四五六七八九十冬腊"[m&127]+(largeText&&panel&&(m&128)?"":"月")+label,largeText&&panel?16:m&128?12:panel?16:18,81);
         const terms="小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至".split(" "),seconds=[0,1272283,2547462,3828568,5117483,6416376,7726093,9047327,10379235,11721860,13072410,14428379,15787551,17145937,18501082,19850188,21190911,22520708,23839844,25146961,26443845,27730671,29010666,30284551];
         const today=Date.UTC(t.year,t.month-1,t.day);let found;
         for(const year of [t.year,t.year+1]){const yy=year-2020,leap=yy?Math.floor((yy-1)/4)+1:0;for(let i=0;i<24;i++){const day=Math.floor((451804+20950*yy-leap*86400+seconds[i])/86400),days=Math.round((Date.UTC(year,0,1)+day*86400000-today)/86400000);if(days>=0){found=[i,days];break;}}if(found)break;}
@@ -340,7 +380,12 @@ const ELinkFontRenderer = (() => {
             englishLabel(ctx,en,212,109,days?"IN "+days+(days===1?" DAY":" DAYS"):"TODAY");
             return P.quantize(ctx.getImageData(0,0,250,122).data).frame;
         }
-        const name=terms[index],countdown=days?days+"天后":"今日";
+        const name=terms[index],countdown=days?days+(largeText&&panel?"天":"天后"):"今日";
+        if(largeText&&panel){
+            const width=(await mask(countdown,16,alertCell)).width,x=212-Math.floor((36+width)/2);
+            await draw(name,16,102,x,"#be0000");await draw(countdown,16,102,x+36);
+            return P.quantize(ctx.getImageData(0,0,250,122).data).frame;
+        }
         const width=panel?(await mask(countdown,12)).width:Array.from(countdown,ch=>glyphs[12][ch].width).reduce((a,b)=>a+b,0);
         const x=212-Math.floor((36+width)/2);
         await draw(name,panel?16:18,panel?102:101,x,"#be0000");await draw(countdown,12,106,x+36);
@@ -358,7 +403,7 @@ const ELinkFontRenderer = (() => {
         red.fill(0,0,1008);
         const compact=await listLines(title,1),expanded=await listLines(title,2);
         for(const [row,line] of [compact[0],...expanded].entries()){
-            const m=await mask(line||"",16);
+            const m=await mask(line||"",16,largeText?alertCell:panelCell);
             for(let y=0;y<16;y++)for(let x=0;x<m.width;x++)if(m.bits[y*m.width+x])
                 red[row*336+y*21+(x>>3)]|=128>>(x&7);
         }
@@ -368,11 +413,23 @@ const ELinkFontRenderer = (() => {
         return {frame:wire,metadata:meta};
     }
     return {render,png,metadata,reminderSpec,reminderPackage,nativeListRecord,noticeBattery,font,dateColumn};
-})();
+}
+
+const ELinkFontRenderer=createPanelRenderer();
+const ELinkLargeTextRenderer=createPanelRenderer(true);
+const ELinkInsetStatusRenderer=createPanelRenderer(true,true);
 
 function usesNewPanelFonts(state){
-    return !state?.firmware_id || state.firmware_id==="8e31d783";
+    return usesLargePanelText(state) || state.firmware_id==="8e31d783";
+}
+function usesLargePanelText(state){
+    return usesInsetStatus(state) || ["1c2d59fe","4e0b27e3"].includes(state.firmware_id);
+}
+function usesInsetStatus(state){
+    return !state?.firmware_id || state.firmware_id==="c6d8ed1d";
 }
 function rendererForFirmware(state){
-    return usesNewPanelFonts(state)?ELinkFontRenderer:ELinkRenderer;
+    if(!usesNewPanelFonts(state))return ELinkRenderer;
+    if(usesInsetStatus(state))return ELinkInsetStatusRenderer;
+    return usesLargePanelText(state)?ELinkLargeTextRenderer:ELinkFontRenderer;
 }

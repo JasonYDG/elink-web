@@ -8,6 +8,7 @@ const ELinkLocal = (() => {
     const channel=typeof BroadcastChannel==="function"?new BroadcastChannel(lockName):null;
     let db,data,configuration,owner=false,fatal="",writing=Promise.resolve(),mutations=Promise.resolve(),workerRunning=false;
     let releaseOwner,claimPending,claims=0,yielding,claimDeadline=0;
+    let progressTimer=null,progressSaving=false,lastProgressNotice=0;
     const ready=(async()=>{
         if(!window.isSecureContext)throw Error("请使用 HTTPS 地址或本机 localhost");
         db=await new Promise((resolve,reject)=>{const r=indexedDB.open("elink-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("workspace");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("数据库正在升级，请关闭其他旧页面后重试"));});
@@ -79,12 +80,47 @@ const ELinkLocal = (() => {
         claimDeadline=Date.now()+1500;
         yieldIfIdle();
     };
-    function read(key="current"){return new Promise((resolve,reject)=>{const r=db.transaction("workspace").objectStore("workspace").get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+    function read(key="current"){
+        const store=db.transaction("workspace").objectStore("workspace");
+        const get=k=>new Promise((resolve,reject)=>{
+            const r=store.get(k);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+        });
+        if(key!=="current")return get(key);
+        return Promise.all([get(key),get("progress")]).then(([workspace,progress])=>{
+            const j=progress&&workspace?.jobs.find(j=>j.id===progress.id);
+            if(j&&active.includes(j.status)&&j.status===progress.status&&j.updated<progress.updated)
+                Object.assign(j,{progress:progress.progress,phase:progress.phase,updated:progress.updated});
+            return workspace;
+        });
+    }
     function assertOwner(){if(!owner)throw Error("另一标签页仍在使用屏幕，请等当前操作结束后重试");if(fatal)throw Error(fatal);}
+    function writeSnapshot(snapshot,key="current"){
+        return new Promise((resolve,reject)=>{
+            const t=db.transaction("workspace","readwrite");
+            t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||Error("存储失败"));
+            t.objectStore("workspace").put(snapshot,key);
+        });
+    }
+    function saveSnapshot(snapshot,durable=false){
+        const operation=writing.then(async()=>{
+            try{await writeSnapshot(snapshot);}
+            catch(e){
+                if(!durable||!["AbortError","UnknownError","QuotaExceededError"].includes(e.name))throw e;
+                if(e.name==="QuotaExceededError"){
+                    for(const j of snapshot.jobs){
+                        if(!unfinished.includes(j.status)&&j.payload?.display_png&&j.payload.display_png===j.payload.png)delete j.payload.display_png;
+                    }
+                }
+                await writeSnapshot(snapshot);
+            }
+        });
+        writing=operation.catch(()=>{});
+        return operation;
+    }
     async function persist(){
-        assertOwner();const snapshot=copy(data);
-        writing=writing.then(()=>new Promise((resolve,reject)=>{const t=db.transaction("workspace","readwrite");t.objectStore("workspace").put(snapshot,"current");t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||Error("存储失败"));}));
-        try{await writing;}catch(e){fatal="浏览器数据保存失败，已停止下发。请导出备份并检查存储空间："+e.message;throw Error(fatal);}
+        assertOwner();clearTimeout(progressTimer);progressTimer=null;
+        try{await saveSnapshot(copy(data),true);}
+        catch(e){fatal="浏览器数据保存失败，已停止下发。请导出备份并检查存储空间："+e.message;throw Error(fatal);}
     }
     function device(address){const d=data.devices.find(d=>d.address===address);if(!d)throw Error("屏幕尚未登记");return d;}
     function busy(address){return data.jobs.some(j=>j.address===address&&unfinished.includes(j.status));}
@@ -148,13 +184,15 @@ const ELinkLocal = (() => {
     }
     function preview(d){
         const s=d.state||{};if(s.busy||s.error||s.preview_error)return null;
-        const j=[...data.jobs].sort((a,b)=>b.updated-a.updated).find(j=>j.address===d.address&&j.status==="succeeded"&&j.receipt.generation_after===s.display_generation&&j.receipt.firmware_id===s.firmware_id&&j.receipt.transfer_id===s.transfer_id&&(j.action!=="probe"||j.receipt.display_mode===s.display_mode&&j.receipt.result==="pixel_readback_verified")&&(j.payload.display_png||j.payload.png));
-        return j?{url:"/api/jobs/"+j.id+"/preview.png",label:"已核对设备回执 · 实际画面以屏幕为准"}:null;
+        const j=[...data.jobs].sort((a,b)=>b.updated-a.updated).find(j=>j.address===d.address&&j.status==="succeeded"&&j.receipt.generation_after===s.display_generation&&j.receipt.firmware_id===s.firmware_id&&j.receipt.transfer_id===s.transfer_id&&(j.action!=="probe"||j.receipt.display_mode===s.display_mode&&j.receipt.result==="pixel_readback_verified")&&(j.receipt.display_pixels_read===false
+            ?[2,7].includes(s.display_mode)&&j.receipt.display_mode===s.display_mode&&!!(j.payload.png||j.payload.items?.[0]?.png)
+            :!!(j.payload.display_png||j.payload.png)));
+        return j?{url:"/api/jobs/"+j.id+"/preview.png",label:j.receipt.display_pixels_read===false?"发送原图 · 屏幕已确认刷新":"已核对设备回执 · 实际画面以屏幕为准"}:null;
     }
     function resource(path){
         if(path.startsWith("blob:")||path.startsWith("data:image/png;base64,"))return path;
         const match=path.match(/^\/api\/(templates|jobs)\/([0-9a-f]{32})\/preview\.png/);
-        if(match){const item=match[1]==="templates"?data.templates.find(t=>t.id===match[2]):data.jobs.find(j=>j.id===match[2])?.payload;return item?"data:image/png;base64,"+(item.display_png||item.png):"";}
+        if(match){const item=match[1]==="templates"?data.templates.find(t=>t.id===match[2]):data.jobs.find(j=>j.id===match[2])?.payload;return item?"data:image/png;base64,"+(item.display_png||item.png||item.items?.[0]?.png||""):"";}
         return new URL(path.replace(/^\//,""),new URL(".",location.href)).href;
     }
     function download(value,name){const link=document.createElement("a"),url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:"application/json"}));link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
@@ -176,7 +214,7 @@ const ELinkLocal = (() => {
         const t=db.transaction("workspace","readwrite");t.objectStore("workspace").put(copy(data),"before-import");t.objectStore("workspace").put(next,"current");await new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error);});data=next;trim();await persist();
     }
     async function api(path,body){
-        await ready;if(path==="/api/preview")return (body.spec.kind==="reminder"?rendererForFirmware(body):ELinkRenderer).render(body.spec);
+        await ready;if(path==="/api/preview")return rendererForFirmware(body).render(body.spec);
         if(path==="/api/ota/validate"){const {raw,...meta}=await ELinkOTA.validate(body.package);return meta;}
         if(!body){
             if(!owner){const snapshot=await read();if(!owner)data=snapshot||empty();}
@@ -206,7 +244,7 @@ const ELinkLocal = (() => {
             if(data.templates.length>=200)throw Error("图片缓存已满，请先导出备份并删除旧图");const png=ELinkRenderer.png(frame),t={id:id(),title:entry.title,spec:JSON.stringify({kind:"image",image:png,crop:{mode:"stretch",zoom:1,x:0,y:0,rotation:0},builtin:entry.path,builtin_layout:entry.layout}),png,frame:P.bytes64(frame),sha256:entry.sha256,created:now()};data.templates.push(t);return {id:t.id,title:t.title};
         }
         if(path==="/api/templates"){
-            const title=String(b.title||"").trim();if(!title||title.length>80)throw Error("图片名称须为 1 至 80 字");const rendered=await ELinkRenderer.render(b.spec),t=b.id?template(b.id):{id:id(),created:now()};if(!b.id&&data.templates.length>=200)throw Error("图片缓存已满，请删除旧图");Object.assign(t,{title,spec:JSON.stringify(b.spec),...rendered});if(!b.id)data.templates.push(t);return {id:t.id};
+            const title=String(b.title||"").trim();if(!title||title.length>80)throw Error("图片名称须为 1 至 80 字");const rendered=await rendererForFirmware().render(b.spec),t=b.id?template(b.id):{id:id(),created:now()};if(!b.id&&data.templates.length>=200)throw Error("图片缓存已满，请删除旧图");Object.assign(t,{title,spec:JSON.stringify(b.spec),...rendered});if(!b.id)data.templates.push(t);return {id:t.id};
         }
         if(path==="/api/templates/delete"){template(b.id);let stopped=0;for(const p of data.plans)if(p.template_id===b.id&&p.enabled){p.enabled=false;stopped++;}data.templates=data.templates.filter(t=>t.id!==b.id);return {ok:true,stopped_plans:stopped};}
         if(path==="/api/jobs"){
@@ -249,7 +287,27 @@ const ELinkLocal = (() => {
         if((r.status==="pending"&&!r.previous_token)||["completed","cancelled"].includes(r.status)){if(remove)data.reminders=data.reminders.filter(x=>x.id!==ident);else r.status="completed";return {ok:true};}
         const next=enqueue(r.address,"reminder",{reminder_id:r.id,operation:"cancel",token:r.token,previous_token:r.previous_token});r.job_id=next.id;r.status="cancelling";r.delete_after=remove;return {ok:true};
     }
-    async function updateJob(j,changes){assertOwner();Object.assign(j,changes,{updated:now()});await persist();}
+    async function updateJob(j,changes){
+        assertOwner();Object.assign(j,changes,{updated:now()});
+        if(Object.keys(changes).some(k=>k!=="progress"&&k!=="phase")){await persist();return;}
+        if(Date.now()-lastProgressNotice>=250){
+            lastProgressNotice=Date.now();
+            window.dispatchEvent?.(new CustomEvent("elink-job-progress",{detail:{id:j.id,phase:j.phase,progress:j.progress,status:j.status,updated:j.updated}}));
+        }
+        if(progressTimer===null&&!progressSaving){
+            progressTimer=setTimeout(async()=>{
+                progressTimer=null;
+                if(!owner||yielding||fatal)return;
+                progressSaving=true;
+                const {id,status,progress,phase,updated}=j;
+                const operation=writing.then(()=>writeSnapshot({id,status,progress,phase,updated},"progress"));
+                writing=operation.catch(()=>{});
+                try{await operation;}
+                catch(e){console.warn("Progress checkpoint",e);}
+                finally{progressSaving=false;}
+            },1500);
+        }
+    }
     async function updateState(address,state){assertOwner();const d=device(address);d.state=copy(state);d.updated=d.last_seen=now();await persist();}
     function albumMatches(album){const used=new Set();return album.crc32.map(crc=>{const id=data.templates.find(t=>{const layout=JSON.parse(t.spec).builtin_layout;return !used.has(t.id)&&(!layout||layout===(album.mode?"calendar":"fullscreen"))&&P.crc32(P.decode64(t.frame))===crc;})?.id||null;if(id)used.add(id);return id;});}
     function albumFrame(album,index){const t=data.templates.find(t=>P.crc32(P.decode64(t.frame))===album.crc32[index]);return t?P.decode64(t.frame):null;}
@@ -281,7 +339,7 @@ const ELinkLocal = (() => {
         for(const p of data.plans.filter(p=>p.enabled&&p.next_due<=now())){if(!busy(p.address)){const last=[...data.jobs].reverse().find(j=>j.address===p.address&&j.action==="publish");if(last?.status==="delivery_unknown"||!data.templates.some(t=>t.id===p.template_id))p.enabled=false;else enqueue(p.address,"publish",{...snapshot(template(p.template_id)),scheduled:true});}p.next_due=now()+p.interval_minutes*60;await persist();}
     }
     async function tick(){
-        await ready;if(!owner||yielding||claims||workerRunning||fatal)return;workerRunning=true;
+        await ready;if(!owner||yielding||claims||workerRunning||fatal||(typeof portable!=="undefined"&&portable.connecting))return;workerRunning=true;
         try{
             await mutations;await dispatch();const j=data.jobs.filter(j=>["queued","waiting"].includes(j.status)&&j.due<=now()).sort((a,b)=>a.created-b.created).find(j=>typeof portable!=="undefined"&&portable.address===j.address&&portable.device?.gatt.connected);
             if(!j){for(const pending of data.jobs.filter(j=>j.status==="queued")){await updateJob(pending,{status:"waiting",phase:"等待此浏览器连接屏幕"});}return;}

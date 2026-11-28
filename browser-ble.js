@@ -1,29 +1,102 @@
 "use strict";
-const portable={device:null,address:"",session:"",connecting:null,paused:sessionStorage.getItem("elink-paused")==="1",reconnect:false,retryAfter:0};
+const portable={device:null,address:"",session:"",connecting:null,paused:sessionStorage.getItem("elink-paused")==="1",reconnect:false,retryAfter:0,retryCount:0};
 const ELinkBLE = (() => {
     const P=ELinkProtocol,L=ELinkLocal,sleep=ms=>new Promise(r=>setTimeout(r,ms));
     const idleTimeoutMs=5*60*1000;
-    let control,volts,caps={},battery={},working=false,closing="",imagePayload=null,lastActivity=0;const knownDevices=new Map();
-    async function bounded(promise,label,ms=8000,device=portable.device){let timer,expired=false;try{return await Promise.race([promise.then(value=>{if(expired)device?.gatt.disconnect();return value;}),new Promise((_,reject)=>timer=setTimeout(()=>{expired=true;device?.gatt.disconnect();const e=Error(label+"超时，已断开蓝牙以停止旧命令");e.connection=e.timeout=true;reject(e);},ms))]);}finally{clearTimeout(timer);}}
-    async function channels(device){const service=await bounded(device.gatt.getPrimaryService(P.service),"查找屏幕服务",15000,device),nextControl=await bounded(service.getCharacteristic(P.control),"查找屏幕控制通道",15000,device);let nextVolts=null;try{nextVolts=await bounded(service.getCharacteristic(P.volts),"查找屏幕电量通道",15000,device);}catch(e){if(e.timeout)throw e;}control=nextControl;volts=nextVolts;}
-    async function write(b,large=false,timeout=8000){
+    let control,volts,caps={},battery={},working=false,closing="",lastActivity=0,strictPixels=false;
+    const knownDevices=new Map(),capCache=new Map(),payloadCache=new Map();
+    let limitedChannel=null,batterySample=null;
+    const cacheKey=s=>JSON.stringify([portable.device.id,s.firmware_id]);
+    let gattTail=Promise.resolve();
+    function serialGatt(action){
+        const channel=control,device=portable.device;
+        const op=gattTail.then(()=>{
+            if(!channel||control!==channel||portable.device!==device||!device?.gatt.connected)throw Object.assign(Error("屏幕蓝牙已断开"),{connection:true});
+            return action();
+        });
+        gattTail=op.catch(()=>{});
+        return op;
+    }
+    async function bounded(promise,label,ms=8000,device=portable.device,lateConnect=false){
+        let timer,expired=false;
+        const previousChannel=control;
+        try{
+            const deadline=new Promise((_,reject)=>{
+                const stop=()=>{
+                    expired=true;device?.gatt.disconnect();
+                    reject(Object.assign(Error(label+"超时，已断开蓝牙以停止旧命令"),{connection:true,timeout:true}));
+                };
+                // Give an outstanding ATT operation one grace period without issuing another operation.
+                timer=setTimeout(stop,ms===8000?ms+1800:ms);
+            });
+            return await Promise.race([promise.then(value=>{
+                if(expired&&lateConnect&&(control===previousChannel||!control))device?.gatt.disconnect();
+                return value;
+            }),deadline]);
+        }finally{clearTimeout(timer);}
+    }
+    async function channels(device){const service=await bounded(device.gatt.getPrimaryService(P.service),"查找屏幕服务",15000,device),nextControl=await bounded(service.getCharacteristic(P.control),"查找屏幕控制通道",15000,device);let nextVolts=null;try{nextVolts=await bounded(service.getCharacteristic(P.volts),"查找屏幕电量通道",15000,device);}catch(e){if(e.timeout)throw e;}control=nextControl;volts=nextVolts;batterySample=null;limitedChannel=null;}
+    async function writeRaw(b,large=false,timeout=8000){
         if(!portable.device?.gatt.connected||!control){const e=Error("屏幕蓝牙已断开");e.connection=true;throw e;}if(!(b instanceof Uint8Array)||!b.length||b.length>(large?136:20))throw Error("蓝牙写入长度不合法");
         try{await bounded(control.writeValueWithResponse?control.writeValueWithResponse(b):control.writeValue(b),"蓝牙写入 "+P.hex(b.subarray(0,2)).toUpperCase()+"（"+b.length+" 字节）",timeout);}catch(e){if(!e.timeout){const cause=e;e=Error("蓝牙写入 "+P.hex(b.subarray(0,2)).toUpperCase()+"（"+b.length+" 字节）："+cause.message,{cause});e.name=cause.name;}e.connection=true;throw e;}
     }
-    async function read(characteristic=control,timeout=8000){if(!portable.device?.gatt.connected||!characteristic){const e=Error("屏幕蓝牙已断开");e.connection=true;throw e;}try{const v=await bounded(characteristic.readValue(),"蓝牙读取",timeout);return new Uint8Array(v.buffer,v.byteOffset,v.byteLength);}catch(e){e.connection=true;throw e;}}
-    async function query(command,decode,timeout=8000){
-        for(let i=0;i<3;i++){await write(command,false,timeout);await sleep(120);const b=await read(control,timeout);try{const value=decode(b);if(command[0]===0xb4&&value.slot!==command[1])throw Error("提醒槽位回执不一致");return value;}catch(e){
-            if(i===2)throw Error(e.message+"（指令 "+P.hex(command).toUpperCase()+"，收到 "+b.length+" 字节："+P.hex(b.subarray(0,32))+"）",{cause:e});
-            if(command[0]!==0x93)await idle(await status(timeout),190);
-        }}
+    async function readRaw(characteristic,timeout){if(!portable.device?.gatt.connected||!characteristic){const e=Error("屏幕蓝牙已断开");e.connection=true;throw e;}try{const v=await bounded(characteristic.readValue(),"蓝牙读取",timeout);return new Uint8Array(v.buffer,v.byteOffset,v.byteLength);}catch(e){e.connection=true;throw e;}}
+    const write=(...args)=>serialGatt(()=>writeRaw(...args));
+    const read=characteristic=>serialGatt(()=>readRaw(characteristic,8000));
+    function transient(e){return !e.timeout&&portable.device?.gatt.connected&&(e.name==="NetworkError"||/already in progress/i.test(e.message));}
+    async function exchange(command,decode,timeout,delay){
+        const channel=control;
+        await writeRaw(command,false,timeout);
+        for(const wait of [delay,60,150]){
+            await sleep(wait);
+            const b=await readRaw(channel,timeout);
+            try{
+                const value=decode(b);
+                if(command[0]===0x9d&&b.length===32&&wait!==150)throw Error("显示能力返回无效");
+                if(command[0]===0xb4&&value.slot!==command[1])throw Error("提醒槽位回执不一致");
+                if(command[0]===0xbd&&command[1]===6&&value!==command[2]+1)throw Error("图库区域检查进度不一致");
+                return value;
+            }catch(e){
+                if(wait===150)throw Error(e.message+"（指令 "+P.hex(command).toUpperCase()+"，收到 "+b.length+" 字节："+P.hex(b.subarray(0,32))+"）",{cause:e});
+            }
+        }
+    }
+    async function query(command,decode,timeout=8000,fence=true){
+        const code=command[0],preflight=code===0xbd&&command[1]===6;
+        const untagged=[0x9a,0xa1,0xb7].includes(code)||(code===0xbd&&command[1]===5);
+        const delay=preflight?60:(untagged||code===0xba)?32:20;
+        for(let attempt=0;;attempt++){
+            try{return await serialGatt(async()=>{
+                // Unknown pixels have no offset echo. Observe a different-shaped reply before requesting each block.
+                if(untagged&&fence)await exchange(Uint8Array.of(0x93),P.status,timeout,20);
+                return exchange(command,decode,timeout,delay);
+            });}catch(e){
+                if(attempt===2||(e.connection&&!transient(e)))throw e;
+                if(code!==0x93)await idle(await status(timeout),190);
+                else await sleep(80);
+            }
+        }
     }
     async function status(timeout=8000){return {...await query(Uint8Array.of(0x93),P.status,timeout),...caps,...battery};}
     function block(size){return b=>{if(b.length!==size)throw Error("像素读回长度不一致");return b;};}
-    async function idle(s,seconds=95){const end=Date.now()+seconds*1000;while(true){if(s.error&&s.error!==2)throw Error("设备报错："+s.error);if(!s.busy)return s;if(Date.now()>end)throw Error("屏幕仍忙，请等待后读取状态");await sleep(1000);s=await status();}}
+    function matchBlock(expected,message){return b=>{if(!P.equal(b,expected))throw Error(message);return b;};}
+    async function idle(s,seconds=95){const start=Date.now();while(true){if(s.error&&s.error!==2)throw Error("设备报错："+s.error);if(!s.busy)return s;if(Date.now()-start>seconds*1000)throw Error("屏幕仍忙，请等待后读取状态");await sleep(Date.now()-start<2000?350:600);s=await status();}}
     async function committed(j,phase){await L.updateJob(j,{committed:true,status:"awaiting_display",phase});}
     async function configure(c,s){
         c=P.settings({...c,advertise_minutes:1,window_seconds:0});if(c.mode===1&&!s.global_clock_refresh)throw Error("此固件不支持笔画局刷，请先升级固件");if(c.mode===2&&!s.minute_region_refresh)throw Error("此固件不支持分钟局刷");if(c.clock_timezone!=="local"&&!s.timezone_clock)throw Error("欧洲时钟需要 V1.3.0 固件");
-        s=await idle(s);if(s.timezone_clock)await write(P.timezone(c.clock_timezone,new Date(),s.english_clock&&P.englishClock(c.clock_timezone,c.clock_language)));await write(Uint8Array.of(0x94,c.mode,c.full_every));await write(Uint8Array.of(0x99,c.refresh_minutes,1,0));const actual=await status(),wanted={mode:c.mode,full_every:c.full_every,clock_refresh_minutes:c.refresh_minutes,advertise_every_minutes:1,advertise_window_seconds:0};if(s.timezone_clock)wanted.clock_timezone=P.europeanClock(c.clock_timezone)?"Europe/Amsterdam":"local";if(s.english_clock)wanted.clock_language=P.englishClock(c.clock_timezone,c.clock_language)?"en":"zh-CN";if(actual.error||Object.entries(wanted).some(([k,v])=>actual[k]!==v))throw Error("设备设置读回不一致");return actual;
+        s=await idle(s);
+        const tz=P.timezone(c.clock_timezone,new Date(),s.english_clock&&P.englishClock(c.clock_timezone,c.clock_language));
+        const policy={mode:c.mode,full_every:c.full_every},timing={clock_refresh_minutes:c.refresh_minutes,advertise_every_minutes:1,advertise_window_seconds:0};
+        const zone=s.timezone_clock?{clock_timezone:tz[1]?"Europe/Amsterdam":"local",clock_summer_time:!!tz[2]}:{};
+        if(s.english_clock)zone.clock_language=tz[3]?"en":"zh-CN";
+        const differs=(state,wanted)=>Object.entries(wanted).some(([k,v])=>state[k]!==v);
+        const wanted={...zone,...policy,...timing};
+        if(!s.error&&!differs(s,wanted))return s;
+        if(differs(s,zone))await write(tz);
+        if(s.error||differs(s,policy))await write(Uint8Array.of(0x94,c.mode,c.full_every));
+        if(differs(s,timing))await write(Uint8Array.of(0x99,c.refresh_minutes,1,0));
+        const actual=await status();
+        if(actual.error||differs(actual,wanted))throw Error("设备设置读回不一致");return actual;
     }
     function reminderOffset(zone,now=new Date()){
         return P.europeanClock(zone)?-now.getTimezoneOffset()*60:P.zoneOffset(zone,now);
@@ -39,7 +112,7 @@ const ELinkBLE = (() => {
     async function completed(j,generation,mode,transfer){
         const end=Date.now()+190000;
         while(Date.now()<end){
-            await sleep(1000);
+            await sleep(end-Date.now()>188000?350:600);
             const s=await status();
             if(j.action==="overview"&&mode===5&&s.error===2&&!s.busy&&s.display_generation===generation){
                 await L.updateState(j.address,s);
@@ -54,10 +127,30 @@ const ELinkBLE = (() => {
         }
         throw Error("190 秒内未取得刷新完成回执，请读取状态并查看屏幕");
     }
-    async function slots(){const values=[];for(let i=0;i<8;i++){const s=await query(Uint8Array.of(0xb4,i),P.slot);if(caps.reminder_summary)Object.assign(s,await query(Uint8Array.of(0xbb,i),P.runtime));values.push(s);}return values;}
-    async function ram(progress){const frame=new Uint8Array(8000);for(const plane of [0,4000])for(let off=0;off<4000;off+=128){const b=await query(P.packet(0x9a,[[2,plane+off]]),block(128));frame.set(b.subarray(0,Math.min(128,4000-off)),plane+off);if(progress&&((off/128+1)%8===0||off+128>=4000))await progress(plane+Math.min(off+128,4000));}return frame;}
-    async function readFrame(s,progress){const frame=await ram(progress),check=await status();if(check.busy||check.error||["display_mode","display_generation","transfer_id","firmware_id"].some(k=>check[k]!==s[k]))throw Object.assign(Error("读回期间页面已变化，请重新读取状态"),{pageChanged:true});return frame;}
-    async function capture(j,s,progress){const frame=await readFrame(s,progress);j.payload={...j.payload,display_png:ELinkRenderer.png(frame)};await L.updateJob(j,{payload:j.payload});return frame;}
+    async function slots(includeRuntime=true){const values=[];for(let i=0;i<8;i++){const s=await query(Uint8Array.of(0xb4,i),P.slot);if(includeRuntime&&caps.reminder_summary)Object.assign(s,await query(Uint8Array.of(0xbb,i),P.runtime));values.push(s);}return values;}
+    async function ram({progress,expected,photo,error}={}){
+        const frame=new Uint8Array(8000);
+        for(const plane of [0,4000])for(let off=0;off<4000;off+=128){
+            const offset=plane+off,count=Math.min(128,4000-off);
+            // The calendar sidebar is rendered by firmware. Only compare supplied image columns.
+            const skip=photo?Math.max(0,1216-off):0;
+            const bytes=await query(P.packet(0x9a,[[2,offset]]),b=>{
+                block(128)(b);
+                if(expected&&skip<count&&!P.equal(b.subarray(skip,count),expected.subarray(offset+skip,offset+count)))throw Error(error);
+                return b;
+            });
+            frame.set(bytes.subarray(0,count),offset);
+            if(progress&&((off/128+1)%8===0||off+count===4000))await progress(offset+count);
+        }
+        return frame;
+    }
+    async function capture(j,s,options){
+        const frame=await ram(options),check=await status();
+        if(check.busy||check.error||["display_mode","display_generation","transfer_id","firmware_id"].some(k=>check[k]!==s[k]))
+            throw Object.assign(Error("读回期间页面已变化，请重新读取状态"),{pageChanged:true});
+        await L.updateJob(j,{payload:{...j.payload,display_png:ELinkRenderer.png(frame)}});
+        return frame;
+    }
     async function albumState(){try{return await query(Uint8Array.of(0xbd,0),P.album);}catch(e){if(e.connection)throw e;const s=await status();if(s.error!==6)throw e;caps.offline_album=false;return null;}}
     async function albumSlot(j,s){
         s=await idle(s,190);const a=await albumState(),p=j.payload,index=p.index;
@@ -96,15 +189,47 @@ const ELinkBLE = (() => {
         if(after.error||after.firmware_id!==s.firmware_id||after.mode!==s.mode||after.full_every!==s.full_every){const e=Error("蓝牙长包检查未完成，尚未写入图像或固件");e.capacityMismatch=true;throw e;}
     }
     async function transferAmount(s){
-        if((s.max_image_payload||17)<128)return 17;if(imagePayload!==null)return imagePayload;
-        try{await capacityProbe(131,s);imagePayload=128;}catch(e){if(e.capacityMismatch||!portable.device?.gatt.connected)throw e;imagePayload=17;}return imagePayload;
+        if((s.max_image_payload||17)<128||limitedChannel===control)return 17;
+        const key=cacheKey(s);
+        if(payloadCache.has(key))return payloadCache.get(key);
+        try{await capacityProbe(131,s);}catch(e){if(e.capacityMismatch||e.timeout||!portable.device?.gatt.connected)throw e;limitedChannel=control;return 17;}
+        payloadCache.set(key,128);return 128;
+    }
+    // Only offset-addressed writes can recover a lost ATT response from the device cursor.
+    async function writeChunk(packet,large,cursor){
+        for(let attempt=0;;attempt++){
+            try{await write(packet,large);return true;}catch(e){
+                const sizeRejected=large&&/length|capacity|size|too long|not supported/i.test(e.cause?.message||e.message);
+                if(e.timeout||!portable.device?.gatt.connected||(!sizeRejected&&!transient(e)))throw e;
+                const offset=P.view(packet).getUint16(1,true),received=await cursor();
+                if(received===offset+packet.length-3)return true;
+                if(received!==offset)throw Error("设备接收位置不一致，已停止传输");
+                if(large)return false;
+                if(attempt===2)throw e;
+                await sleep(60*(attempt+1));
+            }
+        }
     }
     async function uploadFrame(j,frame,transfer,progress){
-        const before=await status(),amount=await transferAmount(before),sum=frame.reduce((a,b)=>a+b,0)&65535;
+        const before=await status(),sum=frame.reduce((a,b)=>a+b,0)&65535;
+        let amount=await transferAmount(before),packets=0;
         const begin=P.packet(0x95,[[2,transfer],[2,sum]],P.isApiMode(before.display_mode)?Uint8Array.of(0):undefined);
         await write(begin);let check=await status();if(check.error||check.transfer_id!==transfer||check.display_mode!==1)throw Error("设备拒绝开始传图");
-        for(let off=0;off<8000;off+=amount){const packet=new Uint8Array(3+Math.min(amount,8000-off));packet[0]=0x96;P.view(packet).setUint16(1,off,true);packet.set(frame.subarray(off,off+amount),3);await write(packet,amount>17);if((Math.floor(off/amount)+1)%32===0||off+amount>=8000){check=await status();const expected=Math.min(off+amount,8000);if(check.error||check.received!==expected)throw Error("接收位置不一致，已停止发送");await L.updateJob(j,progress(expected));}}
-        if(check.sum16!==sum)throw Error("图片校验和不一致");return {...check,pixel_payload_bytes:amount};
+        for(let off=0;off<frame.length;){
+            const bytes=frame.subarray(off,off+amount),packet=new Uint8Array(3+bytes.length);
+            packet[0]=0x96;P.view(packet).setUint16(1,off,true);packet.set(bytes,3);
+            const sent=await writeChunk(packet,amount>17,async()=>{
+                if(!Object.keys(caps).length)throw Error("设备传输状态不一致");
+                await query(Uint8Array.of(0x9d),P.capabilities);
+                const cur=await status();
+                if(cur.error||cur.display_mode!==1||cur.transfer_id!==transfer)throw Error("设备传输状态不一致");
+                return cur.received;
+            });
+            if(!sent){amount=17;limitedChannel=control;payloadCache.delete(cacheKey(before));continue;}
+            off+=packet.length-3;packets++;
+            if(packets%32===0||off===frame.length){check=await status();if(check.error||check.transfer_id!==transfer||check.received!==off)throw Error("接收位置不一致，已停止传输");await L.updateJob(j,progress(off));}
+        }
+        if(check.sum16!==sum)throw Error("图片校验和不一致");return {...check,pixel_payload_bytes:amount,pixel_packets:packets};
     }
     async function installAlbum(j,s){
         const english=j.payload.mode==="calendar"&&calendarEnglish(j.payload,s);
@@ -148,20 +273,24 @@ const ELinkBLE = (() => {
             if(recovered){
                 if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，图库结果待核对");
                 await L.updateJob(j,{phase:"图片已发送，正在恢复连接以确认保存结果（"+(attempt+1)+"/3）",progress:90});
-                try{device.gatt.disconnect();await sleep(1000);await bounded(device.gatt.connect(),"图库提交后重连",15000,device);await channels(device);}catch(e){e.connection=true;throw e;}
+                try{device.gatt.disconnect();await sleep(1000);await bounded(device.gatt.connect(),"图库提交后重连",15000,device,true);await channels(device);}catch(e){e.connection=true;throw e;}
                 if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，图库结果待核对");portable.session=device.id;
             }
             await L.updateJob(j,{phase:"图片已发送，等待屏幕刷新并核对图库清单",progress:91});check=await idle(await status(),190);a=await albumState();
             if(check.firmware_id!==s.firmware_id||check.display_mode!==(english?19:7+mode)||check.display_generation===generation||!a||!a.enabled||!a.running||a.writing||a.index!==0||a.sequence!==sequence||a.count!==frames.length||a.mode!==mode||(a.calendar_language==="en")!==english||a.interval_minutes!==p.interval_minutes||!same(a.crc32,crcs)||!same(a.photo_x,positions))throw Error("播放列表提交后的读回配置不一致，请读取状态核对");
-            const actual=await capture(j,check,bytes=>L.updateJob(j,{phase:"正在核对首张画面 · "+bytes+"/8000 字节",progress:93+Math.floor(4*bytes/8000)})),expected=mode?P.photoFrame(frames[0],positions[0]):frames[0];
-            if(mode?[0,4000].some(o=>!P.equal(actual.subarray(o+1216,o+4000),expected.subarray(o+1216,o+4000))):!P.equal(actual,expected))throw Error("图库首张像素读回不一致");
+            if(strictPixels){
+                await capture(j,check,{
+                    expected:mode?P.photoFrame(frames[0],positions[0]):frames[0],photo:!!mode,error:"图库首张像素读回不一致",
+                    progress:bytes=>L.updateJob(j,{phase:"正在核对首张画面 · "+bytes+"/8000 字节",progress:93+Math.floor(4*bytes/8000)})
+                });
+            }
             break;
         }catch(e){if(!e.connection||attempt===2)throw e;recovered=true;}
         check={...check,album:a};
         // shortcut: this firmware starts rotation on commit; use a paused commit when firmware supports it.
         if(p.auto_rotate!==true){await L.updateJob(j,{phase:"保存已核对，关闭自动换图",progress:98});check=await stopAlbum(j,check);a=check.album;}
         check.album=await L.restoreAlbum(a,[]);await L.updateState(j.address,check);L.stopPlans(j.address);
-        return {...check,result:reuse?"album_config_verified":"album_flash_verified",generation_after:check.display_generation,offline:true,reused_gallery:reuse,recovered_after_disconnect:recovered,transmitted_image_bytes:reuse?0:8000*frames.length,optical_result_verified:false};
+        return {...check,result:reuse?"album_config_verified":"album_flash_verified",display_pixels_read:strictPixels,generation_after:check.display_generation,offline:true,reused_gallery:reuse,recovered_after_disconnect:recovered,transmitted_image_bytes:reuse?0:8000*frames.length,optical_result_verified:false};
     }
     async function rotateAlbum(j,s){
         if(!s.offline_album||!s.album_minute_tick)throw Error("自动换图需要 1.5.9 或更新固件");
@@ -174,7 +303,7 @@ const ELinkBLE = (() => {
         try{await write(P.packet(0xbd,[[1,3],[1,a.calendar_language==="en"?9:a.mode],[2,p.interval_minutes]]),false,190000);}catch(e){if(!e.connection)throw e;recovered=true;}
         for(let attempt=0;;attempt++)try{
             if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，自动换图结果待核对");
-            if(recovered){try{device.gatt.disconnect();await sleep(1000);await bounded(device.gatt.connect(),"自动换图设置后重连",15000,device);await channels(device);}catch(e){e.connection=true;throw e;}}
+            if(recovered){try{device.gatt.disconnect();await sleep(1000);await bounded(device.gatt.connect(),"自动换图设置后重连",15000,device,true);await channels(device);}catch(e){e.connection=true;throw e;}}
             if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，自动换图结果待核对");
             check=await idle(await status(),190);after=await albumState();
             if(check.firmware_id!==s.firmware_id||check.display_mode!==(a.calendar_language==="en"?19:7+a.mode)||!after?.enabled||!after.running||after.writing||after.sequence!==((a.sequence+1)>>>0)||after.interval_minutes!==p.interval_minutes||["count","crc32","photo_x","calendar_language","mode"].some(k=>!same(after[k],a[k])))throw Error("自动换图设置读回不一致，请读取状态核对");
@@ -192,7 +321,19 @@ const ELinkBLE = (() => {
             await write(P.packet(0xa0,[[1,0],[2,meta.raw.length]]));
             for(let off=0;off<wire.length;off+=256){for(const [command,offset] of [[0xa2,0],[0xa3,128]]){const packet=new Uint8Array(136);packet.fill(255);packet[0]=command;packet.set(wire.subarray(off+offset,off+offset+128),8);await write(packet,true);}await L.updateJob(j,{phase:"上传到非活动固件区",progress:5+Math.floor(55*(off+256)/wire.length)});}
             const expected=wire.slice();expected[2]=255;
-            for(let off=0;off<wire.length;off+=128){let verified=false;for(let i=0;i<3;i++){const b=await query(P.packet(0xa1,[[2,off]]),block(128));if(off===0){if(b[3]>127)throw Error("OTA 启动区序号不安全，未提交");expected[3]=b[3];}if(P.equal(b,expected.subarray(off,off+128))){verified=true;break;}}if(!verified)throw Error("OTA 读回不一致，偏移 "+off);await L.updateJob(j,{phase:"逐块读回全部固件",progress:60+Math.floor(30*(off+128)/wire.length)});}
+            for(let off=0;off<wire.length;off+=128){
+                const bytes=expected.subarray(off,off+128);
+                await query(P.packet(0xa1,[[2,off]]),b=>{
+                    if(b.length!==128)throw Error("像素读回长度不一致");
+                    if(off===0){
+                        if(b[3]>127)throw Error("OTA 启动区序号不安全，未提交");
+                        bytes[3]=b[3];
+                    }
+                    if(!P.equal(b,bytes))throw Error("OTA 读回不一致，偏移 "+off);
+                    return b;
+                },8000,off===0||P.equal(expected.subarray(off-128,off),bytes));
+                await L.updateJob(j,{phase:"逐块读回全部固件",progress:60+Math.floor(30*(off+128)/wire.length)});
+            }
             receipt.result="ota_readback_verified";await L.updateJob(j,{receipt,phase:"提交启动标记，等待设备重启核对版本",progress:92});finalized=true;
             try{await write(Uint8Array.of(0xa4));}catch(e){if(!e.connection)throw e;}device.gatt.disconnect();
             const end=Date.now()+120000;let check,lastError;
@@ -200,9 +341,9 @@ const ELinkBLE = (() => {
                 if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，OTA 结果待核对");
                 await L.updateJob(j,{phase:"固件已提交，等待屏幕重启并重连核对版本",progress:92});
                 try{
-                    try{await bounded(device.gatt.connect(),"OTA 重启后重连",15000,device);await channels(device);}catch(e){e.connection=true;throw e;}
+                    try{await bounded(device.gatt.connect(),"OTA 重启后重连",15000,device,true);await channels(device);}catch(e){e.connection=true;throw e;}
                     if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，OTA 结果待核对");
-                    caps={};battery={};imagePayload=null;
+                    caps={};battery={};
                     const boot=await status();if(boot.firmware_id!==meta.firmware_id)throw Error("重启后版本与升级包不一致，请读取状态核对");caps=await query(Uint8Array.of(0x9d),P.capabilities);check={...boot,...caps};break;
                 }catch(e){if(!e.connection&&!e.timeout)throw e;lastError=e;device.gatt.disconnect();}
             }
@@ -220,15 +361,17 @@ const ELinkBLE = (() => {
         const reason=P.reminderPageError(s);if(reason)throw Error(ui(reason));
         s=await stopAlbum(j,s);
         if(!s.reminder_summary)throw Error("任务汇总需要 V1.5.0 固件");s=await idle(s,190);if(!s.time_initialized)s=await initialized(L.device(j.address).settings,s);
-        await write(P.packet(0xb3,[[4,reminderOffset(L.device(j.address).settings.clock_timezone),true]]));const generation=s.display_generation;await committed(j,"切换今日任务汇总，等待屏幕完成");await write(Uint8Array.of(0xb9));const after=await completed(j,generation,5),frame=await ram(),check=await status();if(check.busy||check.display_mode!==5||check.display_generation!==after.display_generation)throw Error("读回期间页面已变化，请重新读取状态");
-        j.payload.display_png=ELinkRenderer.png(frame);await L.updateJob(j,{payload:j.payload});L.stopPlans(j.address);return {...check,result:"reminder_summary_ram_verified",generation_after:check.display_generation,summary_sha256:await P.sha256(frame),optical_result_verified:false};
+        await write(P.packet(0xb3,[[4,reminderOffset(L.device(j.address).settings.clock_timezone),true]]));const generation=s.display_generation;await committed(j,"切换今日任务汇总，等待屏幕完成");await write(Uint8Array.of(0xb9));
+        const after=await completed(j,generation,5),frame=strictPixels?await capture(j,after):null;
+        L.stopPlans(j.address);
+        return {...after,result:frame?"reminder_summary_ram_verified":"reminder_summary_display_confirmed",display_pixels_read:!!frame,generation_after:after.display_generation,...(frame?{summary_sha256:await P.sha256(frame)}:{}),optical_result_verified:false};
     }
     async function cancelTokens(j,tokens,values){
         for(const token of new Set(tokens.filter(Boolean)))for(const s of values){if(s.token!==token||s.state===248)continue;await committed(j,"取消日程并读回确认");await write(P.packet(0xb5,[[1,s.slot],[4,token]]));const check=await query(Uint8Array.of(0xb4,s.slot),P.slot);if(check.token!==token||check.state!==248)throw Error("设备未确认日程取消");}
     }
     async function install(j,s){
         const reason=P.reminderPageError(s);if(reason&&j.payload.operation!=="cancel")throw Error(ui(reason));
-        if(!s.reminder_summary)throw Error("离线重复提醒需要 V1.5.0 或更新固件");s=await idle(s,190);let values=await slots();const p=j.payload;
+        if(!s.reminder_summary)throw Error("离线重复提醒需要 V1.5.0 或更新固件");s=await idle(s,190);const values=await slots(false),p=j.payload;
         const apiActive=P.isApiMode(s.display_mode);
         if(p.operation==="cancel"){await cancelTokens(j,[p.token,p.previous_token],values);const after=await status();return {...((apiActive||reason)?after:await overview(j,after)),result:"reminder_cancel_verified",token:p.token};}
         if(apiActive)throw Error("本屏正在显示 API 推送，请先切换显示页面再写入提醒");
@@ -245,15 +388,37 @@ const ELinkBLE = (() => {
         else{
             const free=values.find(v=>v.state!==254);if(!free)throw Error("设备提醒存储已满，请先取消旧提醒");slot=free.slot;
             await L.updateJob(j,{phase:"提前写入提醒画面到设备 Flash"});await write(Uint8Array.of(0xb6));await write(P.packet(0xb0,[[1,slot],[4,p.token],[4,p.due],[4,checksum]]));
-            for(let off=0;off<8000;off+=17){await write(P.packet(0xb1,[[2,off]],frame.subarray(off,off+17)));if(Math.floor(off/17)%32===0||off+17>=8000){const check=await query(Uint8Array.of(0xb4,slot),P.slot);if(check.received!==Math.min(off+17,8000)||!check.writing)throw Error("提醒写入位置不一致");await L.updateJob(j,{progress:5+Math.floor(65*Math.min(off+17,8000)/8000)});}}
-            await L.updateJob(j,{phase:"全量读回提醒像素，确认后激活"});const readback=new Uint8Array(8000);
-            for(let off=0;off<8000;off+=128)readback.set(await query(P.packet(0xb7,[[1,slot],[2,off]]),block(Math.min(128,8000-off))),off);if(!P.equal(readback,frame))throw Error("全量提醒像素读回失败，未启用日程");
+            const cursor=async()=>{
+                const check=await query(Uint8Array.of(0xb4,slot),P.slot);
+                if(!check.writing||check.active_slot!==slot||check.crc32!==checksum)throw Error("提醒写入位置不一致");
+                return check.received;
+            };
+            for(let off=0;off<8000;off+=17){
+                const end=Math.min(off+17,8000);
+                await writeChunk(P.packet(0xb1,[[2,off]],frame.subarray(off,end)),false,async()=>{await status();return cursor();});
+                if((off/17+1)%32===0||end===8000){
+                    if(await cursor()!==end)throw Error("提醒写入位置不一致");
+                    await L.updateJob(j,{progress:5+Math.floor(65*end/8000)});
+                }
+            }
+        }
+        if(strictPixels){
+            await L.updateJob(j,{phase:"核对设备上的提醒像素"});
+            for(let off=0;off<8000;off+=128)await query(P.packet(0xb7,[[1,slot],[2,off]]),matchBlock(frame.subarray(off,off+128),"提醒像素读回失败"));
+        }
+        if(!existing){
             for(let off=0;off<156;off+=18)await write(P.packet(0xb8,[[1,off]],metadata.subarray(off,off+18)));
             await committed(j,"启用已验证的离线提醒，等待设备确认");await write(P.packet(0xb2,[[4,p.token]]));
         }
-        const readback=new Uint8Array(metadata.length);for(const off of [0,128])readback.set(await query(P.packet(0xba,[[1,slot],[2,off]]),block(Math.min(128,156-off))),off);if(metadata.length===157)readback.set(await query(P.packet(0xba,[[1,slot],[2,156]]),block(1)),156);if(!P.equal(readback,metadata))throw Error("提醒策略读回不一致");
+        for(const off of metadata.length===157?[0,128,156]:[0,128]){
+            const end=off===156?157:Math.min(off+128,156);
+            await query(P.packet(0xba,[[1,slot],[2,off]]),matchBlock(metadata.subarray(off,end),"提醒策略读回不一致"));
+        }
         const check=await query(Uint8Array.of(0xb4,slot),P.slot);if(check.token!==p.token||![254,252].includes(check.state)||check.due!==p.due||check.crc32!==checksum||!check.clock_ready)throw Error("设备尚未确认离线提醒已启用");
-        await cancelTokens(j,[p.previous_token],await slots());const summary=await overview(j,await status()),runtime=await query(Uint8Array.of(0xbb,slot),P.runtime);
+        for(const old of values.filter(v=>p.previous_token&&v.token===p.previous_token&&v.slot!==slot)){
+            await cancelTokens(j,[p.previous_token],[await query(Uint8Array.of(0xb4,old.slot),P.slot)]);
+        }
+        const summary=await overview(j,await status()),runtime=await query(Uint8Array.of(0xbb,slot),P.runtime);
         return {...summary,...runtime,result:"reminder_flash_verified",slot,token:p.token,due:p.due,crc32:checksum,sha256:await P.sha256(frame),bytes:8000,offline:true,slot_state:check.state,optical_result_verified:false};
     }
     function calendarEnglish(payload,s){
@@ -266,7 +431,7 @@ const ELinkBLE = (() => {
         const english=photo&&calendarEnglish(j.payload,s);
         s=await stopAlbum(j,s);const started=Date.now();
         if(photo&&!s.photo_calendar_wide)throw Error("新版图片日历需要 1.5.9 或更新固件");
-        let p=j.payload;if(p.kind==="notice"){p={...p,...await ELinkRenderer.noticeBattery(p.png,s.battery_percent),battery};await L.updateJob(j,{payload:p});}
+        let p=j.payload;if(p.kind==="notice"){p={...p,...await rendererForFirmware(s).noticeBattery(p.png,s.battery_percent),battery};await L.updateJob(j,{payload:p});}
         const frame=P.decode64(p.frame);if(frame.length!==8000||await P.sha256(frame)!==p.sha256)throw Error("排队画面像素校验失败");
         if(p.scheduled){const old=L.summary().jobs.find(old=>old.address===j.address&&old.action==="publish"&&old.status==="succeeded");if(old?.sha256===p.sha256&&s.display_mode===2&&!s.busy&&old.receipt.transfer_id===s.transfer_id&&old.receipt.generation_after===s.display_generation&&old.receipt.firmware_id===s.firmware_id)return {...old.receipt,result:"content_unchanged"};}
         const previous=L.device(j.address).settings;
@@ -277,18 +442,33 @@ const ELinkBLE = (() => {
         }else s=await initialized(previous,s);
         const transfer=1+crypto.getRandomValues(new Uint16Array(1))[0]%65535,generation=s.display_generation,prepared=Date.now();
         const uploaded=await uploadFrame(j,frame,transfer,n=>({phase:"传输已核对 "+n+"/8000 字节",progress:5+Math.floor(85*n/8000)}));
-        const transferred=Date.now(),amount=uploaded.pixel_payload_bytes,receipt={transfer_id:transfer,sha256:p.sha256,generation_before:generation,bytes:8000,firmware_id:s.firmware_id,battery,pixel_payload_bytes:amount,pixel_packets:Math.ceil(8000/amount),transfer_seconds:(transferred-prepared)/1000};await L.updateJob(j,{receipt,progress:92});await committed(j,"图片已接收，等待清屏和刷新回执");await write(photo?Uint8Array.of(0x9c,english?14:3):P.packet(0x97,[[2,transfer]]),false,190000);const after=await completed(j,generation,photo?(english?18:6):2,transfer),refreshed=Date.now();
-        const actual=await capture(j,after);if(photo?[0,4000].some(o=>!P.equal(actual.subarray(o+1216,o+4000),frame.subarray(o+1216,o+4000))):!P.equal(actual,frame))throw Error("刷新后的像素与发送图片不一致，请读取状态核对");L.stopPlans(j.address);return {...receipt,result:"busy_completed",generation_after:after.display_generation,refresh_seconds:(refreshed-transferred)/1000,readback_seconds:(Date.now()-refreshed)/1000,total_seconds:(Date.now()-started)/1000,optical_result_verified:false};
+        const transferred=Date.now(),amount=uploaded.pixel_payload_bytes,receipt={transfer_id:transfer,sha256:p.sha256,generation_before:generation,bytes:8000,firmware_id:s.firmware_id,battery,pixel_payload_bytes:amount,pixel_packets:uploaded.pixel_packets,transfer_seconds:(transferred-prepared)/1000};await L.updateJob(j,{receipt,progress:92});await committed(j,"图片已接收，等待清屏和刷新回执");await write(photo?Uint8Array.of(0x9c,english?14:3):P.packet(0x97,[[2,transfer]]),false,190000);const after=await completed(j,generation,photo?(english?18:6):2,transfer),refreshed=Date.now();
+        if(strictPixels){
+            await capture(j,after,{expected:frame,photo,error:"刷新后的像素与发送图片不一致，请读取状态核对"});
+        }
+        L.stopPlans(j.address);return {...receipt,result:"busy_completed",generation_after:after.display_generation,refresh_seconds:(refreshed-transferred)/1000,display_mode:after.display_mode,display_pixels_read:strictPixels,readback_seconds:strictPixels?(Date.now()-refreshed)/1000:null,total_seconds:(Date.now()-started)/1000,optical_result_verified:false};
     }
-    async function readDevice(){
+    async function readDevice(freshBattery=false){
         caps={};battery={};
         let s;try{s=await query(Uint8Array.of(0x93),P.status);}catch(e){if(e.connection)throw e;s={protocol:0,display_mode:"legacy",note:"原版仅支持校时"};}
-        if(s.protocol===1){try{caps=await query(Uint8Array.of(0x9d),P.capabilities);}catch(e){if(e.connection||s.calendar_en)throw e;await query(Uint8Array.of(0x93),P.status);}}
-        try{battery={...P.battery(await read(volts)),battery_read_at:Date.now()/1000};}catch(e){battery={battery_mv:null,battery_percent:null,battery_error:e.message,battery_read_at:Date.now()/1000};if(!portable.device?.gatt.connected)throw e;}
+        if(s.protocol===1){
+            const key=cacheKey(s);
+            if(capCache.has(key))caps={...capCache.get(key)};
+            else try{
+                caps=await query(Uint8Array.of(0x9d),P.capabilities);
+                if(Object.keys(caps).length)capCache.set(key,{...caps});
+            }catch(e){if(e.connection||s.calendar_en)throw e;await query(Uint8Array.of(0x93),P.status);}
+        }
+        const key=cacheKey(s);
+        if(!freshBattery&&batterySample?.key===key&&Date.now()-batterySample.time<30000)battery=batterySample.value;
+        else try{
+            battery={...P.battery(await read(volts)),battery_read_at:Date.now()/1000};
+            batterySample={key,time:Date.now(),value:battery};
+        }catch(e){battery={battery_mv:null,battery_percent:null,battery_error:e.message,battery_read_at:Date.now()/1000};if(!portable.device?.gatt.connected)throw e;}
         return {...s,...caps,...battery};
     }
     async function readConnection(address){
-        let s=await readDevice();
+        let s=await readDevice(true);
         if(s.offline_album&&!s.busy&&!s.error){
             const album=await albumState();
             s={...s,offline_album:!!album,album:album&&!album.writing?await L.restoreAlbum(album,[]):album};
@@ -296,10 +476,11 @@ const ELinkBLE = (() => {
         await L.updateState(address,s);
     }
     async function execute(j){
-        if(working)throw Error("蓝牙事务尚未结束");working=true;
+        if(working||portable.connecting)throw Error("蓝牙事务尚未结束");working=true;
+        strictPixels=localStorage.getItem("elink-strict-pixels")==="1";
         try{
             if(portable.address!==j.address||!portable.device?.gatt.connected){const e=Error("目标屏幕未连接");e.connection=true;throw e;}
-            let s=await readDevice();await L.updateState(j.address,s);const c=L.device(j.address).settings;
+            let s=await readDevice(j.action==="probe");await L.updateState(j.address,s);const c=L.device(j.address).settings;
             if(j.action==="probe"){
                 s=await idle(s,190);if(s.offline_album){s.album=await albumState();s.offline_album=!!s.album;if(s.album&&!s.album.writing)s.album=await L.restoreAlbum(s.album,[]);}
                 if(s.offline_reminders){const values=await slots();s.reminder_slots=values;await L.reconcile(j.address,values);}
@@ -394,15 +575,15 @@ const ELinkBLE = (() => {
             }
             if(portable.device&&portable.device!==dev){if(working||pending(portable.address))throw Error(ui("当前屏幕任务尚未完成，请先等待或取消队列"));await stop();}
             try{
-                for(let attempt=0;;attempt++){try{if(!dev.gatt.connected)await bounded(dev.gatt.connect(),ui("连接屏幕"),20000,dev);break;}catch(e){if(e.timeout||attempt===2)throw e;await sleep(500*(attempt+1));}}
-                await channels(dev);imagePayload=null;
+                for(let attempt=0;;attempt++){try{if(!dev.gatt.connected)await bounded(dev.gatt.connect(),ui("连接屏幕"),20000,dev,true);break;}catch(e){if(restore||e.timeout||attempt===2)throw e;await sleep(500*(attempt+1));}}
+                await channels(dev);
                 if(!L.summary().devices.some(d=>d.address===actual&&d.name===dev.name))await L.api("/api/register",{address:actual,name:dev.name});
                 knownDevices.set(actual,dev);portable.device=dev;portable.address=actual;portable.session=dev.id;portable.paused=false;closing="";sessionStorage.removeItem("elink-paused");localStorage.setItem("elink-last-address",actual);localStorage.setItem("elink-device-"+actual,dev.id);
                 dev.ongattserverdisconnected=()=>{if(portable.device!==dev||dev.gatt.connected)return;portable.session="";control=volts=null;$("portable-status").textContent=closing||ui("屏幕失联 · 等待自动重连");if(typeof operationLocks==="function")operationLocks();};
                 $("portable-status").textContent=ui("已连接 {0} · 本机蓝牙", dev.name);
                 if(initialRead)await readConnection(actual);
                 lastActivity=Date.now();
-                portable.reconnect=true;
+                portable.reconnect=true;portable.retryCount=portable.retryAfter=0;
                 return actual;
             }catch(e){if(dev.gatt.connected)dev.gatt.disconnect();throw e;}
         });
@@ -427,15 +608,14 @@ function portableRecover(){
     if(!ELinkLocal.isOwner()||portable.paused||portable.connecting||ELinkBLE.working()||Date.now()<portable.retryAfter)return;
     const queued=state.jobs.find(j=>["queued","waiting"].includes(j.status)&&(portable.address===j.address||localStorage.getItem("elink-device-"+j.address)));
     const connected=!!(portable.device?.gatt.connected&&portable.session);
-    const restoreCurrent=!connected&&portable.reconnect&&document.visibilityState==="visible";
+    const restoreCurrent=!connected&&portable.reconnect&&portable.retryCount<4&&document.visibilityState==="visible";
     const address=queued?.address||(restoreCurrent?portable.address:"");
     if(!address||(connected&&portable.address===address))return;
     if(connected&&pending(portable.address))return;
-    // A foreground interruption gets one recovery cycle. Queued jobs retain their retry policy.
-    if(!queued)portable.reconnect=false;
-    portable.retryAfter=Date.now()+15000;
     return ensurePortable(address,false,true).then(()=>refresh()).catch(e=>{
-        $("portable-status").textContent=ui(queued?"等待连接屏幕 · {0}":"自动重连失败 · {0} · 请在屏幕卡片点击连接",ELinkI18n.diagnostic(e.message));
+        portable.retryCount++;
+        portable.retryAfter=Date.now()+Math.min(15000,2000*2**Math.min(3,portable.retryCount-1));
+        $("portable-status").textContent=ui(queued||portable.retryCount<4?"等待连接屏幕 · {0}":"自动重连失败 · {0} · 请在屏幕卡片点击连接",ELinkI18n.diagnostic(e.message));
     });
 }
 async function connectScreen(address){
@@ -449,6 +629,9 @@ async function disconnectScreen(address){
 }
 $("scan").onclick=()=>perform($("scan"),async()=>{portable.connecting=ELinkBLE.discover();if(typeof operationLocks==="function")operationLocks();try{const address=await portable.connecting;await refresh();selectDevice(address);message(ui("已加入屏幕列表。请在对应卡片点击连接。"));}finally{portable.connecting=null;}});
 $("portable-status").textContent=ui("先搜索附近屏幕，再在对应卡片连接");
+document.addEventListener?.("visibilitychange",()=>{
+    if(document.visibilityState==="visible"&&!portable.paused){portable.retryAfter=portable.retryCount=0;void portableRecover();}
+});
 window.addEventListener("pagehide",()=>ELinkBLE.stop());window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
 setInterval(async()=>{
     try{await ELinkLocal.ready;await ELinkBLE.releaseIdle();await ELinkLocal.tick();}
