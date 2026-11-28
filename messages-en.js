@@ -146,7 +146,7 @@ const englishMessages = {
   "升级对象：请先选择当前查看标签": "Select one screen to update",
   "加载在线固件 1.5.40": "Load online firmware 1.5.40",
   "加载在线固件 1.5.41": "Load online firmware 1.5.41",
-  "加载在线固件 1.5.43": "Load online firmware 1.5.43",
+  "加载在线固件 1.5.45": "Load online firmware 1.5.45",
   "适用于 DA14585 五触点 250×122 黑白红屏。固件 1.5.41 更新离线提醒画面和 LED 时长。加载固件后，点击“开始蓝牙 OTA”，并输入大写 UPDATE 确认。": "For DA14585 five-pad 250 × 122 black, white and red screens. Firmware 1.5.41 updates offline reminder layouts and LED timing. Load the firmware, choose “Start Bluetooth OTA”, then type UPDATE in uppercase to confirm.",
   "红底白字": "White text on red",
   "红底白字 + LED": "White text on red + LED",

@@ -92,16 +92,16 @@ function renderSelection(){
     $("saved-preview").hidden=!id||photo;$("photo-canvas").hidden=!id||!photo;$("preview-empty").hidden=!!id;$("photo-x").disabled=!id||calendarArtwork(id);
     if(calendarArtwork(id))$("photo-x").value=0;
     if(!id){previewKey="";previewLoad++;previewImage=null;previewDate=null;return;}
-    const classic=usesClassicCalendar(selected()?.state),native=nativeCalendarType(selected()?.state);
+    const firmware=selected()?.state,classic=usesClassicCalendar(firmware),native=nativeCalendarType(firmware);
     if(photo&&ELinkI18n.language==="en"&&$("calendar-zone").value==="custom"&&!$("calendar-zone-custom").validity.valid){previewLoad++;previewKey="";previewDate=null;paintPhoto();return;}
-    const zone=photo&&ELinkI18n.language==="en"?calendarZone():selected()?.settings?.clock_timezone||selected()?.state?.clock_timezone||"local",day=new Intl.DateTimeFormat("en-CA",{timeZone:zone==="local"?undefined:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),key=[id,row?.sha256,zone,day,ELinkI18n.language,classic,native].join("|");
+    const zone=photo&&ELinkI18n.language==="en"?calendarZone():selected()?.settings?.clock_timezone||selected()?.state?.clock_timezone||"local",day=new Intl.DateTimeFormat("en-CA",{timeZone:zone==="local"?undefined:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),key=[id,row?.sha256,zone,day,ELinkI18n.language,classic,native,firmware?.firmware_id].join("|");
     if(key===previewKey){paintPhoto();return;}previewKey=key;previewImage=null;previewDate=null;paintPhoto();
     const position=photoPositions[id];$("photo-x").value=calendarArtwork(id)?0:Number.isInteger(position)&&position>=0?Math.min(position,76):38;
     const seq=++previewLoad,src=resource("/api/templates/"+encodeURIComponent(id)+"/preview.png"),im=new Image(),date=new Image();
     $("saved-preview").src=src;
     im.onload=()=>{if(seq!==previewLoad)return;previewImage=im;paintPhoto();};date.onload=()=>{if(seq!==previewLoad)return;previewDate=date;paintPhoto();};
     im.onerror=date.onerror=()=>{if(seq===previewLoad){previewKey="";message(ui("预览加载失败，请重新选择图片"),true);}};
-    im.src=src;ELinkRenderer.dateColumn(zone,new Date(),ELinkI18n.language,classic,native).then(frame=>{if(seq===previewLoad)date.src="data:image/png;base64,"+ELinkRenderer.png(frame);}).catch(e=>message(e.message,true));
+    im.src=src;rendererForFirmware(firmware).dateColumn(zone,new Date(),ELinkI18n.language,classic,native).then(frame=>{if(seq===previewLoad)date.src="data:image/png;base64,"+ELinkRenderer.png(frame);}).catch(e=>message(e.message,true));
 }
 
 function toggleAlbum(id){
