@@ -136,9 +136,11 @@ function pageControls(){
     connectionLocks();
 }
 function firmwareUpgrade(s){
+    const online=$("ota-online").dataset;
+    if(!online.package||!online.version)return "";
     if(s.protocol===0)return ui("原厂固件需要先有线安装；后续蓝牙 OTA 须输入大写 UPDATE 确认。");
-    const version=firmwareVersions[s.firmware_id],latest=$("ota-online").dataset.version;
-    if(s.protocol!==1||typeof version!=="string"||!latest)return "";
+    const version=firmwareVersions[s.firmware_id],latest=online.version;
+    if(s.protocol!==1||typeof version!=="string")return "";
     const current=version.split(".").map(Number),target=latest.split(".").map(Number);
     for(let i=0;i<3;i++)if(current[i]!==target[i])return current[i]<target[i]?ui("旧固件 V{0}，建议升级至 V{1}。开始蓝牙 OTA 时请输入大写 UPDATE。",version,latest):"";
     return "";
@@ -379,10 +381,14 @@ async function loadOTAPackage(read){
         otaPackage=candidate;$("ota-package").textContent=ui("版本 {0} · {1} bytes · ID {2} · SHA256 {3}", r.version, r.bytes, r.firmware_id, r.sha256);
         message(ui("OTA 升级包验证通过。点击“开始蓝牙 OTA”，并输入大写 UPDATE 确认。"));
     }catch(e){$("ota-package").textContent=ui("升级包未就绪：{0}", ELinkI18n.diagnostic(e.message));throw e;}
-    finally{for(const id of ["ota-file","ota-online"])$(id).disabled=false;}
+    finally{$("ota-file").disabled=false;$("ota-online").disabled=!$("ota-online").dataset.package;}
 }
 $("ota-file").onchange=()=>perform($("ota-file"),()=>loadOTAPackage(()=>$("ota-file").files[0]));
-$("ota-online").onclick=()=>perform($("ota-online"),()=>loadOTAPackage(async()=>{const r=await fetch(new URL($("ota-online").dataset.package,location.href).href,{cache:"no-store"});if(!r.ok)throw Error(ui("在线固件加载失败（HTTP {0}），请稍后重试或选择本地升级包", r.status));return r.blob();}));
+$("ota-online").onclick=()=>{
+    const button=$("ota-online"),path=button.dataset.package;
+    if(!path)return;
+    return perform(button,()=>loadOTAPackage(async()=>{const r=await fetch(new URL(path,location.href).href,{cache:"no-store"});if(!r.ok)throw Error(ui("在线固件加载失败（HTTP {0}），请稍后重试或选择本地升级包",r.status));return r.blob();}));
+};
 $("ota-install").onclick=()=>perform($("ota-install"),async()=>{const candidate=otaPackage;if(!candidate)throw Error(ui("请先选择并验证 .elink-update.json 升级包"));const d=singleDevice();if(!await confirmAction(ui("将为 {0}（{1}）安装固件 {2}。请保持屏幕供电、网页前台，并关闭其他蓝牙控制端。", d.name||d.address, d.address, candidate.version),"UPDATE"))return;if(singleDevice().address!==d.address||otaPackage!==candidate)throw Error(ui("升级对象或升级包已变化，请重新确认"));await queue("ota",{package:candidate});});
 let cropImage=null,cropOriginal=null,cropLoad=0,drag=null;
 function cropValues(){return {rotation:Number($("crop-rotation").value),mode:$("crop-fit").value,zoom:Number($("crop-scale").value)/100,x:Number($("crop-x").value)/100,y:Number($("crop-y").value)/100};}
