@@ -90,7 +90,8 @@ const ELinkProtocol = (() => {
     }
     function options(value={}){
         const d={repeat_mask:0,check_minutes:1,duration_minutes:5,utc_offset:-new Date().getTimezoneOffset()*60};
-        if(!value||typeof value!=="object"||Object.keys(value).some(k=>!Object.hasOwn(d,k)&&!["large_red","led_blink"].includes(k)))throw Error("提醒策略不合法");const o={...d,...value};for(const k of ["large_red","led_blink"])if(Object.hasOwn(o,k)&&typeof o[k]!=="boolean")throw Error("提醒方式不合法");
+        if(!value||typeof value!=="object"||Object.keys(value).some(k=>!Object.hasOwn(d,k)&&!["large_red","led_blink","led_minutes"].includes(k)))throw Error("提醒策略不合法");const o={...d,...value};for(const k of ["large_red","led_blink"])if(Object.hasOwn(o,k)&&typeof o[k]!=="boolean")throw Error("提醒方式不合法");
+        if(o.led_minutes!==undefined){int(o.led_minutes,0,30,"LED 提醒分钟数");o.led_blink=o.led_minutes>0;}
         int(o.repeat_mask,0,127,"重复日期");int(o.duration_minutes,0,120,"持续时间");int(o.utc_offset,-50400,50400,"UTC 偏移");if(![1,5,15,60].includes(o.check_minutes))throw Error("提醒检查间隔不合法");return o;
     }
     function reminderLines(title,body){

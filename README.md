@@ -1,4 +1,8 @@
-# ELINK Web 1.1.43
+# ELINK Web 1.1.47
+
+Firmware **1.5.41** adds full-screen reminders with white text on a red content area. The offline list wraps the nearest reminder and shows it in bold. Daily reminders update their date when they trigger. The full-screen view stays for five minutes by default. The optional LED blinks once per minute for a separate, configurable duration of up to 30 minutes. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.47)
+
+## Web 1.1.43
 
 Firmware **1.5.40** shares Terminus Bold across English labels and WenQuanYi Bitmap Song across Chinese labels. The monthly calendar and photo calendar share the same red day glyphs. The black month heading has an 18-pixel cap height, the week has a 14-pixel cap height, and highlighting preserves the date baseline. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.43)
 
@@ -214,7 +218,7 @@ The console opens in English. Use the language selector in the header to switch 
 
 参考 4.2 寸方案的卡槽管理方法，增加“上次读回的播放槽”：显示设备已保存槽位、CRC32 和当前槽位，未提交进度另列。网页选图是待保存草稿；读取更新状态，应用才保存。仍为 7 张、双图像区和最后提交播放列表，容量与受保护的硬件布局保持。
 
-网页保持已连接的蓝牙会话。前台页面检测到意外掉线时，会尝试恢复已授权屏幕的连接。首次自动恢复失败后可点击屏幕卡片的“连接”，有排队任务时仍按 15 秒间隔恢复。手动断开、标签页交接和切换到 API 推送时按操作要求释放连接。重连不重放已提交操作。
+网页在蓝牙空闲 5 分钟后断开连接，下次操作时自动重连已授权的屏幕。排队、写入、刷新和 OTA 期间保持连接。前台页面检测到意外掉线时会尝试重连，首次自动恢复失败后可点击屏幕卡片的“连接”，有排队任务时仍按 15 秒间隔恢复。手动断开、标签页交接和切换到 API 推送时按操作要求释放连接。重连不重放已提交操作。
 
 ## 功能
 

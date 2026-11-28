@@ -27,6 +27,56 @@ test("legacy and large reminder metadata agree with the host, including truncati
     const {renderer}=harness();for(const item of fixtures.metadata)assert.equal(Buffer.from(await renderer.metadata(item.title,item.options,item.large)).toString("hex"),item.hex,item.title+" "+item.large);
 });
 
+test("Chinese reminders use bold for three or four large characters and preserve source glyphs", async()=>{
+    const {renderer}=harness();
+    const strike=require("node:zlib").gunzipSync(fs.readFileSync(path.join(root,"fonts/panel-wqy-16.gz")));
+    const glyphs=new Map();
+    for(let offset=0;offset<strike.length;offset+=34)
+        glyphs.set(strike.readUInt16LE(offset),strike.subarray(offset+2,offset+34));
+    for(const [title,scale,bold] of [["喝水",4,false],["开例会",4,true],["记得带伞",3,true],["记得按时喝水",2,false]]){
+        const pixels=P.pixels(P.decode64((await renderer.render({kind:"reminder",title})).frame));
+        const originX=(250-title.length*16*scale)>>1, originY=28+((94-16*scale)>>1);
+        if(bold){
+            const width=title.length*16*scale,height=16*scale;
+            const expected=new Uint8Array(width*height);
+            for(const [index,ch] of Array.from(title).entries()){
+                const glyph=glyphs.get(ch.codePointAt(0));
+                assert.ok(glyph,ch);
+                for(let y=0;y<16;y++)for(let x=0;x<16;x++)if(glyph[2*y+(x>>3)]&(128>>(x&7))){
+                    const left=(index*16+x)*scale;
+                    for(let row=y*scale;row<Math.min((y+1)*scale+1,height);row++)
+                        expected.fill(1,row*width+left,row*width+Math.min(left+scale+1,width));
+                }
+            }
+            const actual=Uint8Array.from(expected,(_,i)=>Number(pixels[((originY+Math.floor(i/width))*250+originX+i%width)*4+1]===255));
+            assert.deepEqual(actual,expected,title);
+            continue;
+        }
+        let changed=0;
+        for(const [index,ch] of Array.from(title).entries()){
+            const glyph=glyphs.get(ch.codePointAt(0));
+            assert.ok(glyph,ch);
+            for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+                const original=Boolean(glyph[2*y+(x>>3)]&(128>>(x&7)));
+                const start=(originY+y*scale)*250+originX+(index*16+x)*scale;
+                let white=0;
+                for(let row=0;row<scale;row++)for(let col=0;col<scale;col++)
+                    white+=Number(pixels[(start+row*250+col)*4+1]===255);
+                assert.equal(white*2>scale*scale,original,`${ch} ${x},${y} at ${scale}x`);
+                changed+=original?scale*scale-white:white;
+            }
+        }
+        assert.ok(changed>0,title);
+    }
+});
+
+test("reminder panels balance overlong Chinese titles at word boundaries", async()=>{
+    const {renderer}=harness(),spec={kind:"reminder",date:"2026-11-28",repeat_mask:127};
+    const automaticallyWrapped=await renderer.render({...spec,title:"睡前检查门窗和电源"});
+    const explicitBreak=await renderer.render({...spec,title:"睡前检查\n门窗和电源"});
+    assert.equal(automaticallyWrapped.frame,explicitBreak.frame);
+});
+
 test("photo-calendar glyphs match the device host for term days, leap dates and year changes",async()=>{
     const {renderer}=harness();for(const item of fixtures.date_columns){const [y,m,d]=item.date.split("-").map(Number),actual=await renderer.dateColumn("local",new Date(y,m-1,d,12));assert.equal(Buffer.compare(actual,Buffer.from(item.frame,"hex")),0,item.date);}
 });

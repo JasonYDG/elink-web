@@ -54,8 +54,8 @@ const ELinkRenderer = (() => {
         if(!g)throw Error("点阵字库缺字："+ch);
         return unpackCell(bytes.subarray(g.offset),g.width,size,size,0);
     }
-    async function mask(text,size){
-        const cells=await Promise.all(Array.from(String(text),ch=>panelCell(ch,size)));
+    async function mask(text,size,readCell=panelCell){
+        const cells=await Promise.all(Array.from(String(text),ch=>readCell(ch,size)));
         const width=cells.reduce((n,c)=>n+c.width,0),bits=new Uint8Array(width*size);let off=0;
         for(const c of cells){for(let y=0;y<size;y++)bits.set(c.bits.subarray(y*c.width,(y+1)*c.width),y*width+off);off+=c.width;}
         return {width,height:size,bits};
@@ -77,6 +77,157 @@ const ELinkRenderer = (() => {
         const m=await mask(Number.isFinite(percent)?percent+"%":"--%",12);
         for(let y=0;y<m.height;y++)for(let x=0;x<m.width;x++)if(m.bits[y*m.width+x])ctx.fillRect(218+x,10+y,1,1);
     }
+    function stamp(ctx,cell,x,y,color,weight=1,weightY=weight){
+        ctx.fillStyle=color;
+        for(let row=0;row<cell.height;row++)for(let col=0;col<cell.width;col++)
+            if(cell.bits[row*cell.width+col])
+                ctx.fillRect(x+col,y+row,Math.min(weight,cell.width-col),Math.min(weightY,cell.height-row));
+    }
+    async function wrapReminder(value,size,width,readCell=panelCell){
+        const text=String(value??"").replace(/\r\n?/g,"\n").replace(/[\t ]+/g," ").trim();
+        if(!text)return [];
+        const widths=new Map();
+        for(const ch of new Set(text.replaceAll("\n","")))widths.set(ch,(await readCell(ch,size)).width);
+        const measure=s=>Array.from(s,ch=>widths.get(ch)).reduce((a,b)=>a+b,0);
+        const lines=[];
+        for(const paragraph of text.split("\n")){
+            let line="";
+            for(const token of paragraph.trim().match(/[A-Za-z0-9][A-Za-z0-9._:/+%-]*|./gu)??[]){
+                if(token===" "&&!line)continue;
+                if(measure(line+token)<=width){line+=token;continue;}
+                if(/^[，。！？；：、）】]/u.test(token)&&Array.from(line.trimEnd()).length>1){
+                    const chars=Array.from(line.trimEnd()),last=chars.pop();
+                    lines.push(chars.join(""));line=last+token;continue;
+                }
+                if(line)lines.push(line.trimEnd());
+                line="";
+                for(const ch of token.trimStart()){
+                    if(measure(line+ch)>width){lines.push(line);line="";}
+                    line+=ch;
+                }
+            }
+            lines.push(line.trimEnd());
+        }
+        return lines;
+    }
+    async function ellipsizeReminder(line,size,width){
+        const chars=Array.from(line.trimEnd());
+        while((await mask(chars.join("")+"…",size)).width>width)chars.pop();
+        return chars.join("").trimEnd()+"…";
+    }
+    async function reminderHeader(ctx,percent,date,due,daily=false){
+        const supplied=typeof date==="string"?/^\d{4}-(\d{2})-(\d{2})$/u.exec(date):null;
+        const today=new Date(),month=supplied?Number(supplied[1]):today.getMonth()+1;
+        const day=supplied?Number(supplied[2]):today.getDate();
+        stamp(ctx,await mask(`${month}月${day}号`,12),8,8,"black");
+        await statusIcon(ctx,percent);
+        if(due){
+            const label=await mask(ui("到期"),12);
+            ctx.fillStyle="black";
+            ctx.fillRect(84,5,label.width+10,18);
+            stamp(ctx,label,89,8,"white");
+            if(daily)stamp(ctx,await mask(ui("每天"),12),102+label.width,8,"black");
+        }else{
+            ctx.fillStyle="black";ctx.fillRect(8,27,236,1);
+        }
+    }
+    const hanGlyph=/\p{Unified_Ideograph}/u;
+    async function scaleReminderCell(ch,size,smooth=true){
+        const source=await panelCell(ch,16),scale=size/16;
+        const width=source.width*scale,bits=new Uint8Array(width*size);
+        const at=(x,y)=>x>=0&&x<source.width&&y>=0&&y<16?source.bits[y*source.width+x]:0;
+        for(let y=0;y<size;y++)for(let x=0;x<width;x++)
+            bits[y*width+x]=at(Math.floor(x/scale),Math.floor(y/scale));
+        if(!smooth||!hanGlyph.test(ch))return {width,bits};
+        // Smooth only the corners of diagonal steps. Each source pixel keeps its majority.
+        const reach=Math.ceil(scale/2);
+        for(let y=0;y<16;y++)for(let x=0;x<source.width;x++){
+            const center=at(x,y);
+            for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+                const edge=at(x+dx,y);
+                if(edge===center||at(x,y+dy)!==edge||at(x-dx,y)===edge||at(x,y-dy)===edge)continue;
+                // Preserve square ends and corners unless the stroke continues along the diagonal.
+                if(center&&(!at(x+dx,y-dy)||!at(x-dx,y+dy)))continue;
+                for(let row=0;row<reach;row++)for(let col=0;col<reach-row;col++){
+                    const px=x*scale+(dx<0?col:scale-1-col),py=y*scale+(dy<0?row:scale-1-row);
+                    bits[py*width+px]=edge;
+                }
+            }
+        }
+        return {width,bits};
+    }
+    async function reminderPage(ctx,spec,percent){
+        const title=String(spec.title??"").trim(),body=String(spec.body??"").trim();
+        const value=[title,body===title?"":body].filter(Boolean).join("\n");
+        if(!value)throw Error(ui("请输入提醒内容"));
+        const contentY=28,contentHeight=122-contentY,width=234,gap=5;
+        const hasHan=hanGlyph.test(value);
+        const bold=/^\p{Unified_Ideograph}{3,4}$/u.test(value);
+        const readLargeCell=(ch,size)=>scaleReminderCell(ch,size,!bold);
+        const paragraphs=value.split(/\r\n?|\n/u);
+        let lines,size,readCell;
+        for(const candidate of hasHan?[64,48,32,16]:[32,24,16]){
+            const rows=Math.floor((contentHeight-12+gap)/(candidate+gap));
+            if(candidate>16&&paragraphs.length>rows)continue;
+            if(hasHan&&candidate>16){
+                const perRow=Math.floor(width/candidate);
+                const minRows=paragraphs.reduce((count,line)=>count+Math.max(1,Math.ceil((line.match(/\p{Unified_Ideograph}/gu)?.length??0)/perRow)),0);
+                if(minRows>rows)continue;
+            }
+            const cell=hasHan&&candidate>16?readLargeCell:panelCell;
+            const wrapped=await wrapReminder(value,candidate,width,cell);
+            if(wrapped.length<=rows||candidate===16){
+                lines=wrapped;size=candidate;readCell=cell;
+                break;
+            }
+        }
+        if(lines.length>4){
+            lines=lines.slice(0,4);
+            lines[3]=await ellipsizeReminder(lines[3],size,width);
+        }
+        if(lines.length===2&&size>16&&/^\p{Unified_Ideograph}+$/u.test(value)&&typeof Intl.Segmenter==="function"){
+            const words=Array.from(new Intl.Segmenter("zh",{granularity:"word"}).segment(value));
+            const total=Array.from(value).length;
+            let best=Math.abs(Array.from(lines[0]).length*2-total);
+            for(const {index} of words.slice(1)){
+                const left=Array.from(value.slice(0,index)).length,right=total-left;
+                if(Math.max(left,right)*size>width||Math.abs(left-right)>=best)continue;
+                lines=[value.slice(0,index),value.slice(index)];best=Math.abs(left-right);
+            }
+        }
+        ctx.fillStyle="#be0000";ctx.fillRect(0,contentY,250,122-contentY);
+        await reminderHeader(ctx,percent,spec.date,true,spec.repeat_mask===127);
+        const y=contentY+Math.floor((contentHeight-lines.length*size-(lines.length-1)*gap)/2);
+        for(const [index,line] of lines.entries()){
+            if(!line)continue;
+            const cell=await mask(line,size,readCell);
+            const x=lines.length<=2?Math.floor((250-cell.width)/2):8;
+            stamp(ctx,cell,x,y+index*(size+gap),"white",bold&&lines.length===1&&size>=48?2:1);
+        }
+    }
+    async function reminderList(ctx,items,percent,date){
+        await reminderHeader(ctx,percent,date,false);
+        if(!items.length){
+            const empty=await mask("今日无任务",12);
+            stamp(ctx,empty,Math.floor((250-empty.width)/2),67,"black");
+            return;
+        }
+        let y=33,shown=0;
+        for(const [index,item] of items.entries()){
+            const size=12,limit=index===0?2:1,maxWidth=168;
+            const lines=await wrapReminder(item.title,size,maxWidth);
+            const visible=lines.slice(0,limit),height=Math.max(1,visible.length);
+            if(y>102)break;
+            if(lines.length>limit)visible[limit-1]=await ellipsizeReminder(visible[limit-1],size,maxWidth);
+            for(const [row,line] of visible.entries())if(line)
+                stamp(ctx,await mask(line,size),8,y+row*size,"black",index===0?2:1,1);
+            const [month,day]=item.date.split("/").map(Number);
+            stamp(ctx,await mask(`${month}月${day}号`,12),184,y,"black");
+            y+=height*size+6;
+            shown++;
+        }
+        if(shown<items.length)stamp(ctx,await mask(`另有${items.length-shown}项`,12),96,8,"black");
+    }
     function png(frame){const c=canvas();c.getContext("2d").putImageData(new ImageData(P.pixels(frame),250,122),0,0);return c.toDataURL("image/png").split(",")[1];}
     async function result(c){const r=P.quantize(c.getContext("2d").getImageData(0,0,250,122).data);return {png:png(r.frame),frame:P.bytes64(r.frame),sha256:await P.sha256(r.frame),red_pixels:r.red_pixels};}
     function image(encoded){return new Promise((resolve,reject)=>{if(typeof encoded!=="string"||encoded.length>2666668)throw Error("图片过大（限 2MB）");const im=new Image();im.onload=()=>{if(im.naturalWidth*im.naturalHeight>12000000)reject(Error("图片超过 1200 万像素"));else resolve(im);};im.onerror=()=>reject(Error("图片无法解码，请使用 PNG、JPEG、WebP 或 BMP"));im.src="data:image/png;base64,"+encoded;});}
@@ -92,7 +243,11 @@ const ELinkRenderer = (() => {
         }
         const now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-"),time=[now.getHours(),now.getMinutes()].map(n=>String(n).padStart(2,"0")).join(":"),fields={"{date}":date,"{time}":time,"{weekday}":new Intl.DateTimeFormat(ELinkI18n.language,{weekday:"long"}).format(now)};
         const value=key=>Object.entries(fields).reduce((s,[a,b])=>s.replaceAll(a,b),String(spec[key]??"")),red=spec.red===false?"black":"#be0000",kind=spec.kind||"notice";
-        if(kind==="notice"&&spec.large_red){
+        if(kind==="reminder"){
+            await reminderPage(ctx,spec,percent);
+        }else if(kind==="reminder_list"){
+            await reminderList(ctx,spec.items,percent,spec.date);
+        }else if(kind==="notice"&&spec.large_red){
             const lines=P.reminderLines(spec.title,spec.body);await statusIcon(ctx,percent);
             await paint(ctx,ui("任务提醒"),8,7,18,"black",12,168,30);
             for(let i=0;i<lines.length;i++){
@@ -111,11 +266,48 @@ const ELinkRenderer = (() => {
             const text=value("body");if(!/^\d{1,2}:\d{2}$/.test(text)||+text.split(":")[0]>23||+text.split(":")[1]>59)throw Error("时钟时间须为 HH:MM");await paint(ctx,value("title")||ui("日期"),6,0,17,"black",28);await paint(ctx,text,8,19,64,"black",5);await paint(ctx,value("footer"),6,99,16,"black",30);
         }else throw Error("未知模板类型");return result(c);
     }
+    function reminderSpec(title,body,due,o){
+        const date=new Date(due*1000);
+        if(o.led_minutes===undefined)return {kind:"notice",large_red:!!o.large_red,title,body:body||title,footer:date.toLocaleString(ELinkI18n.language),red:true};
+        return {kind:"reminder",title,body,date:new Date((due+o.utc_offset)*1000).toISOString().slice(0,10),repeat_mask:o.repeat_mask};
+    }
+    async function reminderTitle(title){
+        const bits=new Uint8Array(504),lines=await wrapReminder(title,12,168);
+        if(lines.length>2)lines[1]=await ellipsizeReminder(lines[1],12,168);
+        for(const [index,line] of lines.slice(0,2).entries()){
+            const m=await mask(line,12);
+            for(let y=0;y<12;y++)for(let x=0;x<m.width;x++)if(m.bits[y*m.width+x])
+                bits[(index*12+y)*21+(x>>3)]|=128>>(x&7);
+        }
+        return bits;
+    }
+    async function reminderPackage(title,body,due,o){
+        const rendered=await render(reminderSpec(title,body,due,o));
+        if(o.led_minutes===undefined)return rendered;
+        const frame=P.decode64(rendered.frame),bits=await reminderTitle(title);
+        // The 250×122 panel uses 122 of each gate's 128 RAM bits.
+        for(let i=144,group=0;i<bits.length;i+=3){
+            const value=(bits[i]<<16)|(bits[i+1]<<8)|bits[i+2];
+            for(let shift=18;shift>=0;shift-=6,group++){
+                const pos=group<248?15+group*16:4015+(group-248)*16;
+                frame[pos]=(frame[pos]&192)|((value>>shift)&63);
+            }
+        }
+        return {...rendered,frame:P.bytes64(frame),sha256:await P.sha256(frame)};
+    }
     async function metadata(title,options,large=false){
-        const o=P.options(options),height=large?16:12,width=large?72:96,stride=large?9:12;let m=await mask(title,height);
-        if(large&&m.width>width){while(title&&(await mask(title+"…",height)).width>width)title=Array.from(title).slice(0,-1).join("");m=await mask(title+"…",height);}
-        const b=new Uint8Array(o.led_blink?157:156);b.set([large?166:165,o.repeat_mask,o.check_minutes,o.duration_minutes]);if(o.led_blink)b[156]=165;P.view(b).setInt32(4,o.utc_offset,true);
-        for(let y=0;y<height;y++)for(let x=0;x<Math.min(width,m.width);x++)if(m.bits[y*m.width+x])b[8+y*stride+(x>>3)]|=128>>(x&7);P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;
+        const o=P.options(options),modern=o.led_minutes!==undefined;
+        const b=new Uint8Array(modern||o.led_blink?157:156);
+        b.set([large?166:165,o.repeat_mask,o.check_minutes,o.duration_minutes]);
+        if(modern)b[156]=192+o.led_minutes;else if(o.led_blink)b[156]=165;
+        P.view(b).setInt32(4,o.utc_offset,true);
+        if(modern)b.set((await reminderTitle(title)).subarray(0,144),8);
+        else{
+            const height=large?16:12,width=large?72:96,stride=large?9:12;let m=await mask(title,height);
+            if(large&&m.width>width){while(title&&(await mask(title+"…",height)).width>width)title=Array.from(title).slice(0,-1).join("");m=await mask(title+"…",height);}
+            for(let y=0;y<height;y++)for(let x=0;x<Math.min(width,m.width);x++)if(m.bits[y*m.width+x])b[8+y*stride+(x>>3)]|=128>>(x&7);
+        }
+        P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;
     }
     async function noticeBattery(encoded,percent){const c=canvas(),ctx=c.getContext("2d");ctx.drawImage(await image(encoded),0,0);ctx.fillStyle="white";ctx.fillRect(176,8,74,15);await statusIcon(ctx,percent);return result(c);}
     let calendarGlyphs, photoDays, englishCalendar;
@@ -190,5 +382,5 @@ const ELinkRenderer = (() => {
         const name=terms[index],countdown=days?days+"天后":"今日",width=Array.from(countdown,ch=>glyphs[12][ch].width).reduce((a,b)=>a+b,0),termWidth=panel?32:36,x=212-Math.floor((termWidth+width)/2);await draw(name,18,101,x,"#be0000");await draw(countdown,12,106,x+termWidth);
         return P.quantize(ctx.getImageData(0,0,250,122).data).frame;
     }
-    return {render,png,metadata,noticeBattery,font,dateColumn};
+    return {render,png,metadata,reminderSpec,reminderPackage,noticeBattery,font,dateColumn};
 })();

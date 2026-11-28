@@ -196,15 +196,49 @@ test("a delayed disconnect event cannot invalidate an already restored GATT sess
     const probe=await h.execute("probe");assert.equal((await probe.promise).result,"pixel_readback_verified");
 });
 
-test("the normal worker leaves an idle connection open beyond the old three-minute deadline",async()=>{
+test("the normal worker disconnects after five idle minutes and reconnects for the next task",async()=>{
     let clock=1000;const h=await harness({clock:()=>clock});
-    for(const elapsed of [179999,180000,600000,3600000]){
-        clock=1000+elapsed;
-        await h.intervals[0]();
-        await vm.runInContext("portableRecover()",h.context);
-        assert.equal(h.device.gatt.connected,true);
-    }
+    clock+=299999;
+    await h.intervals[0]();
+    assert.equal(h.device.gatt.connected,true);
+    clock++;
+    await h.intervals[0]();
+    assert.equal(h.device.gatt.connected,false);
+    h.device.ongattserverdisconnected();
+    await vm.runInContext("portableRecover()",h.context);
+    assert.equal(h.device.gatt.connected,false);
+    h.device.gatt.connect=async()=>{h.device.gatt.connected=true;return h.device.gatt;};
+    vm.runInContext('state.jobs=[{address:portable.address,status:"queued"}]',h.context);
+    await vm.runInContext("portableRecover()",h.context);
+    assert.equal(h.device.gatt.connected,true);
     assert.equal(h.commands.length,0);
+});
+
+test("queued and active tasks protect the connection and task completion resets the idle timer",async()=>{
+    let clock=1000,finish,start;
+    const started=new Promise(resolve=>start=resolve);
+    const blocked=new Promise(resolve=>finish=resolve);
+    const h=await harness({clock:()=>clock,beforeRead:()=>{start();return blocked;}});
+    h.jobs.push({status:"queued"});
+    clock+=300000;
+    await h.intervals[0]();
+    assert.equal(h.device.gatt.connected,true);
+    h.jobs.pop();
+
+    const {job,promise}=await h.execute("probe");
+    await started;
+    clock+=300000;
+    await h.intervals[0]();
+    assert.equal(h.device.gatt.connected,true);
+    finish();
+    await promise;
+    job.status="succeeded";
+    clock+=299999;
+    await h.intervals[0]();
+    assert.equal(h.device.gatt.connected,true);
+    clock++;
+    await h.intervals[0]();
+    assert.equal(h.device.gatt.connected,false);
 });
 
 test("sync and settings wait for BUSY to finish instead of reporting early completion",async()=>{
