@@ -1,4 +1,12 @@
-# ELINK Web 1.1.48
+# ELINK Web 1.1.50
+
+BWR firmware **1.5.43** (ID `fdf92ee3`) is available in the Bluetooth firmware panel. Select **Load online firmware 1.5.43** to load the candidate package. It improves reminder and display refresh handling on the 250 × 122 DA14585 five-pad screen. Hardware validation is pending. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.50)
+
+## Web 1.1.49
+
+Firmware **1.5.41** was withdrawn in this release. Online updates were paused. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.49)
+
+## Web 1.1.48
 
 Device cards recommend upgrading older firmware to **1.5.41**. The OTA panel and confirmation dialog show the required uppercase confirmation `UPDATE`. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.48)
 

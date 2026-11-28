@@ -2,23 +2,42 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const P=require("../protocol.js");global.ELinkProtocol=P;const OTA=require("../ota.js");
 const root=path.join(__dirname,".."),html=fs.readFileSync(path.join(root,"index.html"),"utf8"),source=fs.readFileSync(path.join(root,"app.js"),"utf8");
-const packagePath=html.match(/id="ota-online"[^>]*data-package="([^"]+)"/)[1],raw=fs.readFileSync(path.join(root,packagePath)),packageData=JSON.parse(raw);
-function harness(fetcher=async()=>new Response(raw)){
+const packagePath=html.match(/<button id="ota-online"[^>]* data-package="([^"]+)"/)[1],raw=fs.readFileSync(path.join(root,packagePath)),packageData=JSON.parse(raw);
+function harness(fetcher=async()=>new Response(raw),online=true){
     const elements=Object.fromEntries(["ota-file","ota-online","ota-install","ota-package"].map(id=>[id,{id,disabled:false,textContent:""}]));
-    elements["ota-file"].files=[];elements["ota-online"].dataset={package:packagePath};
+    elements["ota-file"].files=[];elements["ota-online"].dataset=online?{package:packagePath}:{};elements["ota-online"].disabled=!online;
     const calls=[],requests=[],messages=[],queued=[],confirmations=[],c={$:id=>elements[id],URL,location:{href:"https://example.test/elink-web/"},currentAddress:"AA:BB:CC:DD:EE:01",singleDevice:()=>({address:c.currentAddress,name:"Test screen"}),confirmAction:async(text,phrase)=>{confirmations.push({text,phrase});return false;},queue:async(action,payload)=>queued.push({action,payload}),fetch:async(...args)=>{requests.push(args);return fetcher(...args);},api:async(url,body)=>{calls.push(url);assert.equal(url,"/api/ota/validate");const {raw,...meta}=await OTA.validate(body.package);return meta;},message:(...args)=>messages.push(args),editLabel(){},operationLocks(){}};
     require("./locale-context.cjs")(c);c.displayDevice=()=>{elements["ota-install"].disabled=!vm.runInContext("otaPackage",c);};
     vm.runInContext('let otaPackage=null;\n'+source.split(/\r?\n/).find(line=>line.startsWith("async function perform("))+"\n"+source.slice(source.indexOf("async function loadOTAPackage("),source.indexOf('let cropImage=')),c);
     return {c,elements,calls,requests,messages,queued,confirmations,selected:()=>vm.runInContext("otaPackage",c)};
 }
 
-test("bundled firmware is the exact 1.5.41 application and produces a valid OTA image",async()=>{
-    const meta=await OTA.validate(packageData),image=OTA.image(meta);
-    assert.equal(meta.version,"1.5.41");assert.equal(meta.firmware_id,"bc461390");assert.equal(meta.bytes,64480);
-    assert.equal(meta.sha256,"ddbfd678e093db499f8ee0e555f8195718387062c47771ae42dbda749dbaa829");
-    assert.equal(await P.sha256(raw),"04ea4793899d9a5c3b4f05dd3708603293ba6df052c8d38329fa4e1cf9bc145e");
+test("an earlier local package still produces a valid OTA image",async()=>{
+    const previous=fs.readFileSync(path.join(root,"firmware/elink-bwr-1.5.40.elink-update.json"));
+    const meta=await OTA.validate(JSON.parse(previous)),image=OTA.image(meta);
+    assert.equal(meta.version,"1.5.40");assert.equal(meta.firmware_id,"9eec94a2");assert.equal(meta.bytes,64224);
+    assert.equal(meta.sha256,"611aeb05ee066569ada5e9d0e2cd84dd76f674d92854b6b17562d0c8593cc037");
+    assert.equal(await P.sha256(previous),"39898b3beefa4406965ea46f07f94f7cf9ea0184b99cd9ce98368b88e4c4cf8d");
     assert.equal(P.view(image).getUint32(4,true),meta.bytes);assert.equal(P.view(image).getUint32(8,true),P.crc32(meta.raw));
     assert.deepEqual(image.subarray(64,64+meta.bytes),meta.raw);assert.ok(image.subarray(64+meta.bytes).every(b=>b===255));
+});
+
+test("a missing online path cannot fetch and a withdrawn package cannot proceed locally",async()=>{
+    const offline=harness(undefined,false);
+    await offline.elements["ota-online"].onclick();assert.equal(offline.requests.length,0);
+    const withdrawnId="bc461390",application=Buffer.from(packageData.application,"base64");
+    Buffer.from(withdrawnId,"hex").copy(application,0xe2d4+28);
+    const withdrawn={...packageData,application:application.toString("base64"),sha256:await P.sha256(application)};
+    for(const firmware_id of [withdrawnId,packageData.firmware_id]){
+        offline.elements["ota-file"].files=[new Blob([JSON.stringify({...withdrawn,firmware_id})])];
+        await offline.elements["ota-file"].onchange();
+        assert.equal(offline.selected(),null);
+        assert.equal(offline.elements["ota-install"].disabled,true);
+        assert.match(offline.elements["ota-package"].textContent,/1\.5\.41 已撤回/);
+    }
+    offline.elements["ota-file"].files=[new Blob([raw])];await offline.elements["ota-file"].onchange();
+    assert.equal(offline.selected().firmware_id,"fdf92ee3");
+    assert.equal(offline.elements["ota-online"].disabled,true);assert.equal(offline.queued.length,0);
 });
 
 test("OTA confirmation shows uppercase UPDATE and rejects lowercase or mixed case",async()=>{
@@ -28,7 +47,7 @@ test("OTA confirmation shows uppercase UPDATE and rejects lowercase or mixed cas
     require("./locale-context.cjs")(c);
     vm.runInContext(source.slice(source.indexOf("function confirmAction("),source.indexOf("function message(")),c);
     for(const value of ["update","Update","UPDATE"]){
-        const confirmed=c.confirmAction("Firmware 1.5.41","UPDATE");
+        const confirmed=c.confirmAction("Firmware 1.5.40","UPDATE");
         assert.match(elements["confirm-phrase-instruction"].textContent,/大写 UPDATE/);
         assert.equal(button.disabled,true);
         input.value=value;input.oninput();
@@ -41,9 +60,10 @@ test("OTA confirmation shows uppercase UPDATE and rejects lowercase or mixed cas
 test("online and local selection share validation, use the Pages subpath and never queue a device write",async()=>{
     assert.doesNotMatch(html,/id="ota-download"/);assert.doesNotMatch(html,/<a[^>]+href="firmware\//);
     const h=harness();await h.elements["ota-online"].onclick();
-    assert.equal(h.requests[0][0],"https://example.test/elink-web/firmware/elink-bwr-1.5.41.elink-update.json");
-    assert.equal(h.requests[0][1].cache,"no-store");assert.equal(h.selected().firmware_id,"bc461390");
-    assert.match(h.elements["ota-package"].textContent,/版本 1.5.41.*64480 bytes/);assert.equal(h.elements["ota-install"].disabled,false);
+    assert.equal(h.requests[0][0],"https://example.test/elink-web/firmware/elink-bwr-1.5.43.elink-update.json");
+    assert.equal(h.requests[0][1].cache,"no-store");assert.equal(h.selected().firmware_id,"fdf92ee3");
+    assert.equal(await P.sha256(raw),"5513dbc7eb95eadb42ba967cae193c4c8d9424cccaa345af2829ee9a39ba1295");
+    assert.match(h.elements["ota-package"].textContent,/版本 1.5.43.*64480 bytes/);assert.equal(h.elements["ota-install"].disabled,false);
     h.elements["ota-file"].files=[new Blob([raw])];await h.elements["ota-file"].onchange();
     assert.deepEqual(h.calls,["/api/ota/validate","/api/ota/validate"]);assert.equal(h.requests.length,1);
 });
@@ -65,9 +85,9 @@ test("loading disables selection/install and any download or validation failure 
 
 test("OTA requires target/version confirmation and rejects a changed target or package",async()=>{
     const h=harness();await h.elements["ota-online"].onclick();await h.elements["ota-install"].onclick();
-    assert.equal(h.confirmations[0].phrase,"UPDATE");assert.match(h.confirmations[0].text,/AA:BB:CC:DD:EE:01.*1\.5\.41/);assert.equal(h.queued.length,0);
+    assert.equal(h.confirmations[0].phrase,"UPDATE");assert.match(h.confirmations[0].text,/AA:BB:CC:DD:EE:01.*1\.5\.40/);assert.equal(h.queued.length,0);
     h.c.confirmAction=async()=>{h.c.currentAddress="AA:BB:CC:DD:EE:02";return true;};await h.elements["ota-install"].onclick();assert.equal(h.queued.length,0);assert.match(h.messages.at(-1)[0],/已变化/);
     h.c.confirmAction=async()=>{vm.runInContext("otaPackage=null",h.c);return true;};await h.elements["ota-install"].onclick();assert.equal(h.queued.length,0);
     await h.elements["ota-online"].onclick();h.c.confirmAction=async()=>true;await h.elements["ota-install"].onclick();
-    assert.equal(h.queued.length,1);assert.equal(h.queued[0].action,"ota");assert.equal(h.queued[0].payload.package.firmware_id,"bc461390");
+    assert.equal(h.queued.length,1);assert.equal(h.queued[0].action,"ota");assert.equal(h.queued[0].payload.package.firmware_id,"9eec94a2");
 });
