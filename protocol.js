@@ -34,6 +34,9 @@ const ELinkProtocol = (() => {
         for(const [size,value,signed] of fields){if(size===1)b[off]=value;else if(size===2)v.setUint16(off,value,true);else if(signed)v.setInt32(off,value,true);else v.setUint32(off,value,true);off+=size;}
         b.set(tail,off);if(b.length>20)throw Error("蓝牙命令超过 20 字节");return b;
     }
+    function reminderPageError(state){
+        return state?.firmware_id==="bc461390"?"固件 1.5.41 的提醒界面已停用，避免屏幕无响应。":"";
+    }
     function status(b){
         if(b.length!==32||!starts(b,"ELK1")||b[4]!==1)throw Error("当前固件未返回 ELK1 状态；原版仅支持校时");const v=view(b);
         const firmware=hex(b.slice(28,32)),photo=["d78aa415","6c3279f4","14271ec2"].includes(firmware);
@@ -155,6 +158,6 @@ const ELinkProtocol = (() => {
         if(b.length!==8000)throw Error("原生画面须为 8000 字节");const a=new Uint8ClampedArray(250*122*4);
         for(let y=0;y<122;y++)for(let x=0;x<250;x++){const pos=(249-x)*16+(y>>3),mask=128>>(y&7),i=(y*250+x)*4,r=b[pos+4000]&mask,w=b[pos]&mask;a[i]=r?190:w?255:0;a[i+1]=a[i+2]=r?0:w?255:0;a[i+3]=255;}return a;
     }
-    return {largeDates,largeDateMode,isApiMode,reminderLines,service,control,volts,bytes64,decode64,hex,equal,view,int,packet,status,capabilities,album,albumPreflight,photoFrame,battery,slot,runtime,settings,options,lunar,validZone,europeanClock,englishClock,zoneOffset,wall,sync,timezone,crc32,sha256,quantize,pixels};
+    return {largeDates,largeDateMode,isApiMode,reminderLines,reminderPageError,service,control,volts,bytes64,decode64,hex,equal,view,int,packet,status,capabilities,album,albumPreflight,photoFrame,battery,slot,runtime,settings,options,lunar,validZone,europeanClock,englishClock,zoneOffset,wall,sync,timezone,crc32,sha256,quantize,pixels};
 })();
 if(typeof module!=="undefined")module.exports=ELinkProtocol;

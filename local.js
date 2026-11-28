@@ -232,8 +232,9 @@ const ELinkLocal = (() => {
     }
     async function saveReminders(b){
         const addresses=[...new Set(b.addresses||[])],title=String(b.title||"").trim(),body=String(b.body||"");if(!addresses.length||addresses.length>100||!title||title.length>80||body.length>240||!Number.isInteger(b.due)||b.due<=now()||b.due>2587680000)throw Error("提醒标题、时间或目标不合法");const config=P.options(b.options);
+        for(const address of addresses){const reason=P.reminderPageError(device(address).state);if(reason)throw Error(ui(reason));}
         if(config.led_minutes!==undefined){
-            if(addresses.some(address=>!reminderDisplay(device(address).state)))throw Error(ui("红底白字提醒需要固件 1.5.41，请升级并读取屏幕状态。"));
+            if(addresses.some(address=>!reminderDisplay(device(address).state)))throw Error(ui("此屏幕的固件不支持红底白字提醒。"));
             await ELinkRenderer.reminderPackage(title,body,b.due,config);
         }else if(config.large_red)P.reminderLines(title,body);
         let old;if(b.id){old=reminder(b.id);if(addresses.length!==1||addresses[0]!==old.address||!["pending","armed","needs_sync","displayed"].includes(old.status)||(old.job_id&&active.includes(job(old.job_id).status)))throw Error("请先等待日程任务完成");}

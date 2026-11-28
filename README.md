@@ -1,4 +1,8 @@
-# ELINK Web 1.1.36
+# ELINK Web 1.1.50
+
+在「蓝牙固件升级」中选择「加载在线固件 1.5.43」，可为 2.13 英寸 DA14585 五触点黑白红屏载入候选固件（ID `fdf92ee3`）。本版已通过离线仿真，实屏验证待完成。固件 1.5.41 已撤回。[打开控制台](https://jasonydg.github.io/elink-web/?v=1.1.50)
+
+## Web 1.1.36
 
 固件 **1.5.35** 更新了图片日历。图片日历的大红色日期使用 SimHei 黑体，星期行上移 2 像素并使用黑底白字，底部节气名为红色。[打开控制台](https://jasonydg.github.io/elink-web/?v=1.1.36) · [查看原始像素预览](https://jasonydg.github.io/elink-web/page-photo-calendar.png?v=1.5.35)
 
