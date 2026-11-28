@@ -1,5 +1,13 @@
 "use strict";
 const englishMessages = {
+    "核对设备上的提醒像素":"Verifying reminder pixels on the screen",
+    "提醒像素读回失败":"Reminder pixel readback failed",
+    "严格像素读回验收（传图、图库、任务提醒）":"Verify pixels after image, playlist and reminder writes",
+    "开启后会延长传输时间。随时可用“读取所选屏幕状态”获取当前画面。":"Verification takes longer. Use Read selected screen status at any time to capture the current screen.",
+    "发送原图 · 屏幕已确认刷新":"Sent image · Screen confirmed refresh",
+    "传图 {0} 秒 · 刷新 {1} 秒":"Upload {0} s · Refresh {1} s",
+    "设备接收位置不一致，已停止传输":"Device receive offset mismatch. Transfer stopped.",
+    "设备传输状态不一致":"Device transfer state mismatch",
     "选择日历图片": "Choose a calendar image",
     "启用图片日历": "Enable photo calendar",
     "英文月历和图片日历需要固件 1.5.36，请升级并读取状态":"English monthly and photo calendars require firmware 1.5.36 or later. Update the screen and read its status.",
@@ -146,7 +154,7 @@ const englishMessages = {
   "升级对象：请先选择当前查看标签": "Select one screen to update",
   "加载在线固件 1.5.40": "Load online firmware 1.5.40",
   "加载在线固件 1.5.41": "Load online firmware 1.5.41",
-  "加载在线固件 1.5.45": "Load online firmware 1.5.45",
+  "加载在线固件 1.5.48": "Load online firmware 1.5.48",
   "适用于 DA14585 五触点 250×122 黑白红屏。固件 1.5.41 更新离线提醒画面和 LED 时长。加载固件后，点击“开始蓝牙 OTA”，并输入大写 UPDATE 确认。": "For DA14585 five-pad 250 × 122 black, white and red screens. Firmware 1.5.41 updates offline reminder layouts and LED timing. Load the firmware, choose “Start Bluetooth OTA”, then type UPDATE in uppercase to confirm.",
   "红底白字": "White text on red",
   "红底白字 + LED": "White text on red + LED",
