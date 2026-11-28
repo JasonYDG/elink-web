@@ -100,6 +100,7 @@ const ELinkLocal = (() => {
     }
     function snapshot(t){return {template_id:t.id,...ELinkSnapshot(t)};}
     function activeArtwork(){return configuration.gallery.flatMap(item=>item.english?.path?[item,{...item,...item.english}]:[item]);}
+    function reminderDisplay(state){return (configuration.reminder_display_firmware||[]).includes(state?.firmware_id);}
     function galleryEntries(){return [...activeArtwork(),...configuration.retired_gallery||[],...configuration.legacy_gallery||[]];}
     function imageLayout(t,layout){const kind=JSON.parse(t.spec).builtin_layout;if(kind&&kind!==layout)throw Error(layout==="calendar"?"请选用日历专用图，避免裁切全屏图":"此图为日历专用，请选择全屏版或切换图片日历");}
     async function queueRequest(address,action,payload){
@@ -230,7 +231,11 @@ const ELinkLocal = (() => {
         if(data.devices.length>=100)throw Error("最多登记 100 台屏幕");data.devices.push({address,name:String(name||"ELINK-BWR-"+address.replaceAll(":","").slice(-6)).slice(0,100),settings:P.settings(),state:{},connection:"browser",last_seen:0,updated:now()});return {address,created:true};
     }
     async function saveReminders(b){
-        const addresses=[...new Set(b.addresses||[])],title=String(b.title||"").trim(),body=String(b.body||"");if(!addresses.length||addresses.length>100||!title||title.length>80||body.length>240||!Number.isInteger(b.due)||b.due<=now()||b.due>2587680000)throw Error("提醒标题、时间或目标不合法");const config=P.options(b.options);if(config.large_red)P.reminderLines(title,body);
+        const addresses=[...new Set(b.addresses||[])],title=String(b.title||"").trim(),body=String(b.body||"");if(!addresses.length||addresses.length>100||!title||title.length>80||body.length>240||!Number.isInteger(b.due)||b.due<=now()||b.due>2587680000)throw Error("提醒标题、时间或目标不合法");const config=P.options(b.options);
+        if(config.led_minutes!==undefined){
+            if(addresses.some(address=>!reminderDisplay(device(address).state)))throw Error(ui("红底白字提醒需要固件 1.5.41，请升级并读取屏幕状态。"));
+            await ELinkRenderer.reminderPackage(title,body,b.due,config);
+        }else if(config.large_red)P.reminderLines(title,body);
         let old;if(b.id){old=reminder(b.id);if(addresses.length!==1||addresses[0]!==old.address||!["pending","armed","needs_sync","displayed"].includes(old.status)||(old.job_id&&active.includes(job(old.job_id).status)))throw Error("请先等待日程任务完成");}
         for(const address of addresses){device(address);if(data.reminders.filter(r=>r.address===address&&r.id!==b.id&&!["completed","cancelled"].includes(r.status)).length>=7)throw Error("每台屏幕最多 7 项日程");}
         const ids=[];for(const address of addresses){const token=randomToken();if(old?.job_id){const j=job(old.job_id);if(["queued","waiting"].includes(j.status))j.status="cancelled";}
@@ -266,7 +271,8 @@ const ELinkLocal = (() => {
     }
     async function dispatch(){
         for(const r of data.reminders.filter(r=>r.status==="pending"&&!P.isApiMode(device(r.address).state?.display_mode)&&!busy(r.address))){
-            const source=copy(r),date=new Date(source.due*1000),footer=date.toLocaleString(ELinkI18n.language),rendered=await ELinkRenderer.render({kind:"notice",large_red:!!JSON.parse(source.options).large_red,title:source.title,body:source.body||source.title,footer,red:true});
+            const source=copy(r),options=JSON.parse(source.options),date=new Date(source.due*1000);
+            const rendered=options.led_minutes!==undefined?await ELinkRenderer.reminderPackage(source.title,source.body,source.due,options):await ELinkRenderer.render({kind:"notice",large_red:!!options.large_red,title:source.title,body:source.body||source.title,footer:date.toLocaleString(ELinkI18n.language),red:true});
             if(!data.reminders.includes(r)||r.status!=="pending"||r.token!==source.token||P.isApiMode(device(r.address).state?.display_mode)||busy(r.address))continue;
             const j=enqueue(r.address,"reminder",{reminder_id:r.id,operation:"install",token:r.token,previous_token:r.previous_token,due:r.due,title:r.title,options:JSON.parse(r.options),...rendered});r.status="dispatched";r.job_id=j.id;await persist();
         }
@@ -285,5 +291,5 @@ const ELinkLocal = (() => {
     }
     function stopPlans(address){for(const p of data.plans)if(p.address===address)p.enabled=false;}
     window.addEventListener("pagehide",()=>releaseOwner?.());
-    return {ready,api,resource,backup,previousBackup,importBackup,validateImport,assertOwner,withOwner,isOwner:()=>owner&&!yielding,tick,updateJob,updateState,saveSettings,reconcile,stopPlans,device,job,summary,persist,albumMatches,albumFrame,restoreAlbum};
+    return {ready,api,resource,backup,previousBackup,importBackup,validateImport,assertOwner,withOwner,isOwner:()=>owner&&!yielding,tick,updateJob,updateState,saveSettings,reconcile,stopPlans,device,job,summary,persist,albumMatches,albumFrame,restoreAlbum,reminderDisplay};
 })();

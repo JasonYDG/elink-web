@@ -86,7 +86,7 @@ function transferTiming(r){return Number.isFinite(r?.transfer_seconds)?ui("传�
 function modeLabel(s){const layout=ELinkProtocol.largeDateMode(s.display_mode);return s.busy?ui("正在刷新"):s.display_mode===0?(!s.time_initialized?ui("画面待确认"):s.bold_clock?ui("新版时钟"):ui("旧版时钟")):layout?ui("大字日历 · {0}", ELinkI18n.diagnostic(layout.title)):({1:ui("正在接收图片"),2:ui("图片 / 任务提醒"),3:ui("整月月历"),17:ui("英文月历"),18:ui("英文图片日历"),19:ui("英文离线图片日历"),4:ui("默认界面"),5:ui("今日任务汇总"),6:ui("图片日历"),7:ui("离线图片图库"),8:ui("离线图片日历"),33:ui("正在接收 API 推送"),34:ui("API 推送")}[s.display_mode]||ui("待读取"));}
 function pageAction(){const page=document.querySelector('[name="page"]:checked').value;if(page!=="calendar")return page;const theme=$("calendar-theme").value;return Object.hasOwn(ELinkProtocol.largeDates,theme)&&$("date-color").value==="red"?theme+"_red":theme;}
 function usesClassicCalendar(s){return !!s?.calendar_en&&!s.compact_english_calendar;}
-function nativeCalendarType(s){return !s?.firmware_id||firmwareVersions[s.firmware_id]==="1.5.40";}
+function nativeCalendarType(s){return !s?.firmware_id||["1.5.40","1.5.41"].includes(firmwareVersions[s.firmware_id]);}
 function panelPreview(path,s){return nativeCalendarType(s)?path.replace("-1.5.31","").replace(".png","-1.5.40.png"):path;}
 function monthlyPreview(s){
     if(ELinkI18n.language!=="en")return panelPreview("page-calendar.png",s);
@@ -328,8 +328,21 @@ function localDateTime(epoch){const d=new Date(epoch*1000),pad=n=>String(n).padS
 function settingsProgress(){if(!settingsJob)return;const j=state.jobs.find(j=>j.id===settingsJob);if(!j)return;$("settings-result").textContent=j.address+" · "+labels[j.status]+" · "+(j.status==="succeeded"?ui("设备已写入并读回验证；时钟离线自动更新"):j.error||j.phase||ui("等待下发"));}
 function reminderChoices(){const host=$("reminder-devices"),choices=new Map([...host.children].map(el=>[el.querySelector("input").value,el]));for(const [address,label] of choices)if(!state.devices.some(d=>d.address===address))label.remove();for(const d of state.devices){let label=choices.get(d.address);if(!label){label=document.createElement("label");label.className="check";const input=document.createElement("input"),text=document.createElement("span");input.type="checkbox";input.name="reminder-device";input.value=d.address;label.append(input,text);host.append(label);}label.querySelector("span").textContent=d.name+" · "+d.address+(d.state?.reminder_summary?"":ui(" · 需 V1.5.0"));label.querySelector("input").disabled=!!editingReminder;}}
 function resetReminder(){editingReminder="";$("reminder-form").reset();$("reminder-due").value=localDateTime(Date.now()/1000+3600);repeatFields();$("reminder-form-title").textContent=ui("添加任务提醒");$("save-reminder").textContent=ui("添加提醒");$("reminder-zone").textContent=ui("按本机时区：{0}", Intl.DateTimeFormat().resolvedOptions().timeZone);reminderChoices();for(const input of document.querySelectorAll('[name="reminder-device"]'))input.checked=targets.has(input.value);reminderPreview().catch(e=>message(e.message,true));}
-async function reminderPreview(){ $("reminder-preview").hidden=true; $("reminder-preview-empty").hidden=false; const large=["red","both"].includes($("reminder-mode").value);$("reminder-body").maxLength=large?13:240;$("reminder-text-limit").textContent=large?ui("大红字：最多12字，两行各6字（正文留空则显示标题）。"):$("reminder-mode").value==="led"?ui("LED亮0.1秒、灭0.8秒，共10次；普通文字保留。"):ui("原有普通文字提醒，LED关闭。");const seq=++reminderPreviewSequence,stamp=$("reminder-due").value.replace("T"," "),r=await api("/api/preview",{spec:{kind:"notice",large_red:["red","both"].includes($("reminder-mode").value),title:$("reminder-title").value||ui("任务提醒"),body:$("reminder-body").value||$("reminder-title").value||ui("你的日程内容"),footer:stamp,red:true}});if(seq!==reminderPreviewSequence)return;$("reminder-preview").src="data:image/png;base64,"+r.png;$("reminder-preview").hidden=false;$("reminder-preview-empty").hidden=true;}
-function editReminder(id){const r=(state.reminders||[]).find(r=>r.id===id);if(!r||!["pending","armed","needs_sync","displayed"].includes(r.status)||["running","awaiting_display"].includes(r.job_status))throw Error(ui("请等待当前日程写入完成，或先取消后重新添加"));editingReminder=id;$("reminder-title").value=r.title;$("reminder-body").value=r.body;$("reminder-due").value=localDateTime(r.due);const options=JSON.parse(r.options||"{}");$("reminder-mode").value=options.led_blink?(options.large_red?"both":"led"):options.large_red?"red":"legacy";const mask=options.repeat_mask||0;$("reminder-repeat").value=[0,62,127].includes(mask)?String(mask):"custom";for(const day of document.querySelectorAll('[name="repeat-day"]'))day.checked=!!(mask&Number(day.value));$("reminder-check").value=options.check_minutes||1;$("reminder-duration").value=options.duration_minutes??5;repeatFields();$("reminder-form-title").textContent=ui("编辑任务提醒");$("save-reminder").textContent=ui("保存修改");reminderChoices();for(const input of document.querySelectorAll('[name="reminder-device"]'))input.checked=input.value===r.address;openTab("reminders");$("reminder-form").scrollIntoView({behavior:"smooth",block:"start"});}
+async function reminderPreview(){
+    const mode=$("reminder-mode").value,large=["red","both"].includes(mode),led=mode==="full-led";
+    $("reminder-preview").hidden=true;$("reminder-preview-empty").hidden=false;
+    $("reminder-body").maxLength=large?13:240;
+    $("reminder-led-field").hidden=!led;$("reminder-led-minutes").disabled=!led;
+    $("reminder-text-limit").textContent=mode.startsWith("full")?ui("红底白字适配字号和换行，超出四行时显示省略号。"):
+        large?ui("大红字：最多12字，两行各6字（正文留空则显示标题）。"):ui("旧版提醒画面");
+    const seq=++reminderPreviewSequence,due=new Date($("reminder-due").value).getTime()/1000;
+    if(!Number.isFinite(due))return;
+    const options=reminderOptions(due,true),title=$("reminder-title").value||ui("任务提醒");
+    const r=await api("/api/preview",{spec:ELinkRenderer.reminderSpec(title,$("reminder-body").value,due,ELinkProtocol.options(options))});
+    if(seq!==reminderPreviewSequence)return;
+    $("reminder-preview").src="data:image/png;base64,"+r.png;$("reminder-preview").hidden=false;$("reminder-preview-empty").hidden=true;
+}
+function editReminder(id){const r=(state.reminders||[]).find(r=>r.id===id);if(!r||!["pending","armed","needs_sync","displayed"].includes(r.status)||["running","awaiting_display"].includes(r.job_status))throw Error(ui("请等待当前日程写入完成，或先取消后重新添加"));editingReminder=id;$("reminder-title").value=r.title;$("reminder-body").value=r.body;$("reminder-due").value=localDateTime(r.due);const options=JSON.parse(r.options||"{}");$("reminder-mode").value=options.led_minutes!==undefined?(options.led_minutes?"full-led":"full"):options.led_blink?(options.large_red?"both":"led"):options.large_red?"red":"legacy";$("reminder-led-minutes").value=options.led_minutes||15;const mask=options.repeat_mask||0;$("reminder-repeat").value=[0,62,127].includes(mask)?String(mask):"custom";for(const day of document.querySelectorAll('[name="repeat-day"]'))day.checked=!!(mask&Number(day.value));$("reminder-check").value=options.check_minutes||1;$("reminder-duration").value=options.duration_minutes??5;repeatFields();$("reminder-form-title").textContent=ui("编辑任务提醒");$("save-reminder").textContent=ui("保存修改");reminderChoices();for(const input of document.querySelectorAll('[name="reminder-device"]'))input.checked=input.value===r.address;openTab("reminders");$("reminder-form").scrollIntoView({behavior:"smooth",block:"start"});}
 function reminderStatus(r){if(r.status==="completed")return ui("已完成");if(r.status==="cancelled")return ui("设备已取消或检测到画面错误");if(r.status==="displayed")return ui("屏幕已显示 · 待处理");if(r.status==="needs_sync")return ui("标签已断电 · 需要重新校时");if(r.status==="armed"&&JSON.parse(r.options||"{}").repeat_mask)return ui("离线重复待提醒{0}", r.last_due?ui(" · 上次已显示 {0}", new Date(r.last_due*1000).toLocaleString(ELinkI18n.language)):"");if(r.status==="armed")return r.due<Date.now()/1000?ui("已到时间 · 待读回确认"):ui("已写入屏幕 · 离线待提醒");if(r.status==="pending")return ui("等待写入屏幕");if(["failed","cancelled","delivery_unknown"].includes(r.job_status))return ui("需重试或核对设备 · {0}", labels[r.job_status]);return r.status==="cancelling"?ui("等待设备确认取消"):(labels[r.job_status]||ui("等待写入屏幕"));}
 function remindersList(){
     const host=$("reminder-list"),reminders=state.reminders||[],rows=new Map([...host.querySelectorAll('[data-reminder-id]')].map(el=>[el.dataset.reminderId,el]));
@@ -341,7 +354,7 @@ function remindersList(){
     }
 }
 let reminderPreviewTimer=null;
-for(const id of ["reminder-title","reminder-body","reminder-due","reminder-mode"])$(id).oninput=()=>{++reminderPreviewSequence;clearTimeout(reminderPreviewTimer);reminderPreviewTimer=setTimeout(()=>reminderPreview().catch(e=>message(e.message,true)),250);};
+for(const id of ["reminder-title","reminder-body","reminder-due","reminder-mode","reminder-repeat","reminder-led-minutes"])$(id).oninput=()=>{++reminderPreviewSequence;clearTimeout(reminderPreviewTimer);reminderPreviewTimer=setTimeout(()=>reminderPreview().catch(e=>message(e.message,true)),250);};
 $("new-reminder").onclick=resetReminder;
 $("reminder-form").onsubmit=e=>{e.preventDefault();perform($("save-reminder"),async()=>{const addresses=[...document.querySelectorAll('[name="reminder-device"]:checked')].map(input=>input.value);if(!addresses.length)throw Error(ui("请选择提醒屏幕"));const due=new Date($("reminder-due").value).getTime()/1000;if(!Number.isFinite(due)||due<=Date.now()/1000)throw Error(ui("请选择将来的提醒时间"));const r=await api("/api/reminders",{...(editingReminder?{id:editingReminder}:{}),addresses,title:$("reminder-title").value,body:$("reminder-body").value,due,options:reminderOptions(due)});await refresh();resetReminder();message(ui("已保存 {0} 台屏幕的日程；写入后切换今日任务汇总，确认完成后可关闭电脑。", r.ids.length));});};
 function editLabel(){const t=state.templates.find(t=>t.id===editingTemplate);$("editing-label").textContent=t?ui("正在编辑：{0} · 保存将更新此图片", t.title):ui("新建图片");$("save-template").textContent=t?ui("保存修改"):ui("保存到浏览器");$("delete-template").disabled=!$("edit-template").value;}
@@ -408,7 +421,16 @@ $("clock-timezone").onchange=()=>{updateClockPreview();fleet();};
 
 function repeatFields(){$("reminder-weekdays").hidden=$("reminder-repeat").value!=="custom";}
 $("reminder-repeat").onchange=repeatFields;
-function reminderOptions(due){const value=$("reminder-repeat").value;const mask=value==="custom"?[...document.querySelectorAll('[name="repeat-day"]:checked')].reduce((n,input)=>n|Number(input.value),0):Number(value);if(value==="custom"&&!mask)throw Error(ui("请至少选择一个重复日期"));return {large_red:$("reminder-mode").value==="red"||$("reminder-mode").value==="both",led_blink:$("reminder-mode").value==="led"||$("reminder-mode").value==="both",repeat_mask:mask,check_minutes:Number($("reminder-check").value),duration_minutes:Number($("reminder-duration").value),utc_offset:-new Date(due*1000).getTimezoneOffset()*60};}
+function reminderOptions(due,preview=false){
+    const value=$("reminder-repeat").value,mode=$("reminder-mode").value;
+    const mask=value==="custom"?[...document.querySelectorAll('[name="repeat-day"]:checked')].reduce((n,input)=>n|Number(input.value),0):Number(value);
+    if(value==="custom"&&!mask&&!preview)throw Error(ui("请至少选择一个重复日期"));
+    const led=mode==="full-led",minutes=led?Number($("reminder-led-minutes").value):0;
+    if(led&&!preview)ELinkProtocol.int(minutes,1,30,ui("LED 闪烁时长"));
+    return {large_red:["red","both"].includes(mode),led_blink:["led","both"].includes(mode),
+        ...(mode.startsWith("full")?{led_minutes:led?(preview?15:minutes):0}:{}),repeat_mask:mask,
+        check_minutes:Number($("reminder-check").value),duration_minutes:Number($("reminder-duration").value),utc_offset:-new Date(due*1000).getTimezoneOffset()*60};
+}
 
 let refreshPending=null;
 function refresh(){

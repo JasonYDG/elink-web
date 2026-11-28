@@ -216,6 +216,7 @@ const ELinkBLE = (() => {
         const apiActive=P.isApiMode(s.display_mode);
         if(p.operation==="cancel"){await cancelTokens(j,[p.token,p.previous_token],values);const after=await status();return {...(apiActive?after:await overview(j,after)),result:"reminder_cancel_verified",token:p.token};}
         if(apiActive)throw Error("本屏正在显示 API 推送，请先切换显示页面再写入提醒");
+        if(p.options?.led_minutes!==undefined&&!L.reminderDisplay(s))throw Error(ui("红底白字提醒需要固件 1.5.41，请升级并读取屏幕状态。"));
         if(!s.time_initialized)s=await initialized(L.device(j.address).settings,s);await write(P.packet(0xb3,[[4,reminderOffset(L.device(j.address).settings.clock_timezone),true]]));const frame=P.decode64(p.frame);if(frame.length!==8000||await P.sha256(frame)!==p.sha256)throw Error("提醒像素校验失败");
         if(P.options(p.options).led_blink&&!s.reminder_led)throw Error("LED提醒需要 V1.5.27 或更新固件，请先升级；尚未写入日程");
         const checksum=P.crc32(frame),metadata=await ELinkRenderer.metadata(p.title,p.options,s.reminder_large_text),existing=values.find(v=>v.token===p.token&&[254,252].includes(v.state));let slot;
