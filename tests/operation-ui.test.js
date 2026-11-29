@@ -6,7 +6,7 @@ const source=fs.readFileSync(path.join(__dirname,"../app.js"),"utf8"),lines=sour
 const empty=()=>({devices:[],templates:[],jobs:[],reminders:[],operation:{busy:false},worker_alive:true});
 function harness(){
     const elements={},requests=[],renders=[];for(const name of ["display-controls","scan","register","manual-address","portable-address","fleet","reminders","content","operation-note","live-tasks","restore-file","device","health"]){elements[name]={value:"",classList:{toggle(){}},setAttribute(){},querySelectorAll:()=>[]};}
-    const c={presentSummary:value=>value,state:empty(),batching:false,unfinished:["queued","waiting","running","awaiting_display"],deviceRequests:0,operationAwaiting:false,operationEpoch:0,refreshSequence:0,portable:{device:null},ELinkBLE:{working:()=>false},$:id=>elements[id],ensurePortable:async()=>{},ELinkLocal:{api:(path,body)=>new Promise(resolve=>requests.push({path,body,resolve}))},selected:()=>null,liveJobs(){},selectOptions(){},displayDevice(){renders.push("fleet");},loadSettings(){},showSaved(){},savedImages(){},jobsTable(){},clearQueuedMessage(){},batchProgress(){},settingsProgress(){},reminderChoices(){},remindersList(){},editLabel(){},message(){}};
+    const c={presentSummary:value=>value,state:empty(),batching:false,unfinished:["queued","waiting","running","awaiting_display"],deviceRequests:0,operationAwaiting:false,operationEpoch:0,refreshSequence:0,portable:{device:null},ELinkBLE:{working:()=>false},$:id=>elements[id],ensurePortable:async()=>{},ELinkLocal:{tick(){},api:(path,body)=>new Promise(resolve=>requests.push({path,body,resolve}))},selected:()=>null,liveJobs(){},selectOptions(){},displayDevice(){renders.push("fleet");},loadSettings(){},showSaved(){},savedImages(){},jobsTable(){},clearQueuedMessage(){},batchProgress(){},settingsProgress(){},reminderChoices(){},remindersList(){},editLabel(){},message(){}};
     localeContext(c);vm.runInContext(["operationBusy","connectionLocks","operationLocks"].map(name=>lines.find(line=>line.startsWith("function "+name+"(")||line.startsWith("async function "+name+"("))).join("\n")+"\n"+source.slice(source.indexOf("let summarySignature"),source.indexOf("async function perform("))+"\n"+source.slice(source.indexOf("async function api("),source.indexOf("function selected()")),c);
     return {c,elements,requests,renders};
 }
@@ -32,10 +32,12 @@ test("old or in-flight snapshots never unlock an accepted command before complet
 });
 
 test("idle screen cards allow switching, while waiting work only admits its target reconnect",()=>{
-    const {c,elements}=harness(),cards=["A","B"].map(address=>({dataset:{address},view:Object.fromEntries(["connect","disconnect","check","inspect","remove"].map(k=>[k,{}]))}));elements.fleet.querySelectorAll=()=>cards;
+    const {c,elements}=harness(),cards=["A","B"].map(address=>({dataset:{address},view:Object.fromEntries(["connect","disconnect","check","inspect","remove","firmwareNotice"].map(k=>[k,{}]))}));elements.fleet.querySelectorAll=()=>cards;
     c.portable={address:"A",device:{gatt:{connected:true}}};c.operationLocks();
     assert.equal(elements.scan.disabled,false);assert.equal(cards[0].view.connect.hidden,true);assert.equal(cards[0].view.disconnect.disabled,false);assert.equal(cards[1].view.connect.disabled,false);
+    assert.equal(cards[0].view.firmwareNotice.disabled,false);
     c.portable.device.gatt.connected=false;c.state.jobs=[{address:"A",status:"waiting"}];c.operationLocks();assert.equal(elements.scan.disabled,true);assert.equal(cards[0].view.connect.disabled,false);assert.equal(cards[1].view.connect.disabled,true);
+    assert.equal(cards[0].view.firmwareNotice.disabled,true);
     c.state.jobs[0].status="running";c.operationLocks();assert.equal(cards[0].view.connect.disabled,true);assert.equal(cards[1].view.connect.disabled,true);
 });
 

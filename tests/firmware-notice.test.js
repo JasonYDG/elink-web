@@ -9,7 +9,52 @@ test("the current firmware is available in the manual OTA panel",()=>{
     const button=html.match(/<button id="ota-online"[^>]*>/)[0];
     assert.match(button,/data-package="firmware\/elink-bwr-1\.5\.48\.elink-update\.json" data-version="1\.5\.48"/);
     assert.doesNotMatch(button,/\bhidden\b|\bdisabled\b/);
-    assert.doesNotMatch(source,/firmware-notice|firmwareNotice/);
+    const panel=html.match(/<article id="ota-panel"[\s\S]*?<\/article>/)[0];
+    assert.match(panel,/<ol[\s\S]*加载在线固件[\s\S]*开始蓝牙 OTA[\s\S]*大写 UPDATE[\s\S]*<\/ol>/);
+});
+
+test("only known older firmware offers an upgrade and the button selects that screen",()=>{
+    const elements=Object.fromEntries(["fleet","fleet-count","device","ota-online","ota-panel"].map(id=>[id,node()]));
+    const online=elements["ota-online"].dataset;
+    online.package="firmware/elink-bwr-1.5.48.elink-update.json";
+    online.version="1.5.48";
+    const panel=elements["ota-panel"];
+    panel.focus=()=>{panel.focused=true;};
+    const screens=[
+        {address:"old",state:{protocol:1,firmware_id:"older"}},
+        {address:"current",state:{protocol:1,firmware_id:"c6d8ed1d"}},
+        {address:"new",state:{protocol:1,firmware_id:"newer"}},
+        {address:"unknown",state:{protocol:1}},
+        {address:"unsupported",state:{firmware_id:"older"}},
+    ];
+    const selections=[];
+    const c={
+        $:id=>elements[id],document:{createElement:node},state:{devices:screens,jobs:[]},targets:new Set(),batching:false,
+        firmwareVersions:{...config.firmware_versions,older:"1.5.9",newer:"1.5.100"},
+        pageAction:()=>"default",modeLabel:()=>"",pageIssue:()=>"",pending:()=>false,pageControls(){},
+        selectDevice:address=>selections.push(address),
+    };
+    localeContext(c);
+    vm.runInContext(source.slice(source.indexOf("function fleet()"),source.indexOf("function liveJobs()")),c);
+    c.fleet();
+    const notices=elements.fleet.children.map(card=>card.view.firmwareNotice);
+    assert.deepEqual(notices.map(notice=>notice.hidden),[false,true,true,true,true]);
+    assert.match(notices[0].textContent,/可升级至固件 1\.5\.48/);
+    vm.runInContext('ELinkI18n.select("en")',c);
+    c.fleet();
+    assert.equal(notices[0].textContent,"Firmware 1.5.48 available");
+    notices[0].onclick();
+    assert.deepEqual(selections,["old"]);
+    assert.equal(panel.focused,true);
+    assert.equal(panel.scrolled,true);
+
+    delete online.package;
+    c.fleet();
+    assert.equal(notices[0].hidden,true);
+    online.package="firmware/elink-bwr-1.5.48.elink-update.json";
+    screens[0].state.firmware_id="c6d8ed1d";
+    c.fleet();
+    assert.equal(notices[0].hidden,true);
 });
 
 test("settings select dark by default while preserving saved or read explicit choices",()=>{
