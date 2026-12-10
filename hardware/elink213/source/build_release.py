@@ -125,5 +125,13 @@ if __name__ == "__main__":
     subprocess.run([str(classic / "runtime/venv/Scripts/python.exe"),
                     str(ROOT / "build/boot-audit/check-paired-home.py"), str(work),
                     str(destination), "--preview"], cwd=ROOT, check=True)
-    update_local_console(destination, ROOT / "build/pages-zkc21v-compat")
+    web = ROOT / "build/pages-zkc21v-compat"
+    samples = work / "yellow"
+    subprocess.run([str(classic / "runtime/venv/Scripts/python.exe"), "-B",
+                    str(ROOT / "build/boot-audit/check_yellow_pages.py"), str(work/"zkc21b"), str(samples)],
+                   cwd=ROOT, check=True)
+    shutil.copyfile(samples/"reminders.png", web/"assets"/"ZKC21B-reminders-1.5.54.png")
+    subprocess.run([sys.executable,"-B",str(ROOT/"source/om6626/web-preview/build.py"),
+                    str(work/"zkc21b"),str(web/"panel-preview-four.wasm")], check=True)
+    update_local_console(destination, web)
     print(destination)

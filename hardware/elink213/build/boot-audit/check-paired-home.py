@@ -43,9 +43,18 @@ if 'ZKC21B' in ids:
     boards.append((f,'ZKC21B / OM6626',5,quad.read(),ids['ZKC21B']))
 for frame,label,code,receipt,fid in boards:
     im=frame_image(frame)
+    if code==5:
+        for x in range(250):
+            for y in range(122):
+                i=(249-x)*16+y//8
+                if frame[i]&frame[i+4000]&(128>>(y%8)):
+                    im.putpixel((x,y),(255,215,0))
     assert bytes(receipt[28:]).hex()==fid and receipt[25]&15==code
     for txt,font,x,y,w,h,color in [(label,0xa48c,19,61,210,20,(0,0,0)),('V'+version,0x7eb4,148,28,90,20,(190,0,0))]:
-        assert im.crop((x,y,x+w,y+h)).tobytes()==expected(txt,font,w,h,color).tobytes(),txt
+        crop=im.crop((x,y,x+w,y+h))
+        if code==5 and txt==label:
+            crop.putdata([(255,255,255) if p==(255,215,0) else p for p in crop.getdata()])
+        assert crop.tobytes()==expected(txt,font,w,h,color).tobytes(),txt
     name=label.replace(' / ','-')
     if '--preview' in sys.argv:
         im.save(Path('build/pages-zkc21v-compat/assets')/(name+'-'+version+'.png'))

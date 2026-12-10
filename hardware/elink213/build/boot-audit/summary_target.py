@@ -33,7 +33,7 @@ class Target:
         d.stub("board_clock_set", set_clock)
         d.stub("product_storage_available", lambda u: int(bool(storage)))
         if storage:
-            media = bytearray(b"\xff" * 0x80000)
+            media = storage if isinstance(storage, bytearray) else bytearray(b"\xff" * 0x80000)
             if storage == "reminders":
                 # Two already committed legacy slots, rendered by the original list code.
                 for i in range(2):

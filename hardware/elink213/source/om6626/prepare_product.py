@@ -27,6 +27,39 @@ def replace_function(source, signature, replacement):
     raise ValueError(f"Unclosed ELINK213 function: {signature}")
 
 
+def four_colour_layout(name, body):
+    """Apply ZKC21B paper colours at the original renderer's drawing sites."""
+    substitutions = {
+        "product_ui.c": [
+            ('#include "status_layout.h"', '#include "status_layout.h"\n#include "yellow_paper.h"'),
+            ('text(19,61,"ZKC21B / OM6626",0);', 'text(19,61,"ZKC21B / OM6626",0);yellow_paper(16,58,125,21);'),
+        ],
+        "modules/clock/render.inc": [
+            ("text(12,4,t,0);", "text(12,4,t,0);yellow_paper(8,2,86,18);"),
+        ],
+        "modules/calendar/render.inc": [
+            ("band(x+1,y,20,pitch,1);", "yellow_paper(x+1,y,20,pitch);"),
+        ],
+        "modules/calendar/photo.inc": [
+            ("photo_label(2,t);", "photo_label(2,t);yellow_paper(174,0,76,19);"),
+            ("en_photo();return;", "en_photo();yellow_paper(174,0,76,19);return;"),
+        ],
+        "modules/calendar/large_date.inc": [
+            ("if(!date_glyph(atlas,stamps+i))return 0;\n        }\n    }\n    return 1;",
+             "if(!date_glyph(atlas,stamps+i))return 0;\n        }\n    }\n    yellow_paper(136,118,102,3);\n    return 1;"),
+        ],
+        "reminders.c": [
+            ('#include "status_layout.h"', '#include "status_layout.h"\n#include "yellow_paper.h"'),
+            ("u32 hash=product_crc(0xffffffff,BW,4000);", "yellow_paper(5,5,78,20);\n    u32 hash=product_crc(0xffffffff,BW,4000);"),
+            ("date_text(DIV(first+R->entries[slot].zone,86400),8,8);",
+             "date_text(DIV(first+R->entries[slot].zone,86400),8,8);\n        yellow_paper(5,5,78,20);"),
+        ],
+    }
+    for before, after in substitutions.get(name, ()):
+        body = change(body, before, after, 1)
+    return body
+
+
 def staging(legacy, output, manifest, firmware, clock_partial=False, version="1.5.48", model="ZKC21V"):
     def read(name):
         return (legacy / name).read_text(encoding="utf-8")
@@ -34,6 +67,8 @@ def staging(legacy, output, manifest, firmware, clock_partial=False, version="1.
     def write(name, body):
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
+        if model == "ZKC21B":
+            body = four_colour_layout(name, body)
         # The DA linker places sections at patch offsets. On OM6626 the same
         # functions and tables are ordinary garbage-collected image sections.
         body = re.sub(r'__attribute__\(\(section\("[^"]+"\)\)\)', "", body)
