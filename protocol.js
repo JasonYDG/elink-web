@@ -40,7 +40,8 @@ const ELinkProtocol = (() => {
     const branches = {
         1: {label:"ZKC21V / OM6626", board:"om6626-zkc21v-ssd1680-250x122"},
         2: {label:"ZKC21V / GR5513", board:"gr5513-zkc21v-250x122"},
-        3: {label:"ZKC21S / DA14585", board:"da14585-5pad-bwr-250x122"}
+        3: {label:"ZKC21S / DA14585", board:"da14585-5pad-bwr-250x122"},
+        5: {label:"ZKC21B / OM6626", board:"om6626-zkc21b-jd79651-250x122"}
     };
     function hardwareBranch(state, versions={}) {
         if (!state || state.protocol!==1) return null;
@@ -51,13 +52,14 @@ const ELinkProtocol = (() => {
     }
     function otaBoard(state, versions) {
         const branch=hardwareBranch(state,versions);
-        if (branch===branches[3] || (branch===branches[1] && state.om_app_ota)) return branch.board;
+        if (branch===branches[3] || ((branch===branches[1] || branch===branches[5]) && state.om_app_ota)) return branch.board;
         return null;
     }
     function status(b){
         if(b.length!==32||!starts(b,"ELK1")||b[4]!==1)throw Error("当前固件未返回 ELK1 状态；原版仅支持校时");const v=view(b);
         const firmware=hex(b.slice(28,32)),zkc21v=["7a6b3231","7a6b3438"].includes(firmware),photo=["d78aa415","6c3279f4","14271ec2"].includes(firmware);
         return {protocol:1,hardware_code:b[25]&15,...((b[25]&224)===224?{english_clock:true,clock_language:b[25]&16?"en":"zh-CN"}:{}),...((b[25]&192)===192?{compact_english_calendar:true}:{}),...(b[25]&128?{calendar_en:true}:{}),...(b[27]&16?{api_page:true}:{}),...(b[27]&128?{large_date:true}:{}),...(b[27]&64?{large_date_en:true}:{}),...(b[27]&32?{large_date_red:true}:{}),photo_calendar:photo,photo_calendar_commit:["6c3279f4","14271ec2"].includes(firmware),photo_calendar_native_digits:firmware==="14271ec2",max_image_payload:photo?128:17,mode:b[5],full_every:b[6],display_mode:(b[27]&8)?(b[7]|32):b[7],busy:!!b[8],error:b[9],received:v.getUint16(10,true),transfer_id:v.getUint16(12,true),sum16:v.getUint16(14,true),expected_sum16:v.getUint16(16,true),display_generation:v.getUint16(18,true),advertise_window_seconds:b[21],advertise_every_minutes:b[22],clock_refresh_minutes:b[24],time_initialized:!!(b[27]&1),clock_timezone:b[27]&2?"Europe/Amsterdam":"local",clock_summer_time:!!(b[27]&4),firmware_id:firmware,
+            ...((b[25]&15)===5?{four_color:true,om_app_ota:true}:{}),
             ...(zkc21v?{zkc21v:true}:{}),
             ...((b[25]&15)===1?{zkc21v:true,om_app_ota:true}:{}),
             ...((b[25]&15)===1&&(b[23]&128)?{last_clock_wave:b[23]&127,clock_partial_count:b[20]}:{}),
@@ -170,14 +172,14 @@ const ELinkProtocol = (() => {
     }
     function crc32(b){let n=0xffffffff;for(const v of b){n^=v;for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);}return (n^0xffffffff)>>>0;}
     async function sha256(b){return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",b)));}
-    function quantize(rgba){
+    function quantize(rgba,fourColor=false){
         if(rgba.length!==250*122*4)throw Error("图片须为 250 × 122");const b=new Uint8Array(8000);b.fill(255,0,4000);let red=0;
-        for(let y=0;y<122;y++)for(let x=0;x<250;x++){const i=(y*250+x)*4,r=rgba[i],g=rgba[i+1],bl=rgba[i+2],isRed=r>100&&r>g*1.4&&r>bl*1.4,pos=(249-x)*16+(y>>3),mask=128>>(y&7);if(isRed||299*r+587*g+114*bl<155000)b[pos]&=~mask;if(isRed){b[pos+4000]|=mask;red++;}}
+        for(let y=0;y<122;y++)for(let x=0;x<250;x++){const i=(y*250+x)*4,r=rgba[i],g=rgba[i+1],bl=rgba[i+2],isRed=r>100&&r>g*1.4&&r>bl*1.4,pos=(249-x)*16+(y>>3),mask=128>>(y&7);if(fourColor && r>=140 && g>=105 && g>=r*0.6 && r>bl*1.55 && g>bl*1.5){b[pos+4000]|=mask;continue;}if(isRed||299*r+587*g+114*bl<155000)b[pos]&=~mask;if(isRed){b[pos+4000]|=mask;red++;}}
         return {frame:b,red_pixels:red};
     }
-    function pixels(b){
+    function pixels(b,fourColor=false){
         if(b.length!==8000)throw Error("原生画面须为 8000 字节");const a=new Uint8ClampedArray(250*122*4);
-        for(let y=0;y<122;y++)for(let x=0;x<250;x++){const pos=(249-x)*16+(y>>3),mask=128>>(y&7),i=(y*250+x)*4,r=b[pos+4000]&mask,w=b[pos]&mask;a[i]=r?190:w?255:0;a[i+1]=a[i+2]=r?0:w?255:0;a[i+3]=255;}return a;
+        for(let y=0;y<122;y++)for(let x=0;x<250;x++){const pos=(249-x)*16+(y>>3),mask=128>>(y&7),i=(y*250+x)*4,r=b[pos+4000]&mask,w=b[pos]&mask;const yellow=fourColor&&r&&w;a[i]=yellow?255:r?190:w?255:0;a[i+1]=yellow?215:r?0:w?255:0;a[i+2]=r?0:w?255:0;a[i+3]=255;}return a;
     }
     return {branches,hardwareBranch,otaBoard,largeDates,largeDateMode,isApiMode,reminderLines,reminderPageError,service,control,volts,bytes64,decode64,hex,equal,view,int,packet,status,capabilities,album,albumPreflight,photoFrame,battery,slot,runtime,settings,options,lunar,validZone,europeanClock,englishClock,zoneOffset,wall,sync,timezone,crc32,sha256,quantize,pixels};
 })();

@@ -230,18 +230,18 @@ const ELinkRenderer = (() => {
         }
         if(shown<items.length)stamp(ctx,await mask(`另有${items.length-shown}项`,12),96,8,"black");
     }
-    function png(frame){const c=canvas();c.getContext("2d").putImageData(new ImageData(P.pixels(frame),250,122),0,0);return c.toDataURL("image/png").split(",")[1];}
-    async function result(c){const r=P.quantize(c.getContext("2d").getImageData(0,0,250,122).data);return {png:png(r.frame),frame:P.bytes64(r.frame),sha256:await P.sha256(r.frame),red_pixels:r.red_pixels};}
+    function png(frame,fourColor=false){const c=canvas();c.getContext("2d").putImageData(new ImageData(P.pixels(frame,fourColor),250,122),0,0);return c.toDataURL("image/png").split(",")[1];}
+    async function result(c,fourColor=false){const r=P.quantize(c.getContext("2d").getImageData(0,0,250,122).data,fourColor);return {png:png(r.frame,fourColor),frame:P.bytes64(r.frame),sha256:await P.sha256(r.frame),red_pixels:r.red_pixels};}
     function image(encoded){return new Promise((resolve,reject)=>{if(typeof encoded!=="string"||encoded.length>2666668)throw Error("图片过大（限 2MB）");const im=new Image();im.onload=()=>{if(im.naturalWidth*im.naturalHeight>12000000)reject(Error("图片超过 1200 万像素"));else resolve(im);};im.onerror=()=>reject(Error("图片无法解码，请使用 PNG、JPEG、WebP 或 BMP"));im.src="data:image/png;base64,"+encoded;});}
-    async function render(spec,percent=null){
+    async function render(spec,percent=null,fourColor=false){
         if(!spec||typeof spec!=="object")throw Error("模板必须是对象");const c=canvas(),ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,250,122);
         if(spec.kind==="image"){
-            if(spec.native_frame){const frame=P.decode64(spec.native_frame);if(frame.length!==8000)throw Error("原生图片须为 8000 字节");return {frame:P.bytes64(frame),png:png(frame),sha256:await P.sha256(frame),red_pixels:frame.subarray(4000).reduce((n,b)=>n+b.toString(2).replaceAll("0","").length,0)};}
+            if(spec.native_frame){const frame=P.decode64(spec.native_frame);if(frame.length!==8000)throw Error("原生图片须为 8000 字节");return {frame:P.bytes64(frame),png:png(frame,fourColor),sha256:await P.sha256(frame),red_pixels:frame.subarray(4000).reduce((n,b)=>n+b.toString(2).replaceAll("0","").length,0)};}
             const im=await image(spec.image),crop=spec.crop||{mode:"stretch",rotation:0,zoom:1,x:0,y:0},rotation=crop.rotation??0,zoom=crop.zoom??1,x=crop.x??0,y=crop.y??0;
             if(!["cover","contain","stretch"].includes(crop.mode)||![0,90,180,270].includes(rotation)||![zoom,x,y].every(Number.isFinite)||zoom<1||zoom>4||Math.abs(x)>1||Math.abs(y)>1)throw Error("裁切参数不合法");
             const rotated=canvas(rotation%180?im.height:im.width,rotation%180?im.width:im.height),rc=rotated.getContext("2d");rc.translate(rotated.width/2,rotated.height/2);rc.rotate(rotation*Math.PI/180);rc.drawImage(im,-im.width/2,-im.height/2);
             if(crop.mode==="stretch")ctx.drawImage(rotated,0,0,250,122);else{const scale=(crop.mode==="cover"?Math.max:Math.min)(250/rotated.width,122/rotated.height)*zoom,w=rotated.width*scale,h=rotated.height*scale;ctx.drawImage(rotated,(250-w)/2+x*Math.max(0,(w-250)/2),(122-h)/2+y*Math.max(0,(h-122)/2),w,h);}
-            return result(c);
+            return result(c,fourColor);
         }
         const now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-"),time=[now.getHours(),now.getMinutes()].map(n=>String(n).padStart(2,"0")).join(":"),fields={"{date}":date,"{time}":time,"{weekday}":new Intl.DateTimeFormat(ELinkI18n.language,{weekday:"long"}).format(now)};
         const value=key=>Object.entries(fields).reduce((s,[a,b])=>s.replaceAll(a,b),String(spec[key]??"")),red=spec.red===false?"black":"#be0000",kind=spec.kind||"notice";

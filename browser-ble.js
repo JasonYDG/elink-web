@@ -84,7 +84,7 @@ const ELinkBLE = (() => {
     async function committed(j,phase){await L.updateJob(j,{committed:true,status:"awaiting_display",phase});}
     async function configure(c,s){
         c=P.settings({...c,advertise_minutes:1,window_seconds:0});
-        if(s.zkc21v)c={...c,mode:s.minute_region_refresh&&c.mode!==0?2:0,refresh_minutes:s.firmware_id==="7a6b3231"?Math.max(5,c.refresh_minutes):c.refresh_minutes};else if(c.mode===0)c={...c,mode:2};
+        if(s.four_color)c={...c,mode:0};else if(s.zkc21v)c={...c,mode:s.minute_region_refresh&&c.mode!==0?2:0,refresh_minutes:s.firmware_id==="7a6b3231"?Math.max(5,c.refresh_minutes):c.refresh_minutes};else if(c.mode===0)c={...c,mode:2};
         if(c.mode===1&&!s.global_clock_refresh)throw Error("此固件不支持笔画局刷，请先升级固件");if(c.mode===2&&!s.minute_region_refresh)throw Error("此固件不支持分钟局刷");if(c.clock_timezone!=="local"&&!s.timezone_clock)throw Error("欧洲时钟需要 V1.3.0 固件");
         s=await idle(s);
         const tz=P.timezone(c.clock_timezone,new Date(),s.english_clock&&P.englishClock(c.clock_timezone,c.clock_language));
@@ -150,7 +150,7 @@ const ELinkBLE = (() => {
         const frame=await ram(options),check=await status();
         if(check.busy||check.error||["display_mode","display_generation","transfer_id","firmware_id"].some(k=>check[k]!==s[k]))
             throw Object.assign(Error("读回期间页面已变化，请重新读取状态"),{pageChanged:true});
-        await L.updateJob(j,{payload:{...j.payload,display_png:ELinkRenderer.png(frame)}});
+        await L.updateJob(j,{payload:{...j.payload,display_png:ELinkRenderer.png(frame,s.four_color)}});
         return frame;
     }
     async function albumState(){try{return await query(Uint8Array.of(0xbd,0),P.album);}catch(e){if(e.connection)throw e;const s=await status();if(s.error!==6)throw e;
@@ -183,7 +183,7 @@ const ELinkBLE = (() => {
         if(j.action==="album_read")return {result:"album_original_verified",album_slot:index,album,optical_result_verified:false};
         // shortcut: current firmware needs a single-image upload; use native slot selection when the protocol supports it.
         const display=album.mode?P.photoFrame(frame,album.photo_x[index]):frame;
-        await L.updateJob(j,{payload:{...p,calendar_language:album.calendar_language||"zh-CN",kind:"image",frame:P.bytes64(display),sha256:await P.sha256(display),png:ELinkRenderer.png(display)}});
+        await L.updateJob(j,{payload:{...p,calendar_language:album.calendar_language||"zh-CN",kind:"image",frame:P.bytes64(display),sha256:await P.sha256(display),png:ELinkRenderer.png(display,s.four_color)}});
         const receipt=await publish(j,s,!!album.mode),check=await albumState();
         if(!check||check.enabled||check.running||check.writing||["count","crc32","photo_x","calendar_language","mode","interval_minutes"].some(k=>JSON.stringify(check[k])!==JSON.stringify(album[k]))||check.sequence!==((album.sequence+Number(album.enabled||album.writing))>>>0))throw Error("切换后图库配置不一致，请读取状态核对");
         const state={...await status(),album:await L.restoreAlbum(check,[])};await L.updateState(j.address,state);
@@ -368,7 +368,7 @@ const ELinkBLE = (() => {
         const versions=typeof firmwareVersions==="undefined"?{}:firmwareVersions;
         const board=P.otaBoard(s,versions);
         if(!board)throw Error(ui("此硬件分支尚无可用 OTA"));
-        const om=board===ELinkOTA.om,meta=await ELinkOTA.validate(j.payload.package,board),wire=om?null:ELinkOTA.image(meta),device=portable.device;
+        const om=board===ELinkOTA.om||board===ELinkOTA.quad,meta=await ELinkOTA.validate(j.payload.package,board),wire=om?null:ELinkOTA.image(meta),device=portable.device;
         // This test build keeps the production release ID. Only T2 reports the last clock waveform.
         const clockPartialT2=om&&meta.sha256==="3a1457a33b49a8156b235b1366db572eb23fcd8933b59a5eca5d62f31be95bd4";
         if(s.firmware_id===meta.firmware_id&&(!clockPartialT2||s.last_clock_wave!==undefined))throw Error("设备已是此固件版本，尚未擦写");s=await idle(s,190);
@@ -447,7 +447,7 @@ const ELinkBLE = (() => {
     async function previewReminder(j,s,values){
         if(s.display_mode!==2||values[0]?.last_slot<0||s.busy)return;const slot=values[values[0].last_slot];if(!slot||![254,252].includes(slot.state)||s.transfer_id!==(slot.token&65535))return;
         const state=L.summary(),r=state.reminders.find(r=>r.address===j.address&&r.token===slot.token),old=r?.job_id?L.job(r.job_id):null;if(!old||old.status!=="succeeded")return;const frame=await ram(),after=await status();if(after.busy||after.error||after.display_generation!==s.display_generation||after.transfer_id!==s.transfer_id)return;
-        old.payload={...old.payload,display_png:ELinkRenderer.png(frame),frame:P.bytes64(frame),png:ELinkRenderer.png(frame),sha256:await P.sha256(frame)};old.receipt={...old.receipt,result:"offline_reminder_ram_verified",generation_after:s.display_generation,transfer_id:s.transfer_id,firmware_id:s.firmware_id,sha256:old.payload.sha256,optical_result_verified:false};await L.persist();
+        old.payload={...old.payload,display_png:ELinkRenderer.png(frame,s.four_color),frame:P.bytes64(frame),png:ELinkRenderer.png(frame,s.four_color),sha256:await P.sha256(frame)};old.receipt={...old.receipt,result:"offline_reminder_ram_verified",generation_after:s.display_generation,transfer_id:s.transfer_id,firmware_id:s.firmware_id,sha256:old.payload.sha256,optical_result_verified:false};await L.persist();
     }
     async function overview(j,s){
         if((s.om_app_ota||s.firmware_id==="7a6b3438")&&!s.busy&&s.error===6){
