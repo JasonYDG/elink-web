@@ -49,15 +49,16 @@ static void step(enum Stage stage,uint32_t now)
 static void write_row(unsigned row)
 {
     uint8_t packed[EL_NATIVE_WIDTH/4];
-    /* ELINK holds x in descending order. In the 90-degree, mirrored
-       landscape viewport source and gate advance with logical y and x. */
+    /* ELINK stores x in descending order. On ZKC21B, source 0 is
+       the bottom visible pixel; sources 122..127 are white padding. */
     unsigned base=(EL_WIDTH-1-row)*EL_STRIDE;
     for (unsigned byte=0;byte<sizeof packed;byte++) {
         uint8_t group=0;
         for (unsigned col=4*byte;col<4*byte+4;col++) {
             unsigned color=1;
             if (panel.frame && col<EL_HEIGHT) {
-                unsigned off=base+col/8, mask=128u>>(col%8);
+                unsigned y=EL_HEIGHT-1u-col;
+                unsigned off=base+y/8, mask=128u>>(y%8);
                 bool white=panel.frame[off]&mask, pigment=panel.frame[off+EL_PLANE_BYTES]&mask;
                 color=pigment ? (white?2:3) : (white?1:0);
             }

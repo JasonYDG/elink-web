@@ -1,6 +1,6 @@
 # ELINK Web 1.1.64
      
-[Firmware 1.5.52 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+[Firmware 1.5.53 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
 
 | Board | MCU | Display | Clock refresh |
 | --- | --- | --- | --- |
@@ -8,7 +8,7 @@
 | ZKC21V | OM6626 | 2.13-inch BWR, SSD1680 | Minute strokes with extended erase |
 | ZKC21B | OM6626 | 2.13-inch BWRY, JD79651 profile | Native four-colour full update |
 
-The console selects an OTA image from the connected device's hardware identity. Converting a factory ZKC21B requires an initial board-specific ELINK wired install. The ZKC21V GR5513 hardware code is reserved. The OM6626 devices validate distinct board tags before committing a new application. The ZKC21B full-colour path has passed simulated SPI and update tests, and awaits optical confirmation with this ELINK build.
+The console selects an OTA image from the connected device's hardware identity. Converting a factory ZKC21B requires an initial board-specific ELINK wired install. The ZKC21V GR5513 hardware code is reserved. The OM6626 devices validate distinct board tags before committing a new application. Firmware 1.5.53 corrects the vertically mirrored ZKC21B display reported on 1.5.52. The four-colour driver applies the correction to every page and uploaded image. The new mapping is verified against the emulated SPI output; on-device confirmation of 1.5.53 is pending.
 
 ## ELINK Web 1.1.50
 

@@ -13,7 +13,10 @@ manifest=json.loads((base/'da14585/manifest.json').read_text())
 version=manifest['version']
 release=Path(sys.argv[2]) if len(sys.argv)>2 and not sys.argv[2].startswith('--') else Path('releases')/version
 ids={x.name[:6]:json.loads(x.read_text())['firmware_id'] for x in release.glob('*.ota.json')}
-assert load_hex(next(release.glob('*.hex')))==base64.b64decode(json.loads(next(release.glob('*OM*.json')).read_text())['application'])
+for ota in release.glob('*-OM6626-*.ota.json'):
+    package=json.loads(ota.read_text())
+    wired=ota.with_name(ota.name.removesuffix('.ota.json')+'.hex')
+    assert load_hex(wired)==base64.b64decode(package['application']), wired.name
 m=ProductMachine();m.uc.mem_write(BASE+0x10520,bytes(range(6)));m.run(BASE+0x2224)
 da=bytes(m.uc.mem_read(BASE+0xdedc,4000))+bytes(m.uc.mem_read(BASE+0xf15c,4000));m.cmd(bytes([0x93]))
 t=Target(False,False,build=work+'/om6626');d=t.d;t.command([0x93])

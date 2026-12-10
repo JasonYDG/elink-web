@@ -1,4 +1,4 @@
-"""Build both 2.13-inch hardware branches for one local release."""
+"""Build the three 2.13-inch hardware packages for a single release."""
 import argparse
 import json
 import os
@@ -22,15 +22,12 @@ def replace_one(path, old, new):
 
 
 def update_local_console(release, web):
-    """Expose the two completed packages through the existing auto-select button."""
+    """Expose all three completed packages through the online firmware selector."""
     version = release.name
     images = [json.loads((release / f"{name}-{version}.ota.json").read_text(encoding="utf-8"))
-              for name in ("ZKC21S-DA14585", "ZKC21V-OM6626","ZKC21B-OM6626")
-              if (release / f"{name}-{version}.ota.json").is_file()]
-    if len(images)<2:
-        raise ValueError("Missing paired firmware images")
+              for name in ("ZKC21S-DA14585", "ZKC21V-OM6626", "ZKC21B-OM6626")]
     if any(image["version"] != version for image in images):
-        raise ValueError("The two images must belong to the same release")
+        raise ValueError("All three images must belong to the same release")
     relative = f"firmware/ELink-{version}.ota.json"
     for name in ("config.json", "firmware-versions.json"):
         path = web / name
