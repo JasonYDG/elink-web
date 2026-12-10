@@ -21,7 +21,7 @@ const ELinkLocal = (() => {
         data=await read()||empty();
         let changed=data.app_version!==configuration.version;
         if(changed){
-            for(const d of data.devices){d.state={...(d.state||{}),capabilities_stale:true};if(d.settings?.mode===0)d.settings.mode=2;}
+            for(const d of data.devices){d.state={...(d.state||{}),capabilities_stale:true};if(d.settings?.mode===0&&!d.state.zkc21v)d.settings.mode=2;}
             for(const t of data.templates){const item=galleryEntries().find(i=>i.path===JSON.parse(t.spec).builtin);if(item?.previous_title&&t.title===item.previous_title)t.title=item.title;}
             data.app_version=configuration.version;
         }
@@ -346,7 +346,13 @@ const ELinkLocal = (() => {
             await updateJob(j,{status:"running",progress:2,error:null,phase:"读取设备状态与电压",attempts:j.attempts+1});
             try{const receipt=await ELinkBLE.execute(j);if(j.action==="reminder"){const r=data.reminders.find(r=>r.id===j.payload.reminder_id);if(r){if(j.payload.operation==="cancel"){if(r.delete_after)data.reminders=data.reminders.filter(x=>x.id!==r.id);else r.status="completed";}else{r.status=receipt.slot_state===252?"displayed":"armed";r.previous_token=0;r.next_due=receipt.next_due||0;r.last_due=receipt.last_due||0;}}}
                 await updateJob(j,{status:"succeeded",progress:100,receipt,error:null,phase:"设备回执已核对"});
-            }catch(e){const submitted=j.committed||e.submitted;await updateJob(j,{status:submitted?"delivery_unknown":e.connection?"waiting":"failed",due:now()+15,error:e.message,phase:submitted?"提交结果待核对，停止自动重发":"等待重连或检查参数"});}
+            }catch(e){
+                if(e.otaBeginReceipt){
+                    await updateJob(j,{status:"failed",progress:0,error:e.message,phase:"设备拒绝开始升级",receipt:e.otaBeginReceipt});
+                }else{
+                    const submitted=j.committed||e.submitted;await updateJob(j,{status:submitted?"delivery_unknown":e.connection?"waiting":"failed",due:now()+15,error:e.message,phase:submitted?"提交结果待核对，停止自动重发":"等待重连或检查参数"});
+                }
+            }
         }catch(e){fatal="任务执行已停止："+e.message;console.error(fatal);}finally{workerRunning=false;yieldIfIdle();}
     }
     function stopPlans(address){for(const p of data.plans)if(p.address===address)p.enabled=false;}

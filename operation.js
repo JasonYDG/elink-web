@@ -24,7 +24,12 @@ function updateOperationDialog(busy){
     const error=operationRun.error||failures.map(j=>j.address+"："+(j.error||labels[j.status])).join("\n");
     if(error){
         if(!dialog.open)dialog.showModal();
-        clearTimeout(operationCloseTimer);operationCloseTimer=null;$("operation-title").textContent=ui("操作需要核对");$("operation-error").textContent=error;$("operation-error").hidden=false;$("operation-close").hidden=false;$("operation-help").textContent=ui("请核对失败原因和设备画面，再决定后续操作。");$("operation-note").textContent=ui("本次结果待核对，关闭后可查看任务记录。");return;
+        const refused=failures.length>0&&failures.length===jobs.length&&failures.every(j=>j.receipt?.result==="ota_begin_rejected");
+        clearTimeout(operationCloseTimer);operationCloseTimer=null;
+        $("operation-title").textContent=refused?ui("设备拒绝开始升级"):ui("操作需要核对");
+        $("operation-error").textContent=error;$("operation-error").hidden=false;$("operation-close").hidden=false;
+        $("operation-help").textContent=refused?ui("原固件仍在运行。"):ui("请核对失败原因和设备画面，再决定后续操作。");
+        $("operation-note").textContent=refused?"":ui("本次结果待核对，关闭后可查看任务记录。");return;
     }
     const cancelled=jobs.length&&jobs.every(j=>j.status==="cancelled");$("operation-title").textContent=cancelled?ui("等待任务已取消"):ui("操作已完成");$("operation-help").textContent=cancelled?ui("已停止尚未执行的任务。"):jobs.length?ui("已收到设备完成回执。"):ui("请求处理完成。");
     if(!operationCloseTimer)operationCloseTimer=setTimeout(()=>{operationCloseTimer=null;if(operationBusy())return;dialog.close();operationRun=null;},650);

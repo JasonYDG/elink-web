@@ -54,15 +54,12 @@ const ELinkI18n = (() => {
             }
         }
         const name = document.getElementById("template-name"), defaultName = name.defaultValue;
-        const calendar = document.querySelector('[name="page"][value="calendar"]').closest("label").querySelector("img");
-        const chineseSample = calendar.getAttribute("src");
         return () => {
             document.documentElement.lang = language;
             document.getElementById("console-language").value = language;
             for (const render of bindings) render();
             if (name.value === name.defaultValue) name.value = format(defaultName, []);
             name.defaultValue = format(defaultName, []);
-            calendar.src = language === "en" ? "page-large-en-1.5.31.png" : chineseSample;
         };
     }
 
