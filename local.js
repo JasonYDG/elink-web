@@ -344,7 +344,7 @@ const ELinkLocal = (() => {
             if(!data.reminders.includes(r)||r.status!=="pending"||r.token!==source.token||P.isApiMode(device(r.address).state?.display_mode)||busy(r.address))continue;
             const j=enqueue(r.address,"reminder",{reminder_id:r.id,operation:"install",token:r.token,previous_token:r.previous_token,due:r.due,title:r.title,options:JSON.parse(r.options),...rendered});r.status="dispatched";r.job_id=j.id;await persist();
         }
-        for(const p of data.plans.filter(p=>p.enabled&&p.next_due<=now())){if(!busy(p.address)){const last=[...data.jobs].reverse().find(j=>j.address===p.address&&j.action==="publish");if(last?.status==="delivery_unknown"||!data.templates.some(t=>t.id===p.template_id))p.enabled=false;else enqueue(p.address,"publish",{...snapshot(template(p.template_id)),scheduled:true});}p.next_due=now()+p.interval_minutes*60;await persist();}
+        for(const p of data.plans.filter(p=>p.enabled&&p.next_due<=now())){if(!busy(p.address)){const last=[...data.jobs].reverse().find(j=>j.address===p.address&&j.action==="publish");if(last?.status==="delivery_unknown"||!data.templates.some(t=>t.id===p.template_id))p.enabled=false;else enqueue(p.address,"publish",{...await screenImage(template(p.template_id),p.address),scheduled:true});}p.next_due=now()+p.interval_minutes*60;await persist();}
     }
     async function tick(){
         await ready;if(!owner||yielding||claims||workerRunning||fatal||(typeof portable!=="undefined"&&portable.connecting))return;workerRunning=true;
