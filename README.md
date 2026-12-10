@@ -1,4 +1,16 @@
-# ELINK Web 1.1.50
+# ELINK Web 1.1.64
+     
+[Firmware 1.5.52 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+| Board | MCU | Display | Clock refresh |
+| --- | --- | --- | --- |
+| ZKC21S | DA14585 | 2.13-inch BWR | Original native partial update |
+| ZKC21V | OM6626 | 2.13-inch BWR, SSD1680 | Minute strokes with extended erase |
+| ZKC21B | OM6626 | 2.13-inch BWRY, JD79651 profile | Native four-colour full update |
+
+The console selects an OTA image from the connected device's hardware identity. Converting a factory ZKC21B requires an initial board-specific ELINK wired install. The ZKC21V GR5513 hardware code is reserved. The OM6626 devices validate distinct board tags before committing a new application. The ZKC21B full-colour path has passed simulated SPI and update tests, and awaits optical confirmation with this ELINK build.
+
+## ELINK Web 1.1.50
 
 BWR firmware **1.5.43** (ID `fdf92ee3`) is available in the Bluetooth firmware panel. Select **Load online firmware 1.5.43** to load the candidate package. It improves reminder and display refresh handling on the 250 × 122 DA14585 five-pad screen. Hardware validation is pending. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.50)
 

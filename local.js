@@ -21,7 +21,7 @@ const ELinkLocal = (() => {
         data=await read()||empty();
         let changed=data.app_version!==configuration.version;
         if(changed){
-            for(const d of data.devices){d.state={...(d.state||{}),capabilities_stale:true};if(d.settings?.mode===0&&!d.state.zkc21v)d.settings.mode=2;}
+            for(const d of data.devices){d.state={...(d.state||{}),capabilities_stale:true};if(d.settings?.mode===0&&!d.state.zkc21v&&!d.state.four_color)d.settings.mode=2;}
             for(const t of data.templates){const item=galleryEntries().find(i=>i.path===JSON.parse(t.spec).builtin);if(item?.previous_title&&t.title===item.previous_title)t.title=item.title;}
             data.app_version=configuration.version;
         }
@@ -135,6 +135,11 @@ const ELinkLocal = (() => {
         const j={id:id(),address,action,payload:copy(payload),status:"queued",progress:0,error:null,receipt:{},created:now(),updated:now(),due:now(),attempts:0,phase:"等待连接屏幕",committed:false};data.jobs.push(j);trim();return j;
     }
     function snapshot(t){return {template_id:t.id,...ELinkSnapshot(t)};}
+    async function screenImage(t,address){
+        const saved=snapshot(t),spec=JSON.parse(t.spec);
+        if(!device(address).state?.four_color || spec.kind!=="image" || spec.builtin)return saved;
+        return {...saved,...await ELinkRenderer.render(spec,null,true)};
+    }
     function activeArtwork(){return configuration.gallery.flatMap(item=>item.english?.path?[item,{...item,...item.english}]:[item]);}
     function nativeReminderList(state){return (configuration.native_reminder_list_firmware||[]).includes(state?.firmware_id);}
     function reminderDisplay(state){return (configuration.reminder_display_firmware||[]).includes(state?.firmware_id);}
@@ -145,13 +150,13 @@ const ELinkLocal = (() => {
         const calendarLanguage=payload.calendar_language??"zh-CN";
         if(!["en","zh-CN"].includes(calendarLanguage))throw Error("Invalid calendar language");
         const zoneOverride=Object.hasOwn(payload,"clock_timezone")?{clock_timezone:P.validZone(payload.clock_timezone)}:{};
-        if(["publish","photo_calendar"].includes(action)){const t=template(payload.template_id),layout=JSON.parse(t.spec).builtin_layout,x=layout==="calendar"?0:payload.photo_x??38;imageLayout(t,action==="photo_calendar"?"calendar":"fullscreen");payload=snapshot(t);if(action==="photo_calendar"){if(payload.kind!=="image")throw Error("图片日历只能选择图片");const frame=P.photoFrame(P.decode64(payload.frame),x);payload={...payload,...zoneOverride,calendar_language:calendarLanguage,photo_x:x,frame:P.bytes64(frame),png:ELinkRenderer.png(frame),sha256:await P.sha256(frame)};}}
+        if(["publish","photo_calendar"].includes(action)){const t=template(payload.template_id),layout=JSON.parse(t.spec).builtin_layout,x=layout==="calendar"?0:payload.photo_x??38;imageLayout(t,action==="photo_calendar"?"calendar":"fullscreen");payload=await screenImage(t,address);if(action==="photo_calendar"){if(payload.kind!=="image")throw Error("图片日历只能选择图片");const frame=P.photoFrame(P.decode64(payload.frame),x);payload={...payload,...zoneOverride,calendar_language:calendarLanguage,photo_x:x,frame:P.bytes64(frame),png:ELinkRenderer.png(frame,device(address).state?.four_color),sha256:await P.sha256(frame)};}}
         if(action==="album"){
             const {auto_rotate=false,expected_sequence,max_image_writes,calendar_language,clock_timezone,...content}=payload;
             if(typeof auto_rotate!=="boolean"||Object.keys(content).sort().join(",")!=="interval_minutes,items,mode"||!["image","calendar"].includes(payload.mode)||!Array.isArray(payload.items)||!payload.items.length||payload.items.length>Math.min(7,device(address).state?.album_capacity||4))throw Error("图库数量超出上限或设置无效，7张需1.5.11并读取状态");P.int(payload.interval_minutes,60,10080,"轮播间隔");const seen=new Set();
             P.int(expected_sequence,0,4294967295,"已确认图库版本");P.int(max_image_writes,0,payload.items.length,"已确认写图数量");
             if(expected_sequence!==device(address).state?.album?.sequence)throw Error("图库已变化，请重新读取并确认");
-            payload={...payload,auto_rotate,items:payload.items.map(item=>{if(!item||Object.keys(item).sort().join(",")!=="photo_x,template_id"||seen.has(item.template_id))throw Error("图库图片不能重复");seen.add(item.template_id);P.int(item.photo_x,0,76,"取景位置");const t=template(item.template_id),frame=snapshot(t);imageLayout(t,payload.mode==="calendar"?"calendar":"fullscreen");if(frame.kind!=="image")throw Error("图库仅接受图片");return {...frame,photo_x:JSON.parse(t.spec).builtin_layout==="calendar"?0:item.photo_x};})};
+            payload={...payload,auto_rotate,items:await Promise.all(payload.items.map(async item=>{if(!item||Object.keys(item).sort().join(",")!=="photo_x,template_id"||seen.has(item.template_id))throw Error("图库图片不能重复");seen.add(item.template_id);P.int(item.photo_x,0,76,"取景位置");const t=template(item.template_id),frame=await screenImage(t,address);imageLayout(t,payload.mode==="calendar"?"calendar":"fullscreen");if(frame.kind!=="image")throw Error("图库仅接受图片");return {...frame,photo_x:JSON.parse(t.spec).builtin_layout==="calendar"?0:item.photo_x};}))};
         }
         if(action==="album_rotation"){
             if(Object.keys(payload).sort().join(",")!=="auto_rotate,interval_minutes,sequence"||typeof payload.auto_rotate!=="boolean")throw Error("自动换图设置无效");
@@ -203,7 +208,7 @@ const ELinkLocal = (() => {
         const limits={devices:100,templates:200,jobs:1000,plans:100,reminders:1000};for(const [k,n] of Object.entries(limits))if(!Array.isArray(value[k])||value[k].length>n)throw Error("备份列表不合法："+k);
         const addresses=new Set(),ids=new Set();for(const d of value.devices){if(!addressPattern.test(d.address)||addresses.has(d.address)||typeof d.name!=="string"||d.name.length>100)throw Error("备份屏幕地址或名称无效");addresses.add(d.address);d.settings=P.settings(d.settings);d.connection="browser";d.state={};d.preview=null;}
         for(const t of value.templates){if(!/^[0-9a-f]{32}$/.test(t.id)||ids.has(t.id)||typeof t.title!=="string"||t.title.length>80)throw Error("备份图片无效");ids.add(t.id);const s=JSON.parse(t.spec);if(!["image","notice","clock","meeting","calendar"].includes(s.kind))throw Error("备份模板类型无效");const b=P.decode64(t.frame);if(b.length!==8000||await P.sha256(b)!==t.sha256||(s.native_frame&&!P.equal(P.decode64(s.native_frame),b)))throw Error("备份原生像素校验失败");t.png=ELinkRenderer.png(b);}
-        const jobIds=new Set();for(const j of value.jobs){if(!/^[0-9a-f]{32}$/.test(j.id)||jobIds.has(j.id)||!addressPattern.test(j.address)||typeof j.action!=="string"||!Number.isFinite(j.created))throw Error("备份任务无效");jobIds.add(j.id);if(j.payload?.frame){const b=P.decode64(j.payload.frame);if(b.length!==8000||await P.sha256(b)!==j.payload.sha256)throw Error("备份任务像素校验失败");j.payload.png=ELinkRenderer.png(b);}if(j.payload?.display_png)delete j.payload.display_png;if(unfinished.includes(j.status)){j.status="cancelled";j.error="导入备份后停止旧队列，请核对设备后重新下发";}j.receipt=j.receipt&&typeof j.receipt==="object"?j.receipt:{};j.payload=j.payload||{};}
+        const jobIds=new Set();for(const j of value.jobs){if(!/^[0-9a-f]{32}$/.test(j.id)||jobIds.has(j.id)||!addressPattern.test(j.address)||typeof j.action!=="string"||!Number.isFinite(j.created))throw Error("备份任务无效");jobIds.add(j.id);if(j.payload?.frame){const b=P.decode64(j.payload.frame);if(b.length!==8000||await P.sha256(b)!==j.payload.sha256)throw Error("备份任务像素校验失败");j.payload.png=ELinkRenderer.png(b,value.devices.find(d=>d.address===j.address)?.state?.four_color);}if(j.payload?.display_png)delete j.payload.display_png;if(unfinished.includes(j.status)){j.status="cancelled";j.error="导入备份后停止旧队列，请核对设备后重新下发";}j.receipt=j.receipt&&typeof j.receipt==="object"?j.receipt:{};j.payload=j.payload||{};}
         const tokens=new Set(),reminderIds=new Set();for(const r of value.reminders){if(!/^[0-9a-f]{32}$/.test(r.id)||reminderIds.has(r.id)||(!addresses.has(r.address)&&(!["completed","cancelled"].includes(r.status)||!addressPattern.test(r.address)))||typeof r.title!=="string"||r.title.length>80||typeof r.body!=="string"||r.body.length>240||!Number.isInteger(r.due)||r.due<0||r.due>2587680000||(r.job_id&&!jobIds.has(r.job_id)))throw Error("备份提醒无效");reminderIds.add(r.id);if(P.options(JSON.parse(r.options)).large_red)P.reminderLines(r.title,r.body);P.int(r.token,1,0xffffffff,"提醒标识");if(tokens.has(r.token))throw Error("备份提醒标识重复");tokens.add(r.token);if(!["completed","cancelled"].includes(r.status))r.status="needs_sync";}
         for(const p of value.plans){if(!addresses.has(p.address)||!ids.has(p.template_id))throw Error("备份计划引用无效");P.int(p.interval_minutes,1,10080,"计划间隔");p.enabled=false;}
         return {format:"elink-web",schema:1,...Object.fromEntries(Object.keys(limits).map(k=>[k,value[k]]))};
@@ -214,7 +219,10 @@ const ELinkLocal = (() => {
         const t=db.transaction("workspace","readwrite");t.objectStore("workspace").put(copy(data),"before-import");t.objectStore("workspace").put(next,"current");await new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error);});data=next;trim();await persist();
     }
     async function api(path,body){
-        await ready;if(path==="/api/preview")return rendererForFirmware(body).render(body.spec);
+        await ready;if(path==="/api/preview"){
+            if(body.four_color===true&&body.spec.kind==="image")return ELinkRenderer.render(body.spec,null,true);
+            return rendererForFirmware(body).render(body.spec);
+        }
         if(path==="/api/ota/validate"){const {raw,...meta}=await ELinkOTA.validate(body.package);return meta;}
         if(!body){
             if(!owner){const snapshot=await read();if(!owner)data=snapshot||empty();}

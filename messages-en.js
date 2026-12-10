@@ -25,7 +25,7 @@ const englishMessages = {
     "加载在线固件": "Load matching firmware",
     "升级包与屏幕硬件不匹配": "This package belongs to another hardware branch",
     "此硬件分支尚无可用 OTA": "OTA is unavailable for this hardware branch",
-    "版本 {0} · 2 种屏幕 · 自动匹配镜像":"Version {0} · 2 displays · automatic image selection",
+    "版本 {0} · {1} 种屏幕 · 自动匹配镜像":"Version {0} · {1} displays · automatic image selection",
     "全屏刷新":"Full refresh",
     "ZKC21V 固件通过 J-Flash 更新":"Update ZKC21V firmware with J-Flash",
     "图库探测后状态未恢复，设备错误码 {0}":"The device did not recover after the album check (error {0})",

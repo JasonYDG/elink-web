@@ -12,6 +12,27 @@ function harness(fetcher=async()=>new Response(raw),online=true){
     return {c,elements,calls,requests,messages,queued,confirmations,selected:()=>vm.runInContext("otaPackage",c)};
 }
 
+test("same-chip screens reject swapped identity tags and older paired packages remain selectable",async()=>{
+    const legacy=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.51.ota.json")));
+    assert.equal((await OTA.validate(legacy)).targets,2);
+    await assert.rejects(OTA.validate(legacy,OTA.quad));
+    const v=packageData.images.find(i=>i.board===OTA.om), b=packageData.images.find(i=>i.board===OTA.quad);
+    for(const [image,wrong] of [[b,OTA.om],[v,OTA.quad]]){
+        await assert.rejects(OTA.validate({...image,board:wrong},wrong));
+    }
+    await assert.rejects(OTA.validate({...packageData,images:[v,b,b]}));
+});
+
+test("a yellow image pixel is preserved only on the four-colour path",()=>{
+    const rgba=new Uint8ClampedArray(250*122*4).fill(255);
+    rgba.set([255,215,0,255, 190,0,0,255, 0,0,0,255],0);
+    const quad=P.quantize(rgba,true),classic=P.quantize(rgba);
+    assert.deepEqual(Array.from(P.pixels(quad.frame,true).slice(0,16)),
+        [255,215,0,255, 190,0,0,255, 0,0,0,255, 255,255,255,255]);
+    assert.deepEqual(Array.from(P.pixels(classic.frame).slice(0,4)),[255,255,255,255]);
+    assert.notDeepEqual(quad.frame,classic.frame);
+});
+
 test("an earlier local package still produces a valid OTA image",async()=>{
     const previous=fs.readFileSync(path.join(root,"firmware/elink-bwr-1.5.40.elink-update.json"));
     const meta=await OTA.validate(JSON.parse(previous)),image=OTA.image(meta);
@@ -37,7 +58,7 @@ test("a missing online path cannot fetch and a withdrawn package cannot proceed 
         assert.match(offline.elements["ota-package"].textContent,/1\.5\.41 已撤回/);
     }
     offline.elements["ota-file"].files=[new Blob([raw])];await offline.elements["ota-file"].onchange();
-    assert.ok(offline.selected().images.map(image=>image.firmware_id).join(",")==="48cec07e,d7e72499");
+    assert.ok(offline.selected().images.map(image=>image.firmware_id).join(",")==="ade4613c,09fb8d34,59566e3e");
     assert.equal(offline.elements["ota-online"].disabled,true);assert.equal(offline.queued.length,0);
 });
 
@@ -61,10 +82,10 @@ test("OTA confirmation shows uppercase UPDATE and rejects lowercase or mixed cas
 test("online and local selection share validation, use the Pages subpath and never queue a device write",async()=>{
     assert.doesNotMatch(html,/id="ota-download"/);assert.doesNotMatch(html,/<a[^>]+href="firmware\//);
     const h=harness();await h.elements["ota-online"].onclick();
-    assert.equal(h.requests[0][0],"https://example.test/elink-web/firmware/ELink-1.5.51.ota.json");
-    assert.equal(h.requests[0][1].cache,"no-store");assert.ok(h.selected().images.map(image=>image.firmware_id).join(",")==="48cec07e,d7e72499");
-    assert.equal(await P.sha256(raw),"8bf129ce322afccfa2242413ed051cd0b561a8b963802fdb08c851912751ddf6");
-    assert.match(h.elements["ota-package"].textContent,/版本 1.5.51.*2 种屏幕/);assert.equal(h.elements["ota-install"].disabled,false);
+    assert.equal(h.requests[0][0],"https://example.test/elink-web/firmware/ELink-1.5.52.ota.json");
+    assert.equal(h.requests[0][1].cache,"no-store");assert.ok(h.selected().images.map(image=>image.firmware_id).join(",")==="ade4613c,09fb8d34,59566e3e");
+    assert.equal(await P.sha256(raw),"a32fb3397f18983baa1862dec39929a3de3bc7d17a20b059b15c0f4d71e719ed");
+    assert.match(h.elements["ota-package"].textContent,/版本 1.5.52.*3 种屏幕/);assert.equal(h.elements["ota-install"].disabled,false);
     h.elements["ota-file"].files=[new Blob([raw])];await h.elements["ota-file"].onchange();
     assert.deepEqual(h.calls,["/api/ota/validate","/api/ota/validate"]);assert.equal(h.requests.length,1);
 });
@@ -74,7 +95,7 @@ test("loading disables selection/install and any download or validation failure 
     const load=h.elements["ota-online"].onclick();for(const id of ["ota-file","ota-online","ota-install"])assert.equal(h.elements[id].disabled,true);
     assert.equal(h.selected(),null);release(new Response(raw));await load;assert.ok(h.selected());
     const corrupt={...packageData,images:packageData.images.map(i=>({...i,sha256:"0".repeat(64)}))};
-    for(const file of [new Blob(['{']),new Blob([JSON.stringify(corrupt)]),new Blob([new Uint8Array(384*1024+1)])]){
+    for(const file of [new Blob(['{']),new Blob([JSON.stringify(corrupt)]),new Blob([new Uint8Array(512*1024+1)])]){
         h.elements["ota-file"].files=[file];await h.elements["ota-file"].onchange();assert.equal(h.selected(),null);assert.equal(h.elements["ota-install"].disabled,true);assert.match(h.elements["ota-package"].textContent,/未就绪/);
     }
     h.elements["ota-file"].files=[];await h.elements["ota-file"].onchange();assert.match(h.elements["ota-package"].textContent,/尚未选择/);
@@ -87,9 +108,9 @@ test("loading disables selection/install and any download or validation failure 
 
 test("OTA requires target/version confirmation and rejects a changed target or package",async()=>{
     const h=harness();await h.elements["ota-online"].onclick();await h.elements["ota-install"].onclick();
-    assert.equal(h.confirmations[0].phrase,"UPDATE");assert.match(h.confirmations[0].text,/AA:BB:CC:DD:EE:01.*1\.5\.51/);assert.equal(h.queued.length,0);
+    assert.equal(h.confirmations[0].phrase,"UPDATE");assert.match(h.confirmations[0].text,/AA:BB:CC:DD:EE:01.*1\.5\.52/);assert.equal(h.queued.length,0);
     h.c.confirmAction=async()=>{h.c.currentAddress="AA:BB:CC:DD:EE:02";return true;};await h.elements["ota-install"].onclick();assert.equal(h.queued.length,0);assert.match(h.messages.at(-1)[0],/已变化/);
     h.c.confirmAction=async()=>{vm.runInContext("otaPackage=null",h.c);return true;};await h.elements["ota-install"].onclick();assert.equal(h.queued.length,0);
     await h.elements["ota-online"].onclick();h.c.confirmAction=async()=>true;await h.elements["ota-install"].onclick();
-    assert.equal(h.queued.length,1);assert.equal(h.queued[0].action,"ota");assert.deepEqual(Array.from(h.queued[0].payload.package.images,i=>i.firmware_id),["48cec07e","d7e72499"]);
+    assert.equal(h.queued.length,1);assert.equal(h.queued[0].action,"ota");assert.deepEqual(Array.from(h.queued[0].payload.package.images,i=>i.firmware_id),["ade4613c","09fb8d34","59566e3e"]);
 });
