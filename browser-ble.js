@@ -83,7 +83,9 @@ const ELinkBLE = (() => {
     async function idle(s,seconds=95){const start=Date.now();while(true){if(s.error&&s.error!==2)throw Error("设备报错："+s.error);if(!s.busy)return s;if(Date.now()-start>seconds*1000)throw Error("屏幕仍忙，请等待后读取状态");await sleep(Date.now()-start<2000?350:600);s=await status();}}
     async function committed(j,phase){await L.updateJob(j,{committed:true,status:"awaiting_display",phase});}
     async function configure(c,s){
-        c=P.settings({...c,advertise_minutes:1,window_seconds:0});if(c.mode===1&&!s.global_clock_refresh)throw Error("此固件不支持笔画局刷，请先升级固件");if(c.mode===2&&!s.minute_region_refresh)throw Error("此固件不支持分钟局刷");if(c.clock_timezone!=="local"&&!s.timezone_clock)throw Error("欧洲时钟需要 V1.3.0 固件");
+        c=P.settings({...c,advertise_minutes:1,window_seconds:0});
+        if(s.zkc21v)c={...c,mode:0,refresh_minutes:s.firmware_id==="7a6b3231"?Math.max(5,c.refresh_minutes):c.refresh_minutes};
+        if(c.mode===1&&!s.global_clock_refresh)throw Error("此固件不支持笔画局刷，请先升级固件");if(c.mode===2&&!s.minute_region_refresh)throw Error("此固件不支持分钟局刷");if(c.clock_timezone!=="local"&&!s.timezone_clock)throw Error("欧洲时钟需要 V1.3.0 固件");
         s=await idle(s);
         const tz=P.timezone(c.clock_timezone,new Date(),s.english_clock&&P.englishClock(c.clock_timezone,c.clock_language));
         const policy={mode:c.mode,full_every:c.full_every},timing={clock_refresh_minutes:c.refresh_minutes,advertise_every_minutes:1,advertise_window_seconds:0};
@@ -151,7 +153,17 @@ const ELinkBLE = (() => {
         await L.updateJob(j,{payload:{...j.payload,display_png:ELinkRenderer.png(frame)}});
         return frame;
     }
-    async function albumState(){try{return await query(Uint8Array.of(0xbd,0),P.album);}catch(e){if(e.connection)throw e;const s=await status();if(s.error!==6)throw e;caps.offline_album=false;return null;}}
+    async function albumState(){try{return await query(Uint8Array.of(0xbd,0),P.album);}catch(e){if(e.connection)throw e;const s=await status();if(s.error!==6)throw e;
+            if((s.om_app_ota||s.firmware_id==="7a6b3438")){
+                if(s.busy)throw e;
+                await write(Uint8Array.of(0x99,s.clock_refresh_minutes,
+                    s.advertise_every_minutes,s.advertise_window_seconds));
+                const checked=await status();
+                if(checked.error||checked.busy)throw Error(ui("图库探测后状态未恢复，设备错误码 {0}",checked.error));
+                const key=cacheKey(s);
+                if(capCache.has(key))capCache.set(key,{...capCache.get(key),offline_album:false});
+            }
+            caps.offline_album=false;return null;}}
     async function albumSlot(j,s){
         s=await idle(s,190);const a=await albumState(),p=j.payload,index=p.index;
         P.int(index,0,6,"卡槽");P.int(p.sequence,0,4294967295,"图库版本");P.int(p.crc32,0,4294967295,"图片校验值");
@@ -312,12 +324,40 @@ const ELinkBLE = (() => {
         check.album=await L.restoreAlbum(after,[]);await L.updateState(j.address,check);L.stopPlans(j.address);
         return {...check,result:"album_rotation_verified",transmitted_image_bytes:0,recovered_after_disconnect:recovered,optical_result_verified:false};
     }
+    async function omUpdatePacket(packet,cursor){
+        return serialGatt(async()=>{
+            await writeRaw(packet,true,18000);
+            const reply=await readRaw(control,8000);
+            if(reply.length!==12||P.hex(reply.subarray(0,4))!=="45325531"||reply[4]!==packet[1])
+                throw Error("OM6626 升级回执不匹配");
+            if(reply[5]||P.view(reply).getUint32(8,true)!==cursor||!!reply[6]!== (packet[1]===2))
+                throw Error("OM6626 升级失败，设备错误码 "+reply[5]);
+        });
+    }
     async function upgrade(j,s){
-        const meta=await ELinkOTA.validate(j.payload.package),wire=ELinkOTA.image(meta),device=portable.device;if(s.firmware_id===meta.firmware_id)throw Error("设备已是此固件版本，尚未擦写");s=await idle(s,190);
-        await L.updateJob(j,{phase:"检查蓝牙写入容量（尚未擦写固件）"});try{await capacityProbe(136,s);}catch(e){throw Error("当前蓝牙连接未通过 136 字节写入检查，尚未擦写固件："+e.message);}
+        if(s.zkc21v&&!s.om_app_ota)throw Error(ui("ZKC21V 固件通过 J-Flash 更新"));
+        const om=!!s.om_app_ota,meta=await ELinkOTA.validate(j.payload.package,om?ELinkOTA.om:ELinkOTA.da),wire=om?null:ELinkOTA.image(meta),device=portable.device;if(s.firmware_id===meta.firmware_id)throw Error("设备已是此固件版本，尚未擦写");s=await idle(s,190);
+        await L.updateJob(j,{phase:"检查蓝牙写入容量（尚未擦写固件）"});try{if(!om)await capacityProbe(136,s);}catch(e){throw Error("当前蓝牙连接未通过 136 字节写入检查，尚未擦写固件："+e.message);}
         if(!s.time_initialized){await sync(L.device(j.address).settings,s,true);s=await idle(await status(),190);}
         await committed(j,"写入非活动固件区，旧启动标记保留");let finalized=false;const receipt={firmware_id:meta.firmware_id,sha256:meta.sha256,bytes:meta.bytes,result:"ota_uploading"};
         try{
+            if(om){
+                const begin=new Uint8Array(42);
+                begin.set([0xcd,0]);P.view(begin).setUint32(2,meta.bytes,true);
+                begin.set(Uint8Array.from(meta.firmware_id.match(/../g),x=>parseInt(x,16)),6);
+                begin.set(Uint8Array.from(meta.sha256.match(/../g),x=>parseInt(x,16)),10);
+                await omUpdatePacket(begin,0);
+                for(let offset=0;offset<meta.bytes;offset+=128){
+                    const data=meta.raw.subarray(offset,offset+128),packet=new Uint8Array(6+data.length);
+                    packet.set([0xcd,1]);P.view(packet).setUint32(2,offset,true);packet.set(data,6);
+                    await omUpdatePacket(packet,offset+data.length);
+                    if(!(offset%4096))await L.updateJob(j,{progress:5+Math.floor(85*offset/meta.bytes)});
+                }
+                await L.updateJob(j,{phase:"设备校验完整镜像并提交升级",progress:92});
+                finalized=true;
+                try{await omUpdatePacket(Uint8Array.of(0xcd,2),meta.bytes);}
+                catch(e){if(!e.connection){finalized=false;throw e;}}
+            }else{
             await write(P.packet(0xa0,[[1,0],[2,meta.raw.length]]));
             for(let off=0;off<wire.length;off+=256){for(const [command,offset] of [[0xa2,0],[0xa3,128]]){const packet=new Uint8Array(136);packet.fill(255);packet[0]=command;packet.set(wire.subarray(off+offset,off+offset+128),8);await write(packet,true);}await L.updateJob(j,{phase:"上传到非活动固件区",progress:5+Math.floor(55*(off+256)/wire.length)});}
             const expected=wire.slice();expected[2]=255;
@@ -335,7 +375,7 @@ const ELinkBLE = (() => {
                 await L.updateJob(j,{phase:"逐块读回全部固件",progress:60+Math.floor(30*(off+128)/wire.length)});
             }
             receipt.result="ota_readback_verified";await L.updateJob(j,{receipt,phase:"提交启动标记，等待设备重启核对版本",progress:92});finalized=true;
-            try{await write(Uint8Array.of(0xa4));}catch(e){if(!e.connection)throw e;}device.gatt.disconnect();
+            try{await write(Uint8Array.of(0xa4));}catch(e){if(!e.connection)throw e;}}device.gatt.disconnect();
             const end=Date.now()+120000;let check,lastError;
             while(Date.now()<end){await sleep(2000);
                 if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，OTA 结果待核对");
@@ -344,13 +384,13 @@ const ELinkBLE = (() => {
                     try{await bounded(device.gatt.connect(),"OTA 重启后重连",15000,device,true);await channels(device);}catch(e){e.connection=true;throw e;}
                     if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，OTA 结果待核对");
                     caps={};battery={};
-                    const boot=await status();if(boot.firmware_id!==meta.firmware_id)throw Error("重启后版本与升级包不一致，请读取状态核对");caps=await query(Uint8Array.of(0x9d),P.capabilities);check={...boot,...caps};break;
+                    const boot=await status();if(!!boot.om_app_ota!==om||boot.firmware_id!==meta.firmware_id)throw Error("重启后版本与升级包不一致，请读取状态核对");caps=await query(Uint8Array.of(0x9d),P.capabilities);check={...boot,...caps};break;
                 }catch(e){if(!e.connection&&!e.timeout)throw e;lastError=e;device.gatt.disconnect();}
             }
             if(!check)throw Error("固件已读回校验，120 秒内未确认新版本启动，请读取状态并核对屏幕"+(lastError?"："+lastError.message:""));
             await L.updateJob(j,{phase:"新固件已启动，正在恢复设置并核对完成",progress:96});
             check=await configure(L.device(j.address).settings,check);await sync(L.device(j.address).settings,check,true);check=await idle(await status(),190);portable.session=device.id;await L.updateState(j.address,check);return {...receipt,result:"ota_boot_verified",physical_display_confirmed:false};
-        }catch(e){if(!finalized){try{await write(Uint8Array.of(0xa5));}catch(_){}throw Error("OTA 未提交启动标记，新固件区保持无效："+e.message);}throw Error("OTA 提交后结果待核对（不重复提交）："+e.message);}
+        }catch(e){if(!finalized){try{await write(om?Uint8Array.of(0xcd,3):Uint8Array.of(0xa5));}catch(_){}throw Error("OTA 未提交启动标记，新固件区保持无效："+e.message);}throw Error("OTA 提交后结果待核对（不重复提交）："+e.message);}
     }
     async function previewReminder(j,s,values){
         if(s.display_mode!==2||values[0]?.last_slot<0||s.busy)return;const slot=values[values[0].last_slot];if(!slot||![254,252].includes(slot.state)||s.transfer_id!==(slot.token&65535))return;
@@ -358,6 +398,10 @@ const ELinkBLE = (() => {
         old.payload={...old.payload,display_png:ELinkRenderer.png(frame),frame:P.bytes64(frame),png:ELinkRenderer.png(frame),sha256:await P.sha256(frame)};old.receipt={...old.receipt,result:"offline_reminder_ram_verified",generation_after:s.display_generation,transfer_id:s.transfer_id,firmware_id:s.firmware_id,sha256:old.payload.sha256,optical_result_verified:false};await L.persist();
     }
     async function overview(j,s){
+        if((s.om_app_ota||s.firmware_id==="7a6b3438")&&!s.busy&&s.error===6){
+            const album=await albumState();
+            if(!album)s={...s,...await status(),offline_album:false};
+        }
         const reason=P.reminderPageError(s);if(reason)throw Error(ui(reason));
         s=await stopAlbum(j,s);
         if(!s.reminder_summary)throw Error("任务汇总需要 V1.5.0 固件");s=await idle(s,190);if(!s.time_initialized)s=await initialized(L.device(j.address).settings,s);
@@ -453,6 +497,8 @@ const ELinkBLE = (() => {
         let s;try{s=await query(Uint8Array.of(0x93),P.status);}catch(e){if(e.connection)throw e;s={protocol:0,display_mode:"legacy",note:"原版仅支持校时"};}
         if(s.protocol===1){
             const key=cacheKey(s);
+            if(freshBattery&&(s.om_app_ota||s.firmware_id==="7a6b3438")&&capCache.get(key)?.offline_album===false)
+                capCache.delete(key);
             if(capCache.has(key))caps={...capCache.get(key)};
             else try{
                 caps=await query(Uint8Array.of(0x9d),P.capabilities);
