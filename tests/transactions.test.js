@@ -8,11 +8,18 @@ async function harness(options={}){
     const slots=Array.from({length:8},(_,slot)=>({slot,state:255,token:0,due:0,crc:0,received:0,frame:new Uint8Array(8000),metadata:new Uint8Array(157),writing:false}));let currentSlot=0,answer=new Uint8Array(32),commitCount=0;
     const pixels=new Uint8Array(8000),album={sequence:0,count:0,mode:0,minutes:1440,enabled:false,running:false,index:255,writing:false,step:0,staged:[],frames:[],positions:[]};pixels.fill(255,0,4000);
     function albumData(){const b=new Uint8Array(64),v=P.view(b);b.set([69,76,65,49,3,Number(!!album.sequence),Number(album.running),album.index,Number(album.writing),album.staged.length]);v.setUint16(10,album.step,true);if(album.sequence){const c=b.subarray(12),cv=P.view(c);c.set([69,76,71,50]);cv.setUint32(4,album.sequence,true);cv.setUint16(12,album.minutes,true);c[14]=album.count;c[15]=album.mode+Number(album.enabled)*4;album.frames.forEach((f,i)=>cv.setUint32(16+i*4,P.crc32(f),true));c.set(album.positions,44);c[51]=254;cv.setUint32(8,P.crc32(Uint8Array.from([...c.subarray(0,8),...c.subarray(12,51)])),true);}return b;}
-    function state(){const busy=model.busyReads>0;if(busy)model.busyReads--;const b=new Uint8Array(32);b.set([69,76,75,49,1,model.mode,model.every,model.page&31,Number(busy),model.error]);const v=P.view(b);v.setUint16(10,model.received,true);v.setUint16(12,model.transfer,true);v.setUint16(14,model.sum,true);v.setUint16(16,model.expected,true);v.setUint16(18,model.generation,true);b[21]=model.window;b[22]=model.advertise;b[24]=model.refresh;b[25]=options.englishClock?(224|(model.clockEnglish?16:0)):options.compactEnglish?192:options.calendarEnglish?128:0;b[27]=model.time|(model.zone?2:0)|(model.summer?4:0)|(options.apiPage?16:0)|(model.page&32?8:0)|(options.largeDate?128:0)|(options.largeDateEnglish?64:0)|(options.largeDateRed?32:0);b.set(model.firmware,28);return b;}
+    function state(){const busy=model.busyReads>0;if(busy)model.busyReads--;const b=new Uint8Array(32);b.set([69,76,75,49,1,model.mode,model.every,model.page&31,Number(busy),model.error]);const v=P.view(b);v.setUint16(10,model.received,true);v.setUint16(12,model.transfer,true);v.setUint16(14,model.sum,true);v.setUint16(16,model.expected,true);v.setUint16(18,model.generation,true);b[21]=model.window;b[22]=model.advertise;b[24]=model.refresh;b[25]=options.englishClock?(224|(model.clockEnglish?16:0)):options.compactEnglish?192:options.calendarEnglish?128:0;if(options.om)b[25]|=1;b[27]=model.time|(model.zone?2:0)|(model.summer?4:0)|(options.apiPage?16:0)|(model.page&32?8:0)|(options.largeDate?128:0)|(options.largeDateEnglish?64:0)|(options.largeDateRed?32:0);b.set(model.firmware,28);return b;}
     function slotData(i){const s=slots[i],b=new Uint8Array(24),v=P.view(b);b.set([69,82,77,49,1,i,s.state,Number(s.writing)]);v.setUint32(8,s.token,true);v.setUint32(12,s.due,true);v.setUint32(16,s.crc,true);v.setUint16(20,s.received,true);b[22]=currentSlot;b[23]=1;return b;}
     function runtime(i){const s=slots[i],b=new Uint8Array(20),v=P.view(b);b.set([69,82,77,50,s.metadata[1]||0,(s.metadata[2]&127)||1,s.metadata[3]||5,s.metadata[0]||255]);v.setUint32(8,s.due,true);return b;}
     const characteristic={async writeValueWithResponse(b){
         if(b.length>(options.maxWrite||((options.album||options.ota)?136:20)))throw Error("GATT write capacity exceeded");commands.push(Uint8Array.from(b));const v=P.view(b),code=b[0];
+        if(options.om&&code===0xcd){
+            const sub=b[1];
+            if(sub===0){model.omBytes=new Uint8Array(v.getUint32(2,true));model.omId=b.slice(6,10);model.omCursor=0;}
+            if(sub===1){assert.equal(v.getUint32(2,true),model.omCursor);model.omBytes.set(b.subarray(6),model.omCursor);model.omCursor+=b.length-6;}
+            if(sub===2){assert.equal(model.omCursor,model.omBytes.length);model.firmware=model.omId;}
+            answer=Uint8Array.of(69,50,85,49,sub,0,Number(sub===2),0,0,0,0,0);P.view(answer).setUint32(8,model.omCursor,true);return;
+        }
         if(options.beforeWrite)await options.beforeWrite(b,album);
         if(code===options.rejectBusyCommand&&options.rejectBusyCount>0){options.rejectBusyCount--;model.busyReads=3;model.error=2;return;}
         if(code===0x93){if(b.length!==1)model.error=1;answer=state();}
@@ -651,4 +658,33 @@ test("Connect reads device capabilities without queuing a full pixel or reminder
     assert.equal(h.values.get(h.actualAddress).calendar_en,true);
     assert.equal(h.jobs.length,0);
     assert.deepEqual(h.commands.map(b=>b[0]),[0x93,0x9d,0xbd]);
+});
+
+test("shared 1.5.48 bundle uploads only the connected OM6626 application and verifies the reboot",async()=>{
+    const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/elink213-1.5.48-dual.elink-update.json")));
+    const h=await harness({om:true,ota:true,maxWrite:136});
+    const run=await h.execute("ota",{package:pkg}),receipt=await run.promise;
+    assert.equal(receipt.result,"ota_boot_verified");
+    assert.deepEqual(Buffer.from(h.model.omBytes),Buffer.from(pkg.images.find(i=>i.board.startsWith("om6626")).application,"base64"));
+    assert(!h.commands.some(b=>[0xa0,0xa2,0xa3,0xa4].includes(b[0])));
+    assert.equal(h.commands.filter(b=>b[0]===0xcd&&b[1]===2).length,1);
+    const old=await harness({om:true,ota:true});
+    await assert.rejects((await old.execute("ota",{package:pkg.images[0]})).promise,/硬件不匹配/);
+    assert(!old.commands.some(b=>[0xcd,0xa0,0xa4].includes(b[0])));
+});
+
+test("shared 1.5.48 bundle sends the original DA14585 image through its existing OTA protocol",async()=>{
+    const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/elink213-1.5.48-dual.elink-update.json")));
+    const original=JSON.parse(fs.readFileSync(path.join(root,"firmware/elink-bwr-1.5.48.elink-update.json")));
+    const h=await harness({ota:true,disconnectOTACommit:true});
+    const run=await h.execute("ota",{package:pkg}),receipt=await run.promise;
+    assert.equal(receipt.result,"ota_boot_verified");
+    assert.equal(receipt.firmware_id,original.firmware_id);
+    const bytes=Buffer.from(original.application,"base64");
+    assert.deepEqual(Buffer.from(h.model.ota.slice(64,64+bytes.length)),bytes);
+    assert.equal(h.commands.filter(b=>b[0]===0xa4).length,1);
+    assert(!h.commands.some(b=>b[0]===0xcd));
+    const other=await harness({ota:true});
+    await assert.rejects((await other.execute("ota",{package:pkg.images.find(i=>i.board.startsWith("om6626"))})).promise,/硬件不匹配/);
+    assert(!other.commands.some(b=>[0xcd,0xa0,0xa4].includes(b[0])));
 });

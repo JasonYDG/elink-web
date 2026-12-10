@@ -48,7 +48,7 @@ test("removing full refresh migrates only the retired clock choice and preserves
     assert.equal(saved.devices[0].settings.refresh_minutes,15);assert.equal(saved.devices[1].settings.mode,2);
     assert.equal(saved.devices[2].settings.mode,1);assert.deepEqual(saved.reminders,w.reminders);
     const html=fs.readFileSync(path.join(root,"index.html"),"utf8"),select=html.match(/id="refresh-mode"[\s\S]*?<\/select>/)[0];
-    assert.doesNotMatch(select,/value="0"/);assert.match(select,/value="2" selected/);assert.match(select,/value="1"/);
+    assert.match(select,/<option value="0" hidden disabled>/);assert.match(select,/value="2" selected/);assert.match(select,/value="1"/);
 });
 
 test("readback restores native originals and duplicate pictures to distinct editable slots",async()=>{

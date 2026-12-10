@@ -1,5 +1,9 @@
 "use strict";
 const englishMessages = {
+    "版本 {0} · 2 种屏幕 · 自动匹配镜像":"Version {0} · 2 displays · automatic image selection",
+    "全屏刷新":"Full refresh",
+    "ZKC21V 固件通过 J-Flash 更新":"Update ZKC21V firmware with J-Flash",
+    "图库探测后状态未恢复，设备错误码 {0}":"The device did not recover after the album check (error {0})",
     "核对设备上的提醒像素":"Verifying reminder pixels on the screen",
     "提醒像素读回失败":"Reminder pixel readback failed",
     "严格像素读回验收（传图、图库、任务提醒）":"Verify pixels after image, playlist and reminder writes",

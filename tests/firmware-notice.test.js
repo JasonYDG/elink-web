@@ -7,7 +7,7 @@ function node(tag="div") {return {tag,children:[],dataset:{},hidden:false,value:
 
 test("the current firmware is available in the manual OTA panel",()=>{
     const button=html.match(/<button id="ota-online"[^>]*>/)[0];
-    assert.match(button,/data-package="firmware\/elink-bwr-1\.5\.48\.elink-update\.json" data-version="1\.5\.48"/);
+    assert.match(button,/data-package="firmware\/elink213-1\.5\.48-dual\.elink-update\.json" data-version="1\.5\.48"/);
     assert.doesNotMatch(button,/\bhidden\b|\bdisabled\b/);
     const panel=html.match(/<article id="ota-panel"[\s\S]*?<\/article>/)[0];
     assert.match(panel,/<ol[\s\S]*加载在线固件[\s\S]*开始蓝牙 OTA[\s\S]*大写 UPDATE[\s\S]*<\/ol>/);
