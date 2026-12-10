@@ -81,6 +81,9 @@ static void activate(uint8_t sequence)
 /* The clock renderer stores logical x=138..240 at frame offsets 111..9.
    In the descending SSD1680 addressing mode those offsets are gates 138..240. */
 enum { FIRST_GATE = 9, LAST_GATE = 111, TOP = 249 - FIRST_GATE, BOTTOM = 249 - LAST_GATE };
+/* Keep the difference in phase lengths equal to the write-black length.
+   These are frame counts, not a measurement of charge on the panel. */
+enum { WRITE_BLACK_FRAMES = 20, ERASE_PREP_FRAMES = 14 };
 
 void panel_clock_reference(const uint8_t *previous)
 {
@@ -96,14 +99,14 @@ static void begin_strokes(bool erase, uint32_t now)
     if (erase) {
         /* Only on a disappearing stroke: condition towards black (A), rest
            at VSS (B), then finish with a longer uninterrupted white pulse (C).
-           The extra 10 white frames have a matching 10 black frames. */
+           Compared with 1.5.54, add four frames to A and C on this mask. */
         lut[0] = 0x48;  /* A=VSH1, B=VSS, C=VSL, D=VSS */
-        lut[60] = 10;  /* TP0A */
+        lut[60] = ERASE_PREP_FRAMES;  /* TP0A */
         lut[61] = 2;   /* TP0B; byte 62 is SR0AB, not TP0C */
-        lut[63] = 30;  /* TP0C */
+        lut[63] = WRITE_BLACK_FRAMES + ERASE_PREP_FRAMES;  /* TP0C */
     } else {
         lut[0] = 0x40;
-        lut[60] = 20;
+        lut[60] = WRITE_BLACK_FRAMES;
     }
     lut[144] = 0x22;
     command(0x32, lut, sizeof(lut));

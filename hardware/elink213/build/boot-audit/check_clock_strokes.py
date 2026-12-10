@@ -71,7 +71,7 @@ def check_strokes(before, after):
     assert blocks(0x21)==[bytes((0x40,0x80))] and blocks(0x3c)[-1]==bytes((0xc0,))
     assert not blocks(0x26) and blocks(0x10)==[bytes((1,))]
     assert [op for op,_ in bus if op in (0x22,0x32,0x24)]==[0x22,0x32,0x24,0x22,0x32,0x24,0x22]
-    for lut,expected in zip(blocks(0x32), ([(1,10),(0,2),(2,30)],[(1,20)]), strict=True):
+    for lut,expected in zip(blocks(0x32), ([(1,14),(0,2),(2,34)],[(1,20)]), strict=True):
         assert len(lut)==153 and lut[144]==0x22
         assert all(b==0 for i,b in enumerate(lut) if i not in (0,60,61,63,64,144))
         # SSD1680 table 6-6: group 0 phases A,B,C,D, each a 2-bit voltage.
@@ -133,3 +133,20 @@ else: raise AssertionError(seq())
 t.voltage=2700;t.advance(2500)
 assert generation()==gen and status()[9]==4 and seq()==[0xb1,0xc7]
 print("Hour change, both BUSY failure phases, full recovery then resumed partials, mid-update low voltage, generation and CRC passed.")
+
+# Digits with many disappearing strokes, including both digits changing
+# together at the normal five-minute display cadence.
+for interval,start in [(1,8),(5,5)]:
+    t=Target(False,False,build=sys.argv[1])
+    d=t.d
+    t.spi_observer=record
+    t.command([0x99,interval,1,0])
+    t.command([0x91,0xea,7,10,14,6,start,0,6,0,0,1])
+    t.advance(3200)
+    for _ in range(3):
+        before,gen=frame(),generation()
+        next_minute(interval)
+        check_strokes(before,frame())
+        assert generation()==gen+1
+        assert any(byte!=255 for byte in blocks(0x24)[0])
+print("Minute transitions 08-09-10-11 and 05-10-15-20: outgoing strokes selected on every transition.")
