@@ -1,5 +1,5 @@
 {
-  "version": "1.1.62",
+  "version": "1.1.63",
   "native_reminder_list_firmware": [
     "c476e981",
     "8e31d783",
@@ -10,7 +10,9 @@
     "e83d3ee7",
     "c1a2d31b",
     "b780790c",
-    "acd6d54a"
+    "acd6d54a",
+    "48cec07e",
+    "d7e72499"
   ],
   "reminder_display_firmware": [
     "a627fa63",
@@ -24,7 +26,9 @@
     "e83d3ee7",
     "c1a2d31b",
     "b780790c",
-    "acd6d54a"
+    "acd6d54a",
+    "48cec07e",
+    "d7e72499"
   ],
   "firmware_versions": {
     "de05d8d1": "1.0.3",
@@ -96,7 +100,9 @@
     "e83d3ee7": "1.5.49",
     "c1a2d31b": "1.5.49",
     "b780790c": "1.5.50",
-    "acd6d54a": "1.5.50"
+    "acd6d54a": "1.5.50",
+    "48cec07e": "1.5.51",
+    "d7e72499": "1.5.51"
   },
   "width": 250,
   "height": 122,
