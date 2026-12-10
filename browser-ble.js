@@ -84,7 +84,7 @@ const ELinkBLE = (() => {
     async function committed(j,phase){await L.updateJob(j,{committed:true,status:"awaiting_display",phase});}
     async function configure(c,s){
         c=P.settings({...c,advertise_minutes:1,window_seconds:0});
-        if(s.zkc21v)c={...c,mode:0,refresh_minutes:s.firmware_id==="7a6b3231"?Math.max(5,c.refresh_minutes):c.refresh_minutes};
+        if(s.zkc21v)c={...c,mode:s.minute_region_refresh&&c.mode!==0?2:0,refresh_minutes:s.firmware_id==="7a6b3231"?Math.max(5,c.refresh_minutes):c.refresh_minutes};else if(c.mode===0)c={...c,mode:2};
         if(c.mode===1&&!s.global_clock_refresh)throw Error("此固件不支持笔画局刷，请先升级固件");if(c.mode===2&&!s.minute_region_refresh)throw Error("此固件不支持分钟局刷");if(c.clock_timezone!=="local"&&!s.timezone_clock)throw Error("欧洲时钟需要 V1.3.0 固件");
         s=await idle(s);
         const tz=P.timezone(c.clock_timezone,new Date(),s.english_clock&&P.englishClock(c.clock_timezone,c.clock_language));
@@ -330,23 +330,67 @@ const ELinkBLE = (() => {
             const reply=await readRaw(control,8000);
             if(reply.length!==12||P.hex(reply.subarray(0,4))!=="45325531"||reply[4]!==packet[1])
                 throw Error("OM6626 升级回执不匹配");
-            if(reply[5]||P.view(reply).getUint32(8,true)!==cursor||!!reply[6]!== (packet[1]===2))
-                throw Error("OM6626 升级失败，设备错误码 "+reply[5]);
+            if(reply[5])throw Object.assign(Error("OM6626 升级失败，设备错误码 "+reply[5]),{deviceCode:reply[5],deviceDetail:reply[7]});
+            if(P.view(reply).getUint32(8,true)!==cursor||!!reply[6]!== (packet[1]===2))
+                throw Error("OM6626 升级回执的写入位置或提交标记不符");
         });
     }
+    async function omBeginFailure(code,detail,meta,sourceId){
+        // FF02 on T2 reports filtered voltage. The guard uses a separate ADC reading.
+        let mv=null;
+        try{mv=P.battery(await read(volts)).battery_mv;}catch(_){}
+        const receipt={result:"ota_begin_rejected",source_firmware_id:sourceId,firmware_id:meta.firmware_id,
+            sha256:meta.sha256,device_error:code,bytes_sent:0,battery_mv_after_rejection:mv};
+        let message="OM6626 拒绝开始升级（错误码 "+code+"），已发送 0 字节固件。";
+        // Byte 7 is zero on legacy receivers. Only a recognized receiver detail is authoritative.
+        const reasons=[null,
+            "固件长度超出应用区范围",
+            "升级检查时电压读数无效或低于 2900 mV",
+            "Flash 未就绪或容量不足",
+            "无法读取有效的启动分区表",
+            "当前应用的启动记录不符合升级要求",
+            "分区范围无效或与升级区域重叠",
+            "启动分区表扇区尾部含有需保留的数据",
+            "暂存区已有未知数据",
+            "写入暂存区标记后回读不一致"
+        ];
+        if(code===6 && reasons[detail]){
+            receipt.device_detail=detail;
+            message=ui("OM6626 拒绝开始升级，已发送 0 字节固件。原因是{0}。",ui(reasons[detail]));
+        }else if(code===6){
+            if(mv===null)message="OM6626 拒绝开始升级（错误码 6），已发送 0 字节固件。未取得有效电压。设备会检查 2900 mV 门槛、Flash 分区和暂存区。";
+            else if(mv<2900)message="OM6626 拒绝开始升级（错误码 6），已发送 0 字节固件。随后读到 "+mv+" mV，低于 2900 mV 升级门槛。";
+            else message="OM6626 拒绝开始升级（错误码 6），已发送 0 字节固件。随后读到 "+mv+" mV。设备未区分瞬时电压、Flash 分区或暂存区检查失败。";
+        }
+        return Object.assign(Error(message),{otaBeginReceipt:receipt});
+    }
     async function upgrade(j,s){
-        if(s.zkc21v&&!s.om_app_ota)throw Error(ui("ZKC21V 固件通过 J-Flash 更新"));
-        const om=!!s.om_app_ota,meta=await ELinkOTA.validate(j.payload.package,om?ELinkOTA.om:ELinkOTA.da),wire=om?null:ELinkOTA.image(meta),device=portable.device;if(s.firmware_id===meta.firmware_id)throw Error("设备已是此固件版本，尚未擦写");s=await idle(s,190);
+        const versions=typeof firmwareVersions==="undefined"?{}:firmwareVersions;
+        const board=P.otaBoard(s,versions);
+        if(!board)throw Error(ui("此硬件分支尚无可用 OTA"));
+        const om=board===ELinkOTA.om,meta=await ELinkOTA.validate(j.payload.package,board),wire=om?null:ELinkOTA.image(meta),device=portable.device;
+        // This test build keeps the production release ID. Only T2 reports the last clock waveform.
+        const clockPartialT2=om&&meta.sha256==="3a1457a33b49a8156b235b1366db572eb23fcd8933b59a5eca5d62f31be95bd4";
+        if(s.firmware_id===meta.firmware_id&&(!clockPartialT2||s.last_clock_wave!==undefined))throw Error("设备已是此固件版本，尚未擦写");s=await idle(s,190);
         await L.updateJob(j,{phase:"检查蓝牙写入容量（尚未擦写固件）"});try{if(!om)await capacityProbe(136,s);}catch(e){throw Error("当前蓝牙连接未通过 136 字节写入检查，尚未擦写固件："+e.message);}
         if(!s.time_initialized){await sync(L.device(j.address).settings,s,true);s=await idle(await status(),190);}
-        await committed(j,"写入非活动固件区，旧启动标记保留");let finalized=false;const receipt={firmware_id:meta.firmware_id,sha256:meta.sha256,bytes:meta.bytes,result:"ota_uploading"};
+        if(!om)await committed(j,"写入非活动固件区，旧启动标记保留");
+        let finalized=false,omStarted=false;const receipt={firmware_id:meta.firmware_id,sha256:meta.sha256,bytes:meta.bytes,result:"ota_uploading"};
         try{
             if(om){
                 const begin=new Uint8Array(42);
                 begin.set([0xcd,0]);P.view(begin).setUint32(2,meta.bytes,true);
                 begin.set(Uint8Array.from(meta.firmware_id.match(/../g),x=>parseInt(x,16)),6);
                 begin.set(Uint8Array.from(meta.sha256.match(/../g),x=>parseInt(x,16)),10);
-                await omUpdatePacket(begin,0);
+                try{await omUpdatePacket(begin,0);}catch(e){
+                    if(e.deviceCode===undefined)throw e;
+                    const failure=await omBeginFailure(e.deviceCode,e.deviceDetail,meta,s.firmware_id);
+                    // Code 6 occurs before opening a session. Acknowledge the latched error.
+                    // A busy reply may refer to an existing transfer and must not cancel it.
+                    if(e.deviceCode===6)try{await omUpdatePacket(Uint8Array.of(0xcd,3),0);}catch(_){}
+                    throw failure;
+                }
+                omStarted=true;
                 for(let offset=0;offset<meta.bytes;offset+=128){
                     const data=meta.raw.subarray(offset,offset+128),packet=new Uint8Array(6+data.length);
                     packet.set([0xcd,1]);P.view(packet).setUint32(2,offset,true);packet.set(data,6);
@@ -354,9 +398,10 @@ const ELinkBLE = (() => {
                     if(!(offset%4096))await L.updateJob(j,{progress:5+Math.floor(85*offset/meta.bytes)});
                 }
                 await L.updateJob(j,{phase:"设备校验完整镜像并提交升级",progress:92});
+                await committed(j,"提交启动标记，等待设备重启核对版本");
                 finalized=true;
                 try{await omUpdatePacket(Uint8Array.of(0xcd,2),meta.bytes);}
-                catch(e){if(!e.connection){finalized=false;throw e;}}
+                catch(e){if(!e.connection)throw e;}
             }else{
             await write(P.packet(0xa0,[[1,0],[2,meta.raw.length]]));
             for(let off=0;off<wire.length;off+=256){for(const [command,offset] of [[0xa2,0],[0xa3,128]]){const packet=new Uint8Array(136);packet.fill(255);packet[0]=command;packet.set(wire.subarray(off+offset,off+offset+128),8);await write(packet,true);}await L.updateJob(j,{phase:"上传到非活动固件区",progress:5+Math.floor(55*(off+256)/wire.length)});}
@@ -384,13 +429,20 @@ const ELinkBLE = (() => {
                     try{await bounded(device.gatt.connect(),"OTA 重启后重连",15000,device,true);await channels(device);}catch(e){e.connection=true;throw e;}
                     if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，OTA 结果待核对");
                     caps={};battery={};
-                    const boot=await status();if(!!boot.om_app_ota!==om||boot.firmware_id!==meta.firmware_id)throw Error("重启后版本与升级包不一致，请读取状态核对");caps=await query(Uint8Array.of(0x9d),P.capabilities);check={...boot,...caps};break;
+                    const boot=await status();if(P.otaBoard(boot,versions)!==board||boot.firmware_id!==meta.firmware_id||(clockPartialT2&&boot.last_clock_wave===undefined))throw Error("重启后版本与升级包不一致，请读取状态核对");caps=await query(Uint8Array.of(0x9d),P.capabilities);check={...boot,...caps};break;
                 }catch(e){if(!e.connection&&!e.timeout)throw e;lastError=e;device.gatt.disconnect();}
             }
             if(!check)throw Error("固件已读回校验，120 秒内未确认新版本启动，请读取状态并核对屏幕"+(lastError?"："+lastError.message:""));
             await L.updateJob(j,{phase:"新固件已启动，正在恢复设置并核对完成",progress:96});
             check=await configure(L.device(j.address).settings,check);await sync(L.device(j.address).settings,check,true);check=await idle(await status(),190);portable.session=device.id;await L.updateState(j.address,check);return {...receipt,result:"ota_boot_verified",physical_display_confirmed:false};
-        }catch(e){if(!finalized){try{await write(om?Uint8Array.of(0xcd,3):Uint8Array.of(0xa5));}catch(_){}throw Error("OTA 未提交启动标记，新固件区保持无效："+e.message);}throw Error("OTA 提交后结果待核对（不重复提交）："+e.message);}
+        }catch(e){
+            if(om&&!omStarted){
+                if(e.otaBeginReceipt)throw e;
+                throw Error("未收到有效的 OTA 开始回执，已发送 0 字节固件："+e.message);
+            }
+            if(!finalized){try{await write(om?Uint8Array.of(0xcd,3):Uint8Array.of(0xa5));}catch(_){}throw Error("OTA 未提交启动标记，新固件区保持无效："+e.message);}
+            throw Error("OTA 提交后结果待核对（不重复提交）："+e.message);
+        }
     }
     async function previewReminder(j,s,values){
         if(s.display_mode!==2||values[0]?.last_slot<0||s.busy)return;const slot=values[values[0].last_slot];if(!slot||![254,252].includes(slot.state)||s.transfer_id!==(slot.token&65535))return;
@@ -497,7 +549,7 @@ const ELinkBLE = (() => {
         let s;try{s=await query(Uint8Array.of(0x93),P.status);}catch(e){if(e.connection)throw e;s={protocol:0,display_mode:"legacy",note:"原版仅支持校时"};}
         if(s.protocol===1){
             const key=cacheKey(s);
-            if(freshBattery&&(s.om_app_ota||s.firmware_id==="7a6b3438")&&capCache.get(key)?.offline_album===false)
+            if(freshBattery&&(s.om_app_ota||s.firmware_id==="7a6b3438"))
                 capCache.delete(key);
             if(capCache.has(key))caps={...capCache.get(key)};
             else try{

@@ -1,7 +1,31 @@
 {
-  "version": "1.1.58",
-  "native_reminder_list_firmware": ["c476e981", "8e31d783", "1c2d59fe", "4e0b27e3", "c6d8ed1d", "7a6b3438"],
-  "reminder_display_firmware": ["a627fa63", "fdf92ee3", "c476e981", "8e31d783", "1c2d59fe", "4e0b27e3", "c6d8ed1d", "7a6b3438"],
+  "version": "1.1.62",
+  "native_reminder_list_firmware": [
+    "c476e981",
+    "8e31d783",
+    "1c2d59fe",
+    "4e0b27e3",
+    "c6d8ed1d",
+    "7a6b3438",
+    "e83d3ee7",
+    "c1a2d31b",
+    "b780790c",
+    "acd6d54a"
+  ],
+  "reminder_display_firmware": [
+    "a627fa63",
+    "fdf92ee3",
+    "c476e981",
+    "8e31d783",
+    "1c2d59fe",
+    "4e0b27e3",
+    "c6d8ed1d",
+    "7a6b3438",
+    "e83d3ee7",
+    "c1a2d31b",
+    "b780790c",
+    "acd6d54a"
+  ],
   "firmware_versions": {
     "de05d8d1": "1.0.3",
     "768fcd19": "1.0.4",
@@ -68,7 +92,11 @@
     "4e0b27e3": "1.5.47",
     "c6d8ed1d": "1.5.48",
     "7a6b3438": "1.5.48",
-    "7a6b3231": "0.1"
+    "7a6b3231": "0.1",
+    "e83d3ee7": "1.5.49",
+    "c1a2d31b": "1.5.49",
+    "b780790c": "1.5.50",
+    "acd6d54a": "1.5.50"
   },
   "width": 250,
   "height": 122,

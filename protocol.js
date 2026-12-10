@@ -37,12 +37,30 @@ const ELinkProtocol = (() => {
     function reminderPageError(state){
         return state?.firmware_id==="bc461390"?"固件 1.5.41 的提醒界面已停用，避免屏幕无响应。":"";
     }
+    const branches = {
+        1: {label:"ZKC21V / OM6626", board:"om6626-zkc21v-ssd1680-250x122"},
+        2: {label:"ZKC21V / GR5513", board:"gr5513-zkc21v-250x122"},
+        3: {label:"ZKC21S / DA14585", board:"da14585-5pad-bwr-250x122"}
+    };
+    function hardwareBranch(state, versions={}) {
+        if (!state || state.protocol!==1) return null;
+        if (state.hardware_code) return branches[state.hardware_code] || null;
+        if (state.zkc21v || state.om_app_ota) return branches[1];
+        const version=versions[state.firmware_id];
+        return version && version.localeCompare("1.5.48","en",{numeric:true})<=0 ? branches[3] : null;
+    }
+    function otaBoard(state, versions) {
+        const branch=hardwareBranch(state,versions);
+        if (branch===branches[3] || (branch===branches[1] && state.om_app_ota)) return branch.board;
+        return null;
+    }
     function status(b){
         if(b.length!==32||!starts(b,"ELK1")||b[4]!==1)throw Error("当前固件未返回 ELK1 状态；原版仅支持校时");const v=view(b);
         const firmware=hex(b.slice(28,32)),zkc21v=["7a6b3231","7a6b3438"].includes(firmware),photo=["d78aa415","6c3279f4","14271ec2"].includes(firmware);
-        return {protocol:1,...((b[25]&224)===224?{english_clock:true,clock_language:b[25]&16?"en":"zh-CN"}:{}),...((b[25]&192)===192?{compact_english_calendar:true}:{}),...(b[25]&128?{calendar_en:true}:{}),...(b[27]&16?{api_page:true}:{}),...(b[27]&128?{large_date:true}:{}),...(b[27]&64?{large_date_en:true}:{}),...(b[27]&32?{large_date_red:true}:{}),photo_calendar:photo,photo_calendar_commit:["6c3279f4","14271ec2"].includes(firmware),photo_calendar_native_digits:firmware==="14271ec2",max_image_payload:photo?128:17,mode:b[5],full_every:b[6],display_mode:(b[27]&8)?(b[7]|32):b[7],busy:!!b[8],error:b[9],received:v.getUint16(10,true),transfer_id:v.getUint16(12,true),sum16:v.getUint16(14,true),expected_sum16:v.getUint16(16,true),display_generation:v.getUint16(18,true),advertise_window_seconds:b[21],advertise_every_minutes:b[22],clock_refresh_minutes:b[24],time_initialized:!!(b[27]&1),clock_timezone:b[27]&2?"Europe/Amsterdam":"local",clock_summer_time:!!(b[27]&4),firmware_id:firmware,
+        return {protocol:1,hardware_code:b[25]&15,...((b[25]&224)===224?{english_clock:true,clock_language:b[25]&16?"en":"zh-CN"}:{}),...((b[25]&192)===192?{compact_english_calendar:true}:{}),...(b[25]&128?{calendar_en:true}:{}),...(b[27]&16?{api_page:true}:{}),...(b[27]&128?{large_date:true}:{}),...(b[27]&64?{large_date_en:true}:{}),...(b[27]&32?{large_date_red:true}:{}),photo_calendar:photo,photo_calendar_commit:["6c3279f4","14271ec2"].includes(firmware),photo_calendar_native_digits:firmware==="14271ec2",max_image_payload:photo?128:17,mode:b[5],full_every:b[6],display_mode:(b[27]&8)?(b[7]|32):b[7],busy:!!b[8],error:b[9],received:v.getUint16(10,true),transfer_id:v.getUint16(12,true),sum16:v.getUint16(14,true),expected_sum16:v.getUint16(16,true),display_generation:v.getUint16(18,true),advertise_window_seconds:b[21],advertise_every_minutes:b[22],clock_refresh_minutes:b[24],time_initialized:!!(b[27]&1),clock_timezone:b[27]&2?"Europe/Amsterdam":"local",clock_summer_time:!!(b[27]&4),firmware_id:firmware,
             ...(zkc21v?{zkc21v:true}:{}),
             ...((b[25]&15)===1?{zkc21v:true,om_app_ota:true}:{}),
+            ...((b[25]&15)===1&&(b[23]&128)?{last_clock_wave:b[23]&127,clock_partial_count:b[20]}:{}),
             ...(firmware==="7a6b3231"?{photo_calendar:true,photo_calendar_wide:true,photo_calendar_commit:true}:{})};
     }
     function capabilities(b){
@@ -92,7 +110,7 @@ const ELinkProtocol = (() => {
     function settings(changes={}){
         const defaults={mode:2,full_every:60,refresh_minutes:5,advertise_minutes:1,window_seconds:0,clock_timezone:"local"};
         if(!changes||typeof changes!=="object"||Object.keys(changes).some(k=>k!=="clock_language"&&!Object.hasOwn(defaults,k)))throw Error("设置字段不合法");const c={...defaults,...changes};
-        int(c.mode,0,2,"刷新模式");int(c.full_every,1,60,"全刷间隔");int(c.refresh_minutes,1,60,"刷新分钟");int(c.advertise_minutes,1,240,"广播间隔");int(c.window_seconds,0,120,"连接窗口");if(c.window_seconds&&c.window_seconds<10)throw Error("窗口至少 10 秒");validZone(c.clock_timezone);if(c.clock_language!==undefined&&!["en","zh-CN"].includes(c.clock_language))throw Error("无效的时钟语言");if(c.mode===0)c.mode=2;return c;
+        int(c.mode,0,2,"刷新模式");int(c.full_every,1,60,"全刷间隔");int(c.refresh_minutes,1,60,"刷新分钟");int(c.advertise_minutes,1,240,"广播间隔");int(c.window_seconds,0,120,"连接窗口");if(c.window_seconds&&c.window_seconds<10)throw Error("窗口至少 10 秒");validZone(c.clock_timezone);if(c.clock_language!==undefined&&!["en","zh-CN"].includes(c.clock_language))throw Error("无效的时钟语言");return c;
     }
     function options(value={}){
         const d={repeat_mask:0,check_minutes:1,duration_minutes:5,utc_offset:-new Date().getTimezoneOffset()*60};
@@ -161,6 +179,6 @@ const ELinkProtocol = (() => {
         if(b.length!==8000)throw Error("原生画面须为 8000 字节");const a=new Uint8ClampedArray(250*122*4);
         for(let y=0;y<122;y++)for(let x=0;x<250;x++){const pos=(249-x)*16+(y>>3),mask=128>>(y&7),i=(y*250+x)*4,r=b[pos+4000]&mask,w=b[pos]&mask;a[i]=r?190:w?255:0;a[i+1]=a[i+2]=r?0:w?255:0;a[i+3]=255;}return a;
     }
-    return {largeDates,largeDateMode,isApiMode,reminderLines,reminderPageError,service,control,volts,bytes64,decode64,hex,equal,view,int,packet,status,capabilities,album,albumPreflight,photoFrame,battery,slot,runtime,settings,options,lunar,validZone,europeanClock,englishClock,zoneOffset,wall,sync,timezone,crc32,sha256,quantize,pixels};
+    return {branches,hardwareBranch,otaBoard,largeDates,largeDateMode,isApiMode,reminderLines,reminderPageError,service,control,volts,bytes64,decode64,hex,equal,view,int,packet,status,capabilities,album,albumPreflight,photoFrame,battery,slot,runtime,settings,options,lunar,validZone,europeanClock,englishClock,zoneOffset,wall,sync,timezone,crc32,sha256,quantize,pixels};
 })();
 if(typeof module!=="undefined")module.exports=ELinkProtocol;

@@ -8,13 +8,19 @@ async function harness(options={}){
     const slots=Array.from({length:8},(_,slot)=>({slot,state:255,token:0,due:0,crc:0,received:0,frame:new Uint8Array(8000),metadata:new Uint8Array(157),writing:false}));let currentSlot=0,answer=new Uint8Array(32),commitCount=0;
     const pixels=new Uint8Array(8000),album={sequence:0,count:0,mode:0,minutes:1440,enabled:false,running:false,index:255,writing:false,step:0,staged:[],frames:[],positions:[]};pixels.fill(255,0,4000);
     function albumData(){const b=new Uint8Array(64),v=P.view(b);b.set([69,76,65,49,3,Number(!!album.sequence),Number(album.running),album.index,Number(album.writing),album.staged.length]);v.setUint16(10,album.step,true);if(album.sequence){const c=b.subarray(12),cv=P.view(c);c.set([69,76,71,50]);cv.setUint32(4,album.sequence,true);cv.setUint16(12,album.minutes,true);c[14]=album.count;c[15]=album.mode+Number(album.enabled)*4;album.frames.forEach((f,i)=>cv.setUint32(16+i*4,P.crc32(f),true));c.set(album.positions,44);c[51]=254;cv.setUint32(8,P.crc32(Uint8Array.from([...c.subarray(0,8),...c.subarray(12,51)])),true);}return b;}
-    function state(){const busy=model.busyReads>0;if(busy)model.busyReads--;const b=new Uint8Array(32);b.set([69,76,75,49,1,model.mode,model.every,model.page&31,Number(busy),model.error]);const v=P.view(b);v.setUint16(10,model.received,true);v.setUint16(12,model.transfer,true);v.setUint16(14,model.sum,true);v.setUint16(16,model.expected,true);v.setUint16(18,model.generation,true);b[21]=model.window;b[22]=model.advertise;b[24]=model.refresh;b[25]=options.englishClock?(224|(model.clockEnglish?16:0)):options.compactEnglish?192:options.calendarEnglish?128:0;if(options.om)b[25]|=1;b[27]=model.time|(model.zone?2:0)|(model.summer?4:0)|(options.apiPage?16:0)|(model.page&32?8:0)|(options.largeDate?128:0)|(options.largeDateEnglish?64:0)|(options.largeDateRed?32:0);b.set(model.firmware,28);return b;}
+    function state(){const busy=model.busyReads>0;if(busy)model.busyReads--;const b=new Uint8Array(32);b.set([69,76,75,49,1,model.mode,model.every,model.page&31,Number(busy),model.error]);const v=P.view(b);v.setUint16(10,model.received,true);v.setUint16(12,model.transfer,true);v.setUint16(14,model.sum,true);v.setUint16(16,model.expected,true);v.setUint16(18,model.generation,true);b[21]=model.window;b[22]=model.advertise;b[24]=model.refresh;b[25]=options.englishClock?(224|(model.clockEnglish?16:0)):options.compactEnglish?192:options.calendarEnglish?128:0;b[25]|=model.bootHardwareCode??options.hardwareCode??(options.om?1:3);b[27]=model.time|(model.zone?2:0)|(model.summer?4:0)|(options.apiPage?16:0)|(model.page&32?8:0)|(options.largeDate?128:0)|(options.largeDateEnglish?64:0)|(options.largeDateRed?32:0);b.set(model.firmware,28);return b;}
     function slotData(i){const s=slots[i],b=new Uint8Array(24),v=P.view(b);b.set([69,82,77,49,1,i,s.state,Number(s.writing)]);v.setUint32(8,s.token,true);v.setUint32(12,s.due,true);v.setUint32(16,s.crc,true);v.setUint16(20,s.received,true);b[22]=currentSlot;b[23]=1;return b;}
     function runtime(i){const s=slots[i],b=new Uint8Array(20),v=P.view(b);b.set([69,82,77,50,s.metadata[1]||0,(s.metadata[2]&127)||1,s.metadata[3]||5,s.metadata[0]||255]);v.setUint32(8,s.due,true);return b;}
     const characteristic={async writeValueWithResponse(b){
         if(b.length>(options.maxWrite||((options.album||options.ota)?136:20)))throw Error("GATT write capacity exceeded");commands.push(Uint8Array.from(b));const v=P.view(b),code=b[0];
         if(options.om&&code===0xcd){
             const sub=b[1];
+            if(sub===0&&options.omBeginError){
+                answer=Uint8Array.of(69,50,85,49,sub,options.omBeginError,0,options.omBeginDetail||0,0,0,0,0);return;
+            }
+            if(sub===options.omRejectPhase){
+                answer=Uint8Array.of(69,50,85,49,sub,5,0,0,0,0,0,0);return;
+            }
             if(sub===0){model.omBytes=new Uint8Array(v.getUint32(2,true));model.omId=b.slice(6,10);model.omCursor=0;}
             if(sub===1){assert.equal(v.getUint32(2,true),model.omCursor);model.omBytes.set(b.subarray(6),model.omCursor);model.omCursor+=b.length-6;}
             if(sub===2){assert.equal(model.omCursor,model.omBytes.length);model.firmware=model.omId;}
@@ -25,7 +31,7 @@ async function harness(options={}){
         if(code===0x93){if(b.length!==1)model.error=1;answer=state();}
         else if(code===0x9d){
             if(options.staleCapabilities>0){options.staleCapabilities--;answer=state();}
-            else answer=Uint8Array.from([69,76,85,73,1,255,options.reminderLed?63:options.album||options.ota?31:3,0]);
+            else answer=Uint8Array.from([69,76,85,73,1,options.capabilityFlags??255,options.reminderLed?63:options.album||options.ota?31:3,0]);
         }
         else if(code===0x9f){model.zone=b[1];model.summer=b[2];model.clockEnglish=!!(b[1]||b[3]);}
         else if(code===0x94){model.mode=b[1];model.every=b[2];model.error=0;}
@@ -61,7 +67,9 @@ async function harness(options={}){
         else if(code===0xb5){const s=slots[b[1]];assert.equal(s.token,v.getUint32(2,true));s.state=248;}
         else if(code===0x9a){const off=v.getUint16(1,true);answer=new Uint8Array(128);answer.set(pixels.subarray(off,Math.min(off+128,off<4000?4000:8000)));if(options.corruptRAM)answer[0]^=1;if(options.changeDuringReadback||options.keepChanging){model.generation++;options.changeDuringReadback=false;}}
     },async readValue(){if(options.beforeRead)await options.beforeRead(album);return new DataView(answer.buffer,answer.byteOffset,answer.byteLength);}};
-    device.gatt.getPrimaryService=async()=>({getCharacteristic:async id=>id===P.control?characteristic:{readValue:async()=>new DataView(Uint8Array.of(228,11).buffer)}});
+    device.gatt.getPrimaryService=async()=>({getCharacteristic:async id=>id===P.control?characteristic:{readValue:async()=>{
+        const mv=options.voltage?.()??3044;return new DataView(Uint8Array.of(mv&255,mv>>8).buffer);
+    }}});
     const store={ready:Promise.resolve(),withOwner:fn=>fn(),isOwner:()=>true,assertOwner(){},summary:()=>({jobs,reminders:[],devices:[]}),device:()=>({settings:P.settings()}),job:ident=>jobs.find(j=>j.id===ident),async updateJob(j,change){updates.push({...change});Object.assign(j,change);},async updateState(address,s){values.set(address,s);},async saveSettings(){},async reconcile(){},async persist(){},stopPlans(){},albumMatches:a=>a.crc32.map(()=>null),albumFrame:(a,index)=>options.cachedAlbum?album.frames[index]:null,async restoreAlbum(a,frames){store.restored=frames;return {...a,items:Array.from({length:a.count},(_,i)=>({template_id:frames[i]?"read-"+i:null,photo_x:a.photo_x[i]})),editable:Array.from({length:a.count},(_,i)=>!!frames[i]).every(Boolean)};},async api(){return {address:"AA:BB:CC:DD:EE:01"};},async tick(){}};
     const elements=new Map(),storage=new Map(),intervals=[],context=localeContext({ELinkProtocol:P,ELinkLocal:store,ELinkRenderer:{metadata:async(title,options)=>{const b=new Uint8Array(options.led_blink?157:156);b.set([166,127,1,5]);if(options.led_blink)b[156]=165;P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;},png:()=>"preview",noticeBattery:async()=>{throw Error("unexpected notice render");}},console,crypto,Uint8Array,Uint16Array,Uint32Array,DataView,Date:options.clock?class extends Date{static now(){return options.clock();}}:Date,Math,Set,Map,TextEncoder,Promise,Error,Number,Array,String,Object,location:{reload(){}},document:{visibilityState:"visible"},window:{isSecureContext:true,addEventListener(){}},navigator:{bluetooth:{requestDevice:async()=>device,getDevices:async()=>[device]},userActivation:{isActive:true}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setInterval(fn){intervals.push(fn);},setTimeout(fn,ms){if(ms<=1000)queueMicrotask(fn);return 0;},clearTimeout(){},pending:()=>false,refresh:async()=>{},selectDevice(){},message(){},confirmAction:async()=>options.confirmRebind!==false,state:{jobs:[]},targets:new Set(),$:id=>{if(!elements.has(id))elements.set(id,{value:"",disabled:false,textContent:""});return elements.get(id);}});
     if(options.fireConnectTimeout)context.setTimeout=(fn,ms)=>{if(ms<=1000||ms===20000)queueMicrotask(fn);return 0;};
@@ -72,7 +80,7 @@ async function harness(options={}){
     return {context,actualAddress,model,commands,slots,jobs,updates,values,store,storage,device,pixels,album,intervals,commitCount:()=>commitCount,expire(ms){for(const [id,t] of pendingTimers)if(t.ms<=ms){pendingTimers.delete(id);t.fn();}},async execute(action,payload={}){const j={id:String(jobs.length),address:actualAddress,action,payload,status:"running",committed:false};jobs.push(j);context.nextJob=j;return {job:j,promise:vm.runInContext("ELinkBLE.execute(nextJob)",context)};}};
 }
 test("publish sends exact native bytes, checks offsets/checksum and generation",async()=>{
-    const h=await harness(),{job,promise}=await h.execute("publish",{kind:"image",frame:P.bytes64(frame),sha256:await P.sha256(frame)}),receipt=await promise;
+    const h=await harness();h.model.window=30;const {job,promise}=await h.execute("publish",{kind:"image",frame:P.bytes64(frame),sha256:await P.sha256(frame)}),receipt=await promise;
     assert.equal(receipt.result,"busy_completed");assert.equal(receipt.generation_after,10);assert.equal(receipt.bytes,8000);assert.equal(h.commitCount(),1);assert.equal(job.committed,true);
     const sent=Buffer.concat(h.commands.filter(c=>c[0]===0x96).map(c=>Buffer.from(c.subarray(3))));assert.deepEqual(sent,Buffer.from(frame));assert.equal(h.commands.find(c=>c[0]===0x99)[3],0);
 });
@@ -113,11 +121,11 @@ test("reselecting API keeps the last push and an unsupported screen receives no 
     assert.ok(old.commands.every(b=>b[0]!==0x9c&&b[0]!==0xbd));
 });
 test("reminder verifies every Flash pixel and metadata before reporting offline readiness",async()=>{
-    const h=await harness(),payload={operation:"install",token:87654,due:1900000000,title:"Reminder",options:{repeat_mask:127,check_minutes:1,duration_minutes:5,utc_offset:0},frame:P.bytes64(frame),sha256:await P.sha256(frame)},r=await h.execute("reminder",payload),receipt=await r.promise;
+    const h=await harness();h.storage.set("elink-strict-pixels","1");const payload={operation:"install",token:87654,due:1900000000,title:"Reminder",options:{repeat_mask:127,check_minutes:1,duration_minutes:5,utc_offset:0},frame:P.bytes64(frame),sha256:await P.sha256(frame)},r=await h.execute("reminder",payload),receipt=await r.promise;
     assert.equal(receipt.result,"reminder_flash_verified");assert.equal(receipt.slot_state,254);assert.equal(receipt.offline,true);assert.deepEqual(h.slots[0].frame,frame);assert.equal(h.commands.filter(c=>c[0]===0xb7).length,63);assert.equal(h.commands.filter(c=>c[0]===0xba).length,2);
     const again=await h.execute("reminder",payload);await again.promise;assert.equal(h.commands.filter(c=>c[0]===0xb0).length,1,"idempotent recheck does not rewrite an armed slot");
 });
-test("corrupt Flash readback never activates the reminder",async()=>{const h=await harness({corruptReadback:true}),r=await h.execute("reminder",{operation:"install",token:123,due:1900000000,title:"Reminder",options:{},frame:P.bytes64(frame),sha256:await P.sha256(frame)});await assert.rejects(r.promise,/读回失败/);assert.equal(h.commands.filter(c=>c[0]===0xb2).length,0);assert.equal(r.job.committed,false);});
+test("corrupt Flash readback never activates the reminder",async()=>{const h=await harness({corruptReadback:true});h.storage.set("elink-strict-pixels","1");const r=await h.execute("reminder",{operation:"install",token:123,due:1900000000,title:"Reminder",options:{},frame:P.bytes64(frame),sha256:await P.sha256(frame)});await assert.rejects(r.promise,/读回失败/);assert.equal(h.commands.filter(c=>c[0]===0xb2).length,0);assert.equal(r.job.committed,false);});
 
 test("cross-origin migration rebinds only the explicitly chosen matching screen",async()=>{
     const h=await harness(),old="web-"+"ab".repeat(16);h.store.device=()=>({name:h.device.name,settings:P.settings()});h.context.oldAddress=old;
@@ -179,12 +187,14 @@ test("one idle recovery cycle is bounded, while queued work can retry after the 
     const h=await harness({clock:()=>clock});let attempts=0;
     h.device.gatt.connected=false;h.device.ongattserverdisconnected();
     h.device.gatt.connect=async()=>{attempts++;throw Error("unreachable");};
-    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,3);
-    clock+=60000;
-    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,3);
+    for(const [attempt,delay] of [[1,2000],[2,4000],[3,8000],[4,15000]]){
+        await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,attempt);
+        await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,attempt);
+        clock+=delay;
+    }
+    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,4);
     vm.runInContext('state.jobs=[{address:portable.address,status:"waiting"}]',h.context);
-    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,6);
-    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,6);
+    await vm.runInContext("portableRecover()",h.context);assert.equal(attempts,5);
 });
 
 test("intentional releases never trigger foreground idle recovery",async()=>{
@@ -277,11 +287,12 @@ test("a stuck album initialization stops at its longer deadline and cannot be au
     await pause.entered;h.expire(30000);const e=await error;
     assert.match(e.message,/BD01.*超时/);assert.equal(e.timeout,true);assert.equal(run.job.committed,true);assert.equal(h.device.gatt.connected,false);
     assert.equal(h.commands.filter(b=>b[0]===0xbd&&b[1]===1).length,1);assert.equal(h.commands.filter(b=>b[0]===0xbd&&b[1]===3).length,0);
-    h.device.gatt.connected=true;pause.release();await new Promise(setImmediate);assert.equal(h.device.gatt.connected,false);
+    pause.release();await new Promise(setImmediate);assert.equal(h.device.gatt.connected,false);
+    assert.equal(h.commands.filter(b=>b[0]===0xbd&&b[1]===1).length,1);
 });
 test("ordinary pixel writes keep the short deadline after gallery preparation",async()=>{
     const pause=pauseTransport("pixel"),h=await harness({album:true,...pause}),run=await h.execute("album",await albumPayload(7,"calendar")),error=run.promise.catch(e=>e);
-    await pause.entered;h.expire(9000);const e=await error;assert.match(e.message,/蓝牙写入.*超时/);assert.equal(h.device.gatt.connected,false);
+    await pause.entered;h.expire(10000);const e=await error;assert.match(e.message,/蓝牙写入.*超时/);assert.equal(h.device.gatt.connected,false);
     assert.equal(h.commitCount(),0);pause.release();await new Promise(setImmediate);
 });
 
@@ -350,10 +361,10 @@ test("saving defaults to rotation off even after recovering a lost commit acknow
 });
 
 test("album verification advances from received pixel bytes and never reports a corrupt display as saved",async()=>{
-    const h=await harness({album:true,disconnectAlbumCommit:true}),run=await h.execute("album",await albumPayload(1));await run.promise;
+    const h=await harness({album:true,disconnectAlbumCommit:true});h.storage.set("elink-strict-pixels","1");const run=await h.execute("album",await albumPayload(1));await run.promise;
     const read=h.updates.filter(u=>u.phase?.startsWith("正在核对首张画面"));assert.deepEqual(read.map(u=>Number(u.phase.match(/(\d+)\/8000/)[1])),[1024,2048,3072,4000,5024,6048,7072,8000]);assert.equal(read[7].progress,97);
     assert.ok(h.updates.some(u=>u.phase?.includes("确认保存结果（1/3）")));assert.ok(h.updates.every(u=>!u.phase?.includes("提交回执中断")));assert.equal(h.commands.filter(b=>b[0]===0xbd&&b[1]===3).length,1);
-    const bad=await harness({album:true,corruptRAM:true}),save=await bad.execute("album",await albumPayload(1));await assert.rejects(save.promise,/首张像素读回不一致/);assert.equal(save.job.committed,true);assert.equal(bad.updates.some(u=>u.status==="succeeded"),false);
+    const bad=await harness({album:true,corruptRAM:true});bad.storage.set("elink-strict-pixels","1");const save=await bad.execute("album",await albumPayload(1));await assert.rejects(save.promise,/首张像素读回不一致/);assert.equal(save.job.committed,true);assert.equal(bad.updates.some(u=>u.status==="succeeded"),false);
 });
 
 test("stalled recovery service and both characteristics have bounded retries without a second commit",{timeout:3000},async()=>{
@@ -524,6 +535,7 @@ test("OTA reboot connection failures exhaust the existing deadline and retain an
 test("OTA retries boot status and capability reads before applying settings once",async()=>{
     for(const command of [0x93,0x9d]){
         let h,lastCommand,failures=0;h=await harness({ota:true,beforeWrite:b=>{lastCommand=b[0];},beforeRead:()=>{if(h.commitCount()&&lastCommand===command&&failures++<2)throw new DOMException("Reboot status not yet readable","NetworkError");}});
+        h.model.refresh=15;
         const run=await h.execute("ota",{package:await updatePackage()}),receipt=await run.promise;
         assert.equal(receipt.result,"ota_boot_verified");const after=h.commands.slice(h.commands.findIndex(b=>b[0]===0xa4)+1);
         const reads=after.slice(0,after.findIndex(b=>![0x93,0x9d].includes(b[0])));assert.equal(reads.filter(b=>b[0]===command).length,3);assert.equal(after.filter(b=>b[0]===0x99).length,1);assert.equal(h.commands.filter(b=>b[0]===0xa4).length,1);
@@ -539,7 +551,8 @@ test("OTA reboot verification stops when the target changes or the connection is
     }
 });
 test("OTA does not replay settings or sync after the boot version has already been verified",async()=>{
-    let synced=false,failed=false;const h=await harness({ota:true,beforeWrite:b=>{if(b[0]===0x91||b[0]===0x9e)synced=true;},beforeRead:()=>{if(synced&&!failed){failed=true;throw new DOMException("Disconnected after sync was accepted","NetworkError");}}});
+    let synced=false;const h=await harness({ota:true,beforeWrite:b=>{if(b[0]===0x91||b[0]===0x9e)synced=true;},beforeRead:()=>{if(synced)throw new DOMException("Disconnected after sync was accepted","NetworkError");}});
+    h.model.refresh=15;
     const run=await h.execute("ota",{package:await updatePackage()});await assert.rejects(run.promise,/OTA 提交后结果待核对.*Disconnected after sync/);
     const after=h.commands.slice(h.commands.findIndex(b=>b[0]===0xa4)+1);assert.equal(after.filter(b=>b[0]===0x99).length,1);assert.equal(after.filter(b=>[0x91,0x9e].includes(b[0])).length,1);assert.equal(h.commands.filter(b=>b[0]===0xa4).length,1);
 });
@@ -637,9 +650,9 @@ test("English and overseas clocks verify the selected face and keep European DST
         const receipt=await (await h.execute("resume",{clock_timezone:zone,clock_language:language})).promise;
         assert.equal(receipt.display_mode,0);
         const packet=h.commands.find(b=>b[0]===0x9f);
-        assert.equal(packet[1],eu);
-        assert.equal(!!packet[3],expected==="en");
-        assert.equal(h.model.clockEnglish,expected==="en");
+        assert.equal(h.model.zone??0,eu);
+        assert.equal(!!h.model.clockEnglish,expected==="en");
+        assert.equal(!!packet,!!eu||expected==="en");
     }
     const h=await harness();
     for(const action of ["resume","settings"]){
@@ -658,6 +671,47 @@ test("Connect reads device capabilities without queuing a full pixel or reminder
     assert.equal(h.values.get(h.actualAddress).calendar_en,true);
     assert.equal(h.jobs.length,0);
     assert.deepEqual(h.commands.map(b=>b[0]),[0x93,0x9d,0xbd]);
+});
+
+test("OM start refusal sends zero image bytes and records the fresh FF02 sample",async()=>{
+    const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.50.ota.json")));
+    for(const [code,mv,expected] of [[6,2899,/2899 mV，低于/],[6,2900,/随后读到 2900 mV。/],[6,0,/未取得有效电压/],[2,3100,/错误码 2/]]){
+        let h;h=await harness({om:true,ota:true,omBeginError:code,voltage:()=>h?.commands.some(c=>c[0]===0xcd)?mv:3100});
+        const run=await h.execute("ota",{package:pkg});
+        await assert.rejects(run.promise,e=>{
+            assert.match(e.message,expected);assert.equal(e.otaBeginReceipt.device_error,code);
+            assert.equal(e.otaBeginReceipt.bytes_sent,0);assert.equal(e.otaBeginReceipt.battery_mv_after_rejection,mv||null);
+            return true;
+        });
+        assert.equal(run.job.committed,false);
+        assert.deepEqual(h.commands.filter(c=>c[0]===0xcd).map(c=>c[1]),code===6?[0,3]:[0]);
+    }
+});
+
+test("OM reports the receiver's staging diagnosis even when subsequent voltage is healthy",async()=>{
+    const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.50.ota.json")));
+    const h=await harness({om:true,ota:true,omBeginError:6,omBeginDetail:9,voltage:()=>3100});
+    const run=await h.execute("ota",{package:pkg});
+    await assert.rejects(run.promise,e=>{
+        assert.match(e.message,/标记后回读不一致/);
+        assert.equal(e.otaBeginReceipt.device_detail,9);
+        assert.equal(e.otaBeginReceipt.bytes_sent,0);
+        return true;
+    });
+    assert.deepEqual(h.commands.filter(c=>c[0]===0xcd).map(c=>c[1]),[0,3]);
+});
+
+test("OM stops a rejected upload and never aborts or retries an uncertain boot commit",async()=>{
+    const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.50.ota.json")));
+    for(const sub of [1,2]){
+        const h=await harness({om:true,ota:true,omRejectPhase:sub});
+        const run=await h.execute("ota",{package:pkg});
+        await assert.rejects(run.promise,sub===1?/未提交启动标记/:/提交后结果待核对/);
+        assert.equal(run.job.committed,sub===2);
+        const cmds=h.commands.filter(c=>c[0]===0xcd).map(c=>c[1]);
+        assert.equal(cmds.filter(c=>c===2).length,sub===2?1:0);
+        assert.equal(cmds.at(-1),sub===1?3:2);
+    }
 });
 
 test("shared 1.5.48 bundle uploads only the connected OM6626 application and verifies the reboot",async()=>{
@@ -687,4 +741,48 @@ test("shared 1.5.48 bundle sends the original DA14585 image through its existing
     const other=await harness({ota:true});
     await assert.rejects((await other.execute("ota",{package:pkg.images.find(i=>i.board.startsWith("om6626"))})).promise,/硬件不匹配/);
     assert(!other.commands.some(b=>[0xcd,0xa0,0xa4].includes(b[0])));
+});
+
+test("clock settings follow each panel's advertised minute refresh capability",async()=>{
+    for(const [om,capabilityFlags,requested,expected] of [
+        [true,0xf7,2,2],[true,0xf7,0,0],[true,0xf5,2,0],[false,0xff,2,2],[false,0xff,0,2]
+    ]){
+        const h=await harness({om,capabilityFlags});
+        const job=await h.execute("settings",{mode:requested,full_every:6,refresh_minutes:1});
+        await job.promise;
+        assert.equal(h.model.mode,expected);
+        assert.equal(h.model.every,6);
+        assert.equal(h.model.refresh,1);
+    }
+});
+
+test("paired release upgrades both 1.5.48 branches and refuses GR5513, unknown targets and cross-flashes before erase",async()=>{
+    const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.50.ota.json")));
+    const versions=JSON.parse(fs.readFileSync(path.join(root,"firmware-versions.json")));
+    const originalId=Uint8Array.from(Buffer.from("c6d8ed1d","hex"));
+    for(const [code,part,ok] of [[0,0,true],[1,1,true],[3,0,true],[1,0,false],[0,1,false],[2,1,false],[2,0,false],[4,0,false]]){
+        const h=await harness({ota:true,om:code===1,hardwareCode:code,maxWrite:136});
+        h.model.firmware=originalId;
+        h.context.firmwareVersions=versions;
+        const image=pkg.images[part], expectedId=Buffer.from(image.firmware_id,"hex");
+        // The older classic application returns code zero. Its replacement reports code 3 after reboot.
+        if(code===0) {
+            const connect=h.device.gatt.connect.bind(h.device.gatt);
+            h.device.gatt.connect=async()=>{if(h.model.firmware.toString()!==originalId.toString()){
+                h.model.bootHardwareCode=3;
+            }return connect();};
+        }
+        const run=await h.execute("ota",{package:image});
+        if(ok){
+            const receipt=await run.promise;
+            assert.equal(receipt.result,"ota_boot_verified");
+            assert.deepEqual(Buffer.from(h.model.firmware),expectedId);
+            const count=h.commands.filter(c=>[0xa0,0xcd].includes(c[0])).length;
+            await assert.rejects((await h.execute("ota",{package:image})).promise,/设备已是此固件版本/);
+            assert.equal(h.commands.filter(c=>[0xa0,0xcd].includes(c[0])).length,count);
+        }else{
+            await assert.rejects(run.promise);
+            assert(!h.commands.some(c=>[0xa0,0xa4,0xcd].includes(c[0])));
+        }
+    }
 });

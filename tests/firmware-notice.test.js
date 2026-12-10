@@ -7,7 +7,7 @@ function node(tag="div") {return {tag,children:[],dataset:{},hidden:false,value:
 
 test("the current firmware is available in the manual OTA panel",()=>{
     const button=html.match(/<button id="ota-online"[^>]*>/)[0];
-    assert.match(button,/data-package="firmware\/elink213-1\.5\.48-dual\.elink-update\.json" data-version="1\.5\.48"/);
+    assert.match(button,/data-package="firmware\/ELink-1\.5\.50\.ota\.json" data-version="1\.5\.50"/);
     assert.doesNotMatch(button,/\bhidden\b|\bdisabled\b/);
     const panel=html.match(/<article id="ota-panel"[\s\S]*?<\/article>/)[0];
     assert.match(panel,/<ol[\s\S]*加载在线固件[\s\S]*开始蓝牙 OTA[\s\S]*大写 UPDATE[\s\S]*<\/ol>/);
@@ -29,7 +29,7 @@ test("only known older firmware offers an upgrade and the button selects that sc
     ];
     const selections=[];
     const c={
-        $:id=>elements[id],document:{createElement:node},state:{devices:screens,jobs:[]},targets:new Set(),batching:false,
+        ELinkProtocol:require("../protocol.js"),$:id=>elements[id],document:{createElement:node},state:{devices:screens,jobs:[]},targets:new Set(),batching:false,
         firmwareVersions:{...config.firmware_versions,older:"1.5.9",newer:"1.5.100"},
         pageAction:()=>"default",modeLabel:()=>"",pageIssue:()=>"",pending:()=>false,pageControls(){},
         selectDevice:address=>selections.push(address),
@@ -68,8 +68,11 @@ test("settings select dark by default while preserving saved or read explicit ch
 test("calendar selector previews all four firmware layouts through the normal page control",()=>{
     const protocol=require("../protocol.js"),theme=node(),color=node(),image=node(),field=node();
     const elements={"calendar-theme":theme,"date-color":color,"date-color-field":field,"large-date-preview":image};
-    const thumb=node(), state={};
+    const thumb=node(), state={}, draws=new Map();
     const c={ELinkProtocol:protocol,$:id=>elements[id],firmwareVersions:config.firmware_versions,
+        calendarDisplayZone:()=>"Europe/Berlin",ELinkPanelPreview:{
+            show(image,mode,zone,english,mv,instant){assert.equal(zone,"Europe/Berlin");assert.ok(Number.isFinite(+instant));draws.set(image,mode);},
+            cancel(image){draws.delete(image);}},
         selected:()=>({state}),document:{querySelector:selector=>selector.includes("~ img")?thumb:{value:"calendar"}}};
     localeContext(c);
     vm.runInContext(line("pageAction")+"\n"+source.slice(source.indexOf("function usesClassicCalendar("),source.indexOf("function pageControls()")),c);
@@ -78,18 +81,11 @@ test("calendar selector previews all four firmware layouts through the normal pa
         theme.value=layout.theme;color.value=layout.red?"red":"black";c.largeDatePreview();
         assert.equal(c.pageAction(),key);assert.equal(field.hidden,false);assert.equal(image.hidden,false);
         assert.equal(protocol.largeDateMode(layout.mode),layout);
-        const suffix="-1.5.46.png";
-        assert.equal(image.src,layout.preview.replace("-1.5.31","").replace(".png",suffix));assert.ok(fs.existsSync(path.join(root,image.src)));
+        assert.equal(draws.get(image),layout.mode);
     }
-    for(const key of ["calendar","photo_calendar"]){
-        theme.value=key;c.largeDatePreview();assert.equal(image.hidden,false);assert.ok(fs.existsSync(path.join(root,image.src)));assert.equal(field.hidden,true);assert.equal(c.pageAction(),key);
-        if(key==="calendar")assert.equal(image.src,"page-calendar-1.5.48.png");
-    }
+    theme.value="calendar";c.largeDatePreview();assert.equal(draws.get(thumb),3);assert.equal(draws.get(image),3);
     vm.runInContext('ELinkI18n.select("en")',c);
-    theme.value="calendar";state.calendar_en=true;state.compact_english_calendar=true;
-    for(const [id,preview] of [[undefined,"page-calendar-en-1.5.48.png"],["c6d8ed1d","page-calendar-en-1.5.48.png"],["4e0b27e3","page-calendar-en-1.5.46.png"],["1c2d59fe","page-calendar-en-1.5.46.png"],["8e31d783","page-calendar-en-1.5.45.png"],["9eec94a2","page-calendar-en-1.5.40.png"],["1478bc3e","page-calendar-en-1.5.39.png"],["a8832072","page-calendar-en-basic.png?v=1.5.38"],["cd7f3e0e","page-calendar-en-1.5.37.png"]]){
-        state.firmware_id=id;c.largeDatePreview();
-        assert.equal(image.src,preview);assert.equal(thumb.src,preview);
-        assert.ok(fs.existsSync(path.join(root,preview.split("?")[0])));
-    }
+    c.largeDatePreview();assert.equal(draws.get(thumb),17);assert.equal(draws.get(image),17);
+    theme.value="photo_calendar";c.largeDatePreview();assert.equal(image.hidden,true);
+    assert.equal(draws.get(image),undefined);
 });

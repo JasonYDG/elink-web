@@ -9,6 +9,16 @@ async function harness(initial=workspace(),execute=async()=>({}),tabs={}){
     const context=require("./locale-context.cjs")({ELinkProtocol:P,ELinkRenderer:{png:()=>"canonical-png",render:async spec=>{const b=spec.test_frame||frame;return {frame:P.bytes64(b),sha256:await P.sha256(b),png:"canonical-png"};}},ELinkBLE:{execute},console,crypto,structuredClone,Uint32Array,Promise,Error,Date,Math,JSON,Set,Map,Object,Array,Number,String,URL,Blob,setTimeout,window:{isSecureContext:true,addEventListener(){}},location:{href:"https://example.test/elink-web/"},navigator:{locks:tabs.locks??{request:async(name,options,handler)=>handler({name})}},AbortController,clearTimeout,BroadcastChannel:tabs.channel,indexedDB:{open(){const r={};queueMicrotask(()=>{r.result=db;r.onsuccess();});return r;}},fetch:async url=>String(url).endsWith(".bin")?{ok:true,arrayBuffer:async()=>Uint8Array.from(fs.readFileSync(path.join(root,url))).buffer}:{json:async()=>JSON.parse(fs.readFileSync(path.join(root,"config.json"),"utf8"))},portable:{address,device:{gatt:{connected:true}}}});
     vm.runInContext(fs.readFileSync(path.join(root,"local.js"),"utf8"),context);const local=vm.runInContext("ELinkLocal",context);await local.ready;return {local,saved,context};
 }
+test("a declined OTA start is a terminal failure with a zero-byte receipt",async()=>{
+    const w=workspace(),receipt={result:"ota_begin_rejected",device_error:6,bytes_sent:0,battery_mv_after_rejection:2899};
+    w.jobs.push({id:ident(123),action:"ota",payload:{},address,status:"queued",progress:0,committed:false,created:1,updated:1,due:0,attempts:0});
+    let runs=0;
+    const {local}=await harness(w,async()=>{runs++;throw Object.assign(Error("start declined"),{otaBeginReceipt:receipt});});
+    await local.tick();await local.tick();
+    const job=local.job(ident(123));assert.equal(runs,1);assert.equal(job.status,"failed");
+    assert.equal(job.progress,0);assert.equal(job.receipt.bytes_sent,0);assert.equal(job.receipt.device_error,6);
+});
+
 test("the apply-to-screens queue preserves the calendar language separately from device settings",async()=>{
     for(const language of ["en","zh-CN",undefined]){
         const {local}=await harness();

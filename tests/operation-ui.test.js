@@ -12,6 +12,20 @@ function harness(){
 }
 const flush=()=>new Promise(setImmediate);
 
+test("the old 2 percent OM start refusal has a zero-byte result in either language",()=>{
+    const raw="OTA 未提交启动标记，新固件区保持无效：OM6626 升级失败，设备错误码 6";
+    for(const lang of ["en","zh-CN"]){
+        const c=localeContext({},lang);
+        vm.runInContext(source.slice(source.indexOf("function presentSummary("),source.indexOf("return next;",source.indexOf("function presentSummary("))+"return next;".length)+"}",c);
+        const rows=[{action:"ota",status:"delivery_unknown",progress:2,error:raw},
+                    {action:"ota",status:"delivery_unknown",progress:92,error:"commit reply missing"}];
+        const s=c.presentSummary({...empty(),jobs:rows});
+        assert.equal(s.jobs[0].status,"failed");assert.equal(s.jobs[0].receipt.bytes_sent,0);
+        assert.equal(s.jobs[0].receipt.original_error,raw);assert.equal(s.jobs[1].status,"delivery_unknown");
+        assert.match(s.jobs[0].error,lang==="en"?/No firmware bytes were sent/:/已发送 0 字节/);
+    }
+});
+
 test("slow transport script loading leaves connection controls disabled without aborting startup",()=>{
     const {c,elements}=harness();delete c.portable;delete c.ELinkBLE;assert.doesNotThrow(()=>c.operationLocks());assert.equal(elements.scan.disabled,true);
 });

@@ -426,7 +426,7 @@ function usesLargePanelText(state){
     return usesInsetStatus(state) || ["1c2d59fe","4e0b27e3"].includes(state.firmware_id);
 }
 function usesInsetStatus(state){
-    return !state?.firmware_id || ["c6d8ed1d","7a6b3438"].includes(state.firmware_id);
+    return !state?.firmware_id || [1,3].includes(state.hardware_code) || ["c6d8ed1d","7a6b3438"].includes(state.firmware_id);
 }
 function rendererForFirmware(state){
     if(!usesNewPanelFonts(state))return ELinkRenderer;
