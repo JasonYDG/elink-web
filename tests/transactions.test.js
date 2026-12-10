@@ -757,7 +757,7 @@ test("clock settings follow each panel's advertised minute refresh capability",a
 });
 
 test("paired release upgrades both 1.5.48 branches and refuses GR5513, unknown targets and cross-flashes before erase",async()=>{
-    const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.50.ota.json")));
+    const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.51.ota.json")));
     const versions=JSON.parse(fs.readFileSync(path.join(root,"firmware-versions.json")));
     const originalId=Uint8Array.from(Buffer.from("c6d8ed1d","hex"));
     for(const [code,part,ok] of [[0,0,true],[1,1,true],[3,0,true],[1,0,false],[0,1,false],[2,1,false],[2,0,false],[4,0,false]]){

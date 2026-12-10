@@ -37,7 +37,7 @@ test("a missing online path cannot fetch and a withdrawn package cannot proceed 
         assert.match(offline.elements["ota-package"].textContent,/1\.5\.41 已撤回/);
     }
     offline.elements["ota-file"].files=[new Blob([raw])];await offline.elements["ota-file"].onchange();
-    assert.ok(offline.selected().images.map(image=>image.firmware_id).join(",")==="b780790c,acd6d54a");
+    assert.ok(offline.selected().images.map(image=>image.firmware_id).join(",")==="48cec07e,d7e72499");
     assert.equal(offline.elements["ota-online"].disabled,true);assert.equal(offline.queued.length,0);
 });
 
@@ -61,10 +61,10 @@ test("OTA confirmation shows uppercase UPDATE and rejects lowercase or mixed cas
 test("online and local selection share validation, use the Pages subpath and never queue a device write",async()=>{
     assert.doesNotMatch(html,/id="ota-download"/);assert.doesNotMatch(html,/<a[^>]+href="firmware\//);
     const h=harness();await h.elements["ota-online"].onclick();
-    assert.equal(h.requests[0][0],"https://example.test/elink-web/firmware/ELink-1.5.50.ota.json");
-    assert.equal(h.requests[0][1].cache,"no-store");assert.ok(h.selected().images.map(image=>image.firmware_id).join(",")==="b780790c,acd6d54a");
-    assert.equal(await P.sha256(raw),"b59313d1a725257f58791c222574ffb91fbc143894c46526dc5397696cf322c3");
-    assert.match(h.elements["ota-package"].textContent,/版本 1.5.50.*2 种屏幕/);assert.equal(h.elements["ota-install"].disabled,false);
+    assert.equal(h.requests[0][0],"https://example.test/elink-web/firmware/ELink-1.5.51.ota.json");
+    assert.equal(h.requests[0][1].cache,"no-store");assert.ok(h.selected().images.map(image=>image.firmware_id).join(",")==="48cec07e,d7e72499");
+    assert.equal(await P.sha256(raw),"8bf129ce322afccfa2242413ed051cd0b561a8b963802fdb08c851912751ddf6");
+    assert.match(h.elements["ota-package"].textContent,/版本 1.5.51.*2 种屏幕/);assert.equal(h.elements["ota-install"].disabled,false);
     h.elements["ota-file"].files=[new Blob([raw])];await h.elements["ota-file"].onchange();
     assert.deepEqual(h.calls,["/api/ota/validate","/api/ota/validate"]);assert.equal(h.requests.length,1);
 });
@@ -87,9 +87,9 @@ test("loading disables selection/install and any download or validation failure 
 
 test("OTA requires target/version confirmation and rejects a changed target or package",async()=>{
     const h=harness();await h.elements["ota-online"].onclick();await h.elements["ota-install"].onclick();
-    assert.equal(h.confirmations[0].phrase,"UPDATE");assert.match(h.confirmations[0].text,/AA:BB:CC:DD:EE:01.*1\.5\.50/);assert.equal(h.queued.length,0);
+    assert.equal(h.confirmations[0].phrase,"UPDATE");assert.match(h.confirmations[0].text,/AA:BB:CC:DD:EE:01.*1\.5\.51/);assert.equal(h.queued.length,0);
     h.c.confirmAction=async()=>{h.c.currentAddress="AA:BB:CC:DD:EE:02";return true;};await h.elements["ota-install"].onclick();assert.equal(h.queued.length,0);assert.match(h.messages.at(-1)[0],/已变化/);
     h.c.confirmAction=async()=>{vm.runInContext("otaPackage=null",h.c);return true;};await h.elements["ota-install"].onclick();assert.equal(h.queued.length,0);
     await h.elements["ota-online"].onclick();h.c.confirmAction=async()=>true;await h.elements["ota-install"].onclick();
-    assert.equal(h.queued.length,1);assert.equal(h.queued[0].action,"ota");assert.deepEqual(Array.from(h.queued[0].payload.package.images,i=>i.firmware_id),["b780790c","acd6d54a"]);
+    assert.equal(h.queued.length,1);assert.equal(h.queued[0].action,"ota");assert.deepEqual(Array.from(h.queued[0].payload.package.images,i=>i.firmware_id),["48cec07e","d7e72499"]);
 });
