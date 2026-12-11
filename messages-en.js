@@ -409,6 +409,7 @@ const englishMessages = {
   "取消登记": "Unregister",
   "取消登记 {0}": "Unregister {0}",
   "取消登记 {0}？该设备的等待任务和自动更新计划会停止，历史记录保留。": "Unregister {0}? Its waiting tasks and automatic update plans will stop. History will be retained.",
+  "取消登记 {0}？该屏幕还有 {1} 项未完成提醒；未连接时无法把取消指令写入屏幕。确认后这些提醒会标记为已取消，等待任务和自动更新计划会停止，历史记录保留；屏幕日后重新连接时，已写入的提醒仍需手动清除。": "Unregister {0}? This screen still has {1} unfinished reminders that cannot be cancelled while it is disconnected. Confirming marks them cancelled, stops its waiting tasks and automatic update plans, and retains history; if the screen reconnects later, reminders already written to it must still be cleared manually.",
   "已取消登记。历史记录已保留；需要时可重新扫描或登记。": "Screen unregistered. Its history is retained. Find or register it again at any time.",
   "已连接 · ": "Connected · ",
   "未连接 · ": "Disconnected · ",

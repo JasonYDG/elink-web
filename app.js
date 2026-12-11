@@ -77,7 +77,7 @@ setCalendarLanguage();
 
 const unfinished=["queued","waiting","running","awaiting_display"];
 let deviceRequests=0,operationAwaiting=false,operationEpoch=0,refreshSequence=0;
-function operationBusy(){return deviceRequests>0||operationAwaiting||!!state.operation?.busy||state.jobs.some(j=>unfinished.includes(j.status));}
+function operationBusy(ignoreAddress){return deviceRequests>0||operationAwaiting||!!state.operation?.busy||state.jobs.some(j=>unfinished.includes(j.status)&&!(ignoreAddress&&j.address===ignoreAddress&&["queued","waiting"].includes(j.status)));}
 function connectionLocks(){const busy=operationBusy()||batching,link=typeof portable==="undefined"?null:portable,transport=typeof ELinkBLE==="undefined"?null:ELinkBLE,linking=!link||!transport||deviceRequests>0||!!link.connecting||transport.working()||state.jobs.some(j=>["running","awaiting_display"].includes(j.status));$("scan").disabled=busy||linking;for(const id of ["register","manual-address","portable-address"])$(id).disabled=busy||linking;for(const card of $("fleet").querySelectorAll("[data-address]")){const v=card.view,address=card.dataset.address,connected=link?.address===address&&!!link.device?.gatt.connected,waiting=state.jobs.some(j=>j.address===address&&["queued","waiting"].includes(j.status));v.connect.hidden=!!connected;v.disconnect.hidden=!connected;v.connect.disabled=linking||(busy&&!waiting);v.disconnect.disabled=busy||linking;v.check.disabled=v.inspect.disabled=v.remove.disabled=v.firmwareNotice.disabled=busy||linking;}}
 function operationLocks(){const busy=operationBusy();$("restore-file").disabled=busy;connectionLocks();for(const id of ["display-controls","reminders","content"]){const panel=$(id);panel.inert=busy;panel.classList.toggle("operation-locked",busy);}$("operation-note").textContent=busy?ui("正在处理，请稍候。排队任务可取消。"):ui("设备控制已就绪。完成结果会保留在这里。");$("live-tasks").setAttribute("data-busy",String(busy));if(typeof updateOperationDialog==="function")updateOperationDialog(busy);}
 function pending(address){return state.jobs.some(j=>j.address===address&&unfinished.includes(j.status));}
@@ -186,7 +186,7 @@ function fleet(){
             connect.type=disconnect.type="button";connect.textContent=ui("连接");disconnect.textContent=ui("断开");connect.setAttribute("aria-label",ui("连接屏幕 {0}", d.address));disconnect.setAttribute("aria-label",ui("断开屏幕 {0}", d.address));
             connect.onclick=()=>perform(connect,()=>connectScreen(d.address));disconnect.onclick=()=>perform(disconnect,()=>disconnectScreen(d.address));
             remove.textContent=ui("取消登记");remove.setAttribute("aria-label",ui("取消登记 {0}", d.address));
-            remove.onclick=()=>perform(remove,async()=>{if(!await confirmAction(ui("取消登记 {0}？该设备的等待任务和自动更新计划会停止，历史记录保留。", d.address)))return;await api("/api/unregister",{address:d.address});await refresh();message(ui("已取消登记。历史记录已保留；需要时可重新扫描或登记。"));});
+            remove.onclick=()=>perform(remove,async()=>{const stuck=(state.reminders||[]).filter(r=>r.address===d.address&&!["completed","cancelled"].includes(r.status)).length;if(!await confirmAction(stuck?ui("取消登记 {0}？该屏幕还有 {1} 项未完成提醒；未连接时无法把取消指令写入屏幕。确认后这些提醒会标记为已取消，等待任务和自动更新计划会停止，历史记录保留；屏幕日后重新连接时，已写入的提醒仍需手动清除。",d.address,stuck):ui("取消登记 {0}？该设备的等待任务和自动更新计划会停止，历史记录保留。",d.address)))return;await api("/api/unregister",{address:d.address,force:stuck>0||undefined});await refresh();message(ui("已取消登记。历史记录已保留；需要时可重新扫描或登记。"));});
             buttons.className="actions";buttons.append(connect,disconnect,inspect,remove);card.append(label,mac,figure,status,info,firmwareNotice,note,identity,buttons);card.view={check,name,mac,status,info,firmwareNotice,note,seen,connect,disconnect,inspect,remove,image,caption,figure,metrics};host.append(card);
         }
         const v=card.view,s=d.state||{};v.check.checked=targets.has(d.address);v.name.textContent=d.name;v.mac.textContent=d.address;
@@ -238,7 +238,7 @@ function clearQueuedMessage(){if(noticeJobIds.length&&!state.jobs.some(j=>notice
 async function api(path,body,signal){
     if(signal?.aborted)throw Error(ui("操作已取消"));
     const device=!!body&&["/api/jobs","/api/jobs/batch","/api/reminders","/api/reminders/delete","/api/reminders/complete","/api/reminders/retry","/api/plans","/api/unregister"].includes(path);
-    if(device&&operationBusy())throw Error(ui("屏幕操作尚未完成，请查看顶部执行进度"));
+    if(device&&operationBusy(path==="/api/unregister"&&body?.force?body.address:null))throw Error(ui("屏幕操作尚未完成，请查看顶部执行进度"));
     if(device){deviceRequests++;operationAwaiting=true;operationEpoch++;operationLocks();liveJobs();}
     try{if(body&&["/api/jobs","/api/jobs/batch"].includes(path))await ensurePortable(body.address||body.addresses[0]);const result=await ELinkLocal.api(path,body);if(device)void ELinkLocal.tick();for(const row of result?.results||[])if(row.error)row.error=ELinkI18n.diagnostic(row.error);if(device&&result.results?.some(r=>r.error))operationFailure(result.results.filter(r=>r.error).map(r=>r.address+"："+r.error).join("\n"));return result;}
     catch(e){if(device)operationFailure(ELinkI18n.diagnostic(e.message));throw e;}
