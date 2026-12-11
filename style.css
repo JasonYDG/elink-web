@@ -80,30 +80,41 @@ article{background:white;padding:16px;border:1px solid var(--border);border-radi
 
 /* ===== device cards ===== */
 .fleet{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:16px}
-.device-card{display:grid;gap:10px;min-width:0;max-width:420px;padding:16px;border:1px solid var(--border);border-radius:10px;background:white;align-self:start}
+.device-card{display:grid;gap:8px;min-width:0;max-width:420px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:white;align-self:start}
 .device-card.selected{background:var(--accent-soft);border-color:var(--accent-1)}
 .device-card.focused{box-shadow:inset 0 0 0 2px var(--accent-1)}
 .device-card label{display:flex;align-items:center;gap:12px;margin:0;cursor:pointer}
 .device-card strong{overflow-wrap:anywhere;font-size:17px;color:var(--fg-1)}
+.device-card>span{font-size:14px;color:var(--fg-2);line-height:1.5}
 .device-card code{font-size:13px;color:var(--fg-2)}
 .device-card small{font-size:13px;color:var(--fg-2);line-height:1.6;min-height:0}
 .device-card>button{width:100%;min-height:var(--touch-min);background:var(--accent-2);border-color:var(--accent-2);color:white}
 .device-card>button:hover{background:var(--accent-1);border-color:var(--accent-1);color:white}
 .device-card summary{min-height:48px;padding:12px 0;font-size:14px;color:var(--fg-2)}
 .device-card details>small{display:block;white-space:pre-line;margin-top:6px;overflow-wrap:anywhere}
-.device-card .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
-.device-card .actions button{min-height:var(--touch-min);font-size:15px;justify-self:stretch}
-.device-card .actions button:first-child{background:var(--accent-1);border-color:var(--accent-1);color:white}
-.device-card .actions button:first-child:hover{background:var(--accent-2);border-color:var(--accent-2);color:white}
-.device-card .actions button:last-child{color:var(--danger)}
-.device-thumbnail{margin:4px 0 0;min-height:0;display:grid;align-content:center;gap:6px}
+.device-card details>small[hidden]{display:none}
+.device-card details>code{display:block;margin-top:6px;overflow-wrap:anywhere}
+.device-card>.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.device-card>.actions>button{min-height:var(--touch-min);font-size:15px;justify-self:stretch}
+.device-card>.actions>button:first-child{background:var(--accent-1);border-color:var(--accent-1);color:white}
+.device-card>.actions>button:first-child:hover{background:var(--accent-2);border-color:var(--accent-2);color:white}
+.card-more{min-width:0}
+.card-more[open]{grid-column:1/-1}
+.card-more>summary{list-style:none;min-height:var(--touch-min);display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg-1);font-size:15px;color:var(--fg-2);cursor:pointer}
+.card-more>summary::-webkit-details-marker{display:none}
+.card-more>summary::after{content:"▾";font-size:12px}
+.card-more[open]>summary::after{content:"▴"}
+.card-more>.actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
+.card-more>.actions button{min-height:var(--touch-min);font-size:15px}
+.card-more>.actions button:last-child{color:var(--danger)}
+.device-thumbnail{margin:2px 0 0;min-height:0;display:grid;align-content:center;gap:6px}
+.device-thumbnail[hidden]{display:none}
 .device-thumbnail img{display:block;width:100%;max-width:250px;height:auto;aspect-ratio:250/122;image-rendering:pixelated;background:white;border:1px solid var(--border)}
 .device-thumbnail img[hidden]{display:none}
 .device-thumbnail figcaption{font-size:13px;color:var(--fg-2)}
-.device-thumbnail.is-empty{min-height:0;padding:6px 0}
 .fleet-panel .section-title{flex-direction:column;align-items:stretch}
-.fleet-panel .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.fleet-panel .actions button:first-child{grid-column:1/-1}
+.fleet-panel .section-title .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fleet-panel .section-title .actions button:first-child{grid-column:1/-1}
 #scan{min-width:0}
 #select-all,#select-none{min-height:40px;font-size:14px;padding:6px 12px}
 .device-summary{display:grid;grid-template-columns:1fr;border:1px solid var(--border);background:white;margin-bottom:16px;border-radius:8px;overflow:hidden}
@@ -217,6 +228,16 @@ article{background:white;padding:16px;border:1px solid var(--border);border-radi
 .crop-controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .crop-controls label:first-child{grid-column:1/-1}
 .crop-editor legend{font-weight:var(--weight-strong);color:var(--fg-1);font-size:16px}
+#crop-adjust{margin:12px 0 16px}
+#crop-adjust .crop-editor{margin:8px 0 4px}
+
+/* ===== upload dropzone / saved image tiles ===== */
+#upload-label{border:2px dashed var(--border);border-radius:10px;background:var(--bg-1);padding:16px 14px;gap:10px;cursor:pointer}
+#upload-label.dragover{border-color:var(--accent-1);background:var(--accent-soft)}
+.image-choice .tile-actions{display:grid;grid-template-columns:1fr;gap:6px}
+.image-choice .tile-actions button{min-height:40px;font-size:14px;padding:6px 8px}
+.image-choice .tile-actions button:first-child{background:var(--accent-1);border-color:var(--accent-1);color:white}
+.image-choice .tile-actions button:first-child:hover{background:var(--accent-2);border-color:var(--accent-2)}
 
 /* ===== history table ===== */
 .table-wrap{overflow:auto}
@@ -285,6 +306,7 @@ dialog button{min-height:48px}
   #operation-dialog{padding:16px}
   .section-title{align-items:start;flex-direction:column}
   .device-card{max-width:none}
+  #content .split>article:last-child{order:-1}
 }
 
 /* ===== tablets and desktops ===== */
@@ -302,7 +324,7 @@ dialog button{min-height:48px}
   #apply-page{min-width:220px}
   .screen-actions .hint{text-align:left}
   .fleet-panel .section-title{flex-direction:row;align-items:center}
-  .fleet-panel .actions{display:flex}
+  .fleet-panel .section-title .actions{display:flex}
   .fleet{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
   .page-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
   .image-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
