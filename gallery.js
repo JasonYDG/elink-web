@@ -101,7 +101,7 @@ function renderSelection(){
     $("saved-preview").src=src;
     im.onload=()=>{if(seq!==previewLoad)return;previewImage=im;paintPhoto();};date.onload=()=>{if(seq!==previewLoad)return;previewDate=date;paintPhoto();};
     im.onerror=date.onerror=()=>{if(seq===previewLoad){previewKey="";message(ui("预览加载失败，请重新选择图片"),true);}};
-    if(firmware?.four_color && row && JSON.parse(row.spec).kind==="image" && !builtin){
+    if(usesYellowPaper(firmware) && row && JSON.parse(row.spec).kind==="image" && !builtin){
         api("/api/templates/"+id).then(t=>ELinkRenderer.render(JSON.parse(t.spec),null,true)).then(result=>{
             if(seq!==previewLoad)return;
             im.src=$("saved-preview").src="data:image/png;base64,"+result.png;
