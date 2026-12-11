@@ -1,6 +1,72 @@
-# ELINK Web 1.1.50
+# ELINK Web 1.4.0
 
-在「蓝牙固件升级」中选择「加载在线固件 1.5.43」，可为 2.13 英寸 DA14585 五触点黑白红屏载入候选固件（ID `fdf92ee3`）。本版已通过离线仿真，实屏验证待完成。固件 1.5.41 已撤回。[打开控制台](https://jasonydg.github.io/elink-web/?v=1.1.50)
+[Firmware 1.5.56 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+The console now wears the approved design system: an ink-paper background (#f4f2ec) with warm-white cards and ink-black text, and a single rust-orange accent (#c2410c) reserved for primary actions, links and selected states. The dark-green sidebar and bottom bar become light paper surfaces with orange-tinted active tabs; the firmware-upgrade button takes the warning ochre, and success, danger and warning states follow the design-system green, red and ochre. Layout, type scale and touch targets are unchanged.
+
+Screen cards collapse to the essentials: the name, the connection state with the battery level, and a **Details** disclosure holding the long web ID, firmware and board. The action row keeps **Connect** plus a **More** menu with the per-screen settings and unregister. Image uploading is one tap: tap, drop or paste a picture and the console names it from the filename, crops it to the screen with a sensible centre crop and shows a large preview right away — position fine-tuning waits under **Adjust position**, and the redundant pixel-preview button is gone because the preview updates as you type. **Save & show on screen** saves the template, selects it for publishing and jumps to the screens you picked in one step; saved-image tiles get their own **Show on screen** button, and the console remembers the last image you chose across reloads.
+
+The console is redesigned for phones and first-time users. Navigation moves to a fixed bottom bar with four large tabs (My screens, Reminders, Images, History); base text grows to 16px and every primary button is at least 52px tall. The first-run path is now one screen deep: **Find and connect to a screen**, pick a page card, then the sticky **Show on screen** bar above the navigation. Engineering options stay available but collapse into clearly labelled sections — connection help (manual MAC, strict pixel readback), clock advanced (timezone, refresh mode, full-refresh interval), calendar advanced, reminder advanced (reminder style, LED, check cadence, duration) and firmware update. Each section remembers whether you left it open. The language selector, backup export/import and the home-manager link move into **Settings & backup** in the header. A first visit now follows the browser language: a Chinese browser opens the Chinese console, everything else opens English, and an explicit choice still wins.
+
+Unregistering a screen can no longer deadlock on reminders that were written to it while the screen was still reachable. When a screen card still has unfinished reminders, the unregister confirmation now says the cancel command cannot reach a disconnected screen: confirming marks those reminders cancelled, stops the screen's waiting tasks and automatic update plans, and retains history; reminders already written to the screen still need to be cleared manually if it is ever reconnected. A screen with a running task stays protected, and ordinary unregistering still asks you to cancel on-screen reminders first.
+
+Manual reconnects now retry for about seven seconds instead of three, so a Windows Bluetooth stack that tears down a stale link a little slower no longer ends in an error. When the GATT link is established but drops during the first status read, the console keeps the record, shows “screen lost · waiting for auto-reconnect”, and reconnects on its own without asking for the Bluetooth picker again. A failed manual attempt keeps its error message on the card next to the **Find and reconnect** hint.
+
+The console retries transient Bluetooth errors during connection and service discovery. If the link still fails, choose **Find and reconnect** on the screen's card and select the screen by name. The console keeps its saved settings.
+
+Choosing a nearby screen connects to its GATT service and reads its status in one step. The card shows connection errors and the OTA button requires a live link to the selected screen.
+
+Screen commands reuse the selected Bluetooth device. If the browser needs permission, choose Connect on its card. A restored connection selects its screen when the selection is empty.
+
+| Board | MCU | Display | Clock refresh |
+| --- | --- | --- | --- |
+| ZKC21S | DA14585 | 2.13-inch BWR | Original native partial update |
+| ZKC21V | OM6626 | 2.13-inch BWR, SSD1680 | Minute strokes with extended erase |
+| ZKC21B | OM6626 | 2.13-inch BWRY, JD79651 profile | Native four-colour full update |
+
+The console selects an OTA image from the connected device's hardware identity. Converting a factory ZKC21B requires an initial board-specific ELINK wired install. The ZKC21V GR5513 hardware code is reserved. The OM6626 devices validate distinct board tags before committing a new application. Firmware 1.5.53 corrects the vertically mirrored ZKC21B display reported on 1.5.52. The four-colour driver applies the correction to every page and uploaded image. The new mapping is verified against the emulated SPI output; on-device confirmation of 1.5.53 is pending.
+
+ZKC21B firmware 1.5.54 uses yellow behind the home model, clock date, current day in the month grid and reminder date. Photo calendars highlight the sidebar heading, and large dates have a yellow underline. The firmware and browser preview share the four-colour layouts.
+
+Firmware 1.5.55 extends the white erase pulse on disappearing ZKC21V clock strokes from 30 to 34 frames, with a matching four-frame increase in their dark preparation. The new-stroke drive remains 20 frames. Residual ink on this panel requires optical evaluation.
+
+## ELINK Web 1.1.50
+
+BWR firmware **1.5.43** (ID `fdf92ee3`) is available in the Bluetooth firmware panel. Select **Load online firmware 1.5.43** to load the candidate package. It improves reminder and display refresh handling on the 250 × 122 DA14585 five-pad screen. Hardware validation is pending. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.50)
+
+## Web 1.1.49
+
+Firmware **1.5.41** was withdrawn in this release. Online updates were paused. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.49)
+
+## Web 1.1.48
+
+Device cards recommend upgrading older firmware to **1.5.41**. The OTA panel and confirmation dialog show the required uppercase confirmation `UPDATE`. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.48)
+
+## Web 1.1.47
+
+Firmware **1.5.41** adds full-screen reminders with white text on a red content area. The offline list wraps the nearest reminder and shows it in bold. Daily reminders update their date when they trigger. The full-screen view stays for five minutes by default. The optional LED blinks once per minute for a separate, configurable duration of up to 30 minutes. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.47)
+
+## Web 1.1.43
+
+Firmware **1.5.40** shares Terminus Bold across English labels and WenQuanYi Bitmap Song across Chinese labels. The monthly calendar and photo calendar share the same red day glyphs. The black month heading has an 18-pixel cap height, the week has a 14-pixel cap height, and highlighting preserves the date baseline. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.43)
+
+## Web 1.1.42
+
+The photo calendar now opens the image picker when no photo is selected. After selecting an image, use **Enable photo calendar** in either console language. Firmware **1.5.39** remains the online update. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.42)
+
+## Web 1.1.41
+
+Firmware **1.5.39** gives the English month and week headings a 22-pixel cap height and draws the red day number with the photo calendar’s native glyphs. The calendar preview follows the connected firmware version. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.41)
+
+## Web 1.1.40
+
+Firmware **1.5.38** adds an English clock that shows the current or next Western holiday and enlarges the week number on the monthly calendar. English calendars offer a time zone selector that defaults to European time for the Netherlands and Germany. The poetry gallery sends the complete original artwork and displays the English interpretation on its web card. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.40)
+
+## Web 1.1.39
+
+Firmware 1.5.37 adds English month-sidebar, split-date and desk-calendar layouts with black or red day numbers. The English monthly and photo calendars show the day, weekday, year and zodiac animal. The console fixes monthly calendar submission for both languages. [Open the console](https://jasonydg.github.io/elink-web/?v=1.1.39)
+
+The console opens in English. Use the language selector in the header to switch to 简体中文. This browser remembers the selection. Both gallery formats include 35 designs. The 23 poetry designs use the original artwork on the screen, with complete English notes on the gallery cards. The English calendar defaults to the offline large-date layout (black digits on firmware 1.5.29+, red digits on 1.5.31+). With firmware 1.5.36, the month grid and photo-calendar sidebar use the console language when applied to a screen. Calendar albums keep that choice offline, including after a restart.
 
 ## Web 1.1.36
 
@@ -196,7 +262,7 @@
 
 参考 4.2 寸方案的卡槽管理方法，增加“上次读回的播放槽”：显示设备已保存槽位、CRC32 和当前槽位，未提交进度另列。网页选图是待保存草稿；读取更新状态，应用才保存。仍为 7 张、双图像区和最后提交播放列表，容量与受保护的硬件布局保持。
 
-连接在最后一次蓝牙操作后空闲 3 分钟时释放；排队、写入、刷新及 OTA 期间不因空闲释放。空闲断开后不主动重连，下一次操作会恢复已授权设备连接，无需先点“读取状态”。有排队任务时保留原有恢复流程，失败后至少间隔 15 秒再恢复。延迟到达的旧断线事件不会清空已重建的连接，手动断开保持；恢复不重放已提交操作。电脑 Edge 的具体空闲掉线原因及实际省电效果仍需现场验证。
+网页在蓝牙空闲 5 分钟后断开连接，下次操作时自动重连已授权的屏幕。排队、写入、刷新和 OTA 期间保持连接。前台页面检测到意外掉线时会尝试重连，首次自动恢复失败后可点击屏幕卡片的“连接”，有排队任务时仍按 15 秒间隔恢复。手动断开、标签页交接和切换到 API 推送时按操作要求释放连接。重连不重放已提交操作。
 
 ## 功能
 

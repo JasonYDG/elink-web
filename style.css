@@ -1,4 +1,4 @@
-@import url("assets/tokens.css");
+@import url("assets/tokens.css?v=1.4.0");
 
 /* ===== base: mobile-first, large type, large touch targets ===== */
 *{box-sizing:border-box}
@@ -15,12 +15,12 @@ a{color:var(--accent-1)}
 caption,.caption{color:var(--fg-2);font-size:13px}
 
 /* ===== bottom navigation (phones); sidebar kicks in at 701px ===== */
-aside{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--accent-2);box-shadow:0 -4px 16px rgba(38,24,43,.2);padding-bottom:env(safe-area-inset-bottom,0px)}
+aside{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--bg-1);border-top:1px solid var(--border);box-shadow:0 -4px 16px rgba(28,26,23,.10);padding-bottom:env(safe-area-inset-bottom,0px)}
 .brand,.side-note{display:none}
 nav{display:grid;grid-template-columns:repeat(4,1fr)}
-nav button{background:transparent;border:0;border-radius:0;color:#f2ead9;font-family:inherit;font-size:15px;font-weight:var(--weight-strong);min-height:var(--nav-h);padding:8px 4px;cursor:pointer}
-nav button:hover{background:rgba(255,255,255,.12);color:white}
-nav .active{background:var(--accent-1);color:white}
+nav button{background:transparent;border:0;border-radius:0;color:var(--fg-2);font-family:inherit;font-size:15px;font-weight:var(--weight-strong);min-height:var(--nav-h);padding:8px 4px;cursor:pointer}
+nav button:hover{background:rgba(194,65,12,.08);color:var(--accent-1)}
+nav .active{background:var(--accent-soft);color:var(--accent-1)}
 
 main{padding:16px 14px 8px;max-width:1560px;margin:0 auto;min-width:0}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
@@ -88,7 +88,7 @@ article{background:white;padding:16px;border:1px solid var(--border);border-radi
 .device-card>span{font-size:14px;color:var(--fg-2);line-height:1.5}
 .device-card code{font-size:13px;color:var(--fg-2)}
 .device-card small{font-size:13px;color:var(--fg-2);line-height:1.6;min-height:0}
-.device-card>button{width:100%;min-height:var(--touch-min);background:var(--accent-2);border-color:var(--accent-2);color:white}
+.device-card>button{width:100%;min-height:var(--touch-min);background:var(--warning);border-color:var(--warning);color:white}
 .device-card>button:hover{background:var(--accent-1);border-color:var(--accent-1);color:white}
 .device-card summary{min-height:48px;padding:12px 0;font-size:14px;color:var(--fg-2)}
 .device-card details>small{display:block;white-space:pre-line;margin-top:6px;overflow-wrap:anywhere}
@@ -133,11 +133,11 @@ article{background:white;padding:16px;border:1px solid var(--border);border-radi
 .page-choices span{font-size:13px;color:var(--fg-2)}
 .page-choices img{width:100%;image-rendering:pixelated;background:white;border:1px solid var(--border);border-radius:4px}
 .page-choices .secondary-choice strong{font-size:15px;color:var(--fg-2)}
-.notice-mini{aspect-ratio:250/122;background:white;border:1px solid var(--border);border-radius:4px;padding:10px;color:#b00000;font-size:13px}
+.notice-mini{aspect-ratio:250/122;background:white;border:1px solid var(--border);border-radius:4px;padding:10px;color:#c0442c;font-size:13px}
 .notice-mini b{color:black;font-size:22px}
 #batch-result{white-space:pre-line;font-size:14px}
-.screen-shell{display:flex;align-items:center;justify-content:center;min-height:175px;background:#f3f1ed;border:1px solid #d7d3cd;border-radius:8px;padding:14px;color:var(--fg-2);overflow:hidden}
-.screen-shell img{width:100%;max-width:600px;image-rendering:pixelated;border:6px solid #e5e2da;box-shadow:0 1px 4px #0002}
+.screen-shell{display:flex;align-items:center;justify-content:center;min-height:175px;background:#f2efe7;border:1px solid #dad5c9;border-radius:8px;padding:14px;color:var(--fg-2);overflow:hidden}
+.screen-shell img{width:100%;max-width:600px;image-rendering:pixelated;border:6px solid #e7e3d9;box-shadow:0 1px 4px #0002}
 .screen-shell img[hidden]{display:none}
 .preview-meta{display:flex;justify-content:space-between;color:var(--fg-2);font-size:13px;margin:10px 0 16px}
 
@@ -196,7 +196,7 @@ article{background:white;padding:16px;border:1px solid var(--border);border-radi
 .album-items{padding:0;list-style:none;display:grid;gap:8px}
 .album-items li{display:flex;gap:10px}
 .album-items li button:first-child{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;min-height:48px}
-.album-items [aria-pressed="true"]{outline:2px solid #686b46;outline-offset:1px}
+.album-items [aria-pressed="true"]{outline:2px solid var(--accent-1);outline-offset:1px}
 #rotation-panel>details{margin:12px 0}
 #rotation-panel label.check{min-height:48px}
 #rotation-panel .actions button,#album-commit{min-height:48px}
@@ -217,7 +217,7 @@ article{background:white;padding:16px;border:1px solid var(--border);border-radi
 .reminder-row .actions{grid-column:1/-1}
 .reminder-row time{color:var(--accent-1)}
 #reminder-form .actions button{min-height:var(--touch-primary)}
-.minute-warning{padding:12px 14px;border:2px solid #a64228;border-radius:8px;background:#fff1df;color:#7c2e1b;font-weight:700;line-height:1.6;font-size:15px}
+.minute-warning{padding:12px 14px;border:2px solid var(--danger);border-radius:8px;background:var(--danger-soft);color:var(--danger);font-weight:700;line-height:1.6;font-size:15px}
 .minute-warning[hidden]{display:none}
 
 /* ===== crop editor ===== */
@@ -266,15 +266,15 @@ progress{width:80px;accent-color:var(--accent-1)}
 .live-job span{overflow-wrap:anywhere}
 .live-job progress{width:90px}
 .live-job button{justify-self:start;min-height:40px;font-size:14px}
-.live-job[data-status="failed"],.live-job[data-status="delivery_unknown"]{color:var(--accent-1)}
+.live-job[data-status="failed"],.live-job[data-status="delivery_unknown"]{color:var(--danger)}
 dialog{border:1px solid var(--border);border-radius:12px;padding:20px;max-width:min(480px,calc(100% - 32px));color:var(--fg-1);background:var(--bg-1);font-size:16px}
-dialog::backdrop{background:#322c2670}
+dialog::backdrop{background:rgba(28,26,23,.44)}
 dialog p{overflow-wrap:anywhere}
 dialog .actions{justify-content:flex-end;display:flex;gap:10px;flex-wrap:wrap}
 dialog button{min-height:48px}
 #confirm-dialog input{min-height:48px;font-size:16px}
 #operation-dialog{width:min(480px,calc(100% - 32px));max-width:480px;max-height:90dvh;overflow:auto;padding:20px}
-#operation-dialog::backdrop{background:#252820a6}
+#operation-dialog::backdrop{background:rgba(28,26,23,.65)}
 #operation-dialog #live-tasks{position:static;box-shadow:none;margin:12px 0 0;border:0;padding:0}
 #operation-dialog #live-jobs{max-height:40dvh}
 #operation-dialog [hidden],#operation-elapsed{display:none!important}
@@ -312,10 +312,10 @@ dialog button{min-height:48px}
 /* ===== tablets and desktops ===== */
 @media(min-width:701px){
   body{display:flex;padding-bottom:0;min-height:100vh}
-  aside{position:static;width:212px;flex:none;min-height:100vh;display:flex;flex-direction:column;gap:32px;padding:28px 18px;box-shadow:none}
-  .brand{display:block;font-size:24px;font-weight:750;letter-spacing:-.5px;color:#f7f1e3}
+  aside{position:static;width:212px;flex:none;min-height:100vh;display:flex;flex-direction:column;gap:32px;padding:28px 18px;box-shadow:none;border-right:1px solid var(--border)}
+  .brand{display:block;font-size:24px;font-weight:750;letter-spacing:-.5px;color:var(--fg-1)}
   .brand span{display:block;font-size:14px;font-weight:400;letter-spacing:1px;opacity:.85;margin-top:8px}
-  .side-note{display:block;margin-top:auto;color:#cdd4c8;font-size:13px;line-height:2}
+  .side-note{display:block;margin-top:auto;color:var(--fg-2);font-size:13px;line-height:2}
   nav{display:grid;grid-template-columns:1fr;gap:8px}
   nav button{text-align:left;padding:14px 16px;border-radius:8px;min-height:52px;font-size:16px}
   main{flex:1;padding:28px 32px}
