@@ -739,6 +739,7 @@ const englishMessages = {
   "网页蓝牙需要 HTTPS": "Web Bluetooth requires HTTPS",
   "已找到 {0} · 请在屏幕卡片点击连接": "Found {0} · Choose Connect on its card",
   "正在连接屏幕…": "Connecting to screen…",
+  "已连接 {0} · 状态读取失败：{1}": "Connected to {0} · Status read failed: {1}",
   "请在对应屏幕卡片点击连接": "Choose Connect on the screen's card",
   "将所选的 {0} 关联到当前屏幕记录？跨站点迁移后浏览器蓝牙标识会变化，请核对设备名称。": "Link {0} to this screen record? Browser Bluetooth identifiers change across sites. Check the device name.",
   "选择的不是当前屏幕，请核对设备名称": "Selected device differs from this screen. Check its name.",
