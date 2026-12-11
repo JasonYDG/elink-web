@@ -1,6 +1,8 @@
-# ELINK Web 1.1.69
+# ELINK Web 1.1.70
      
-[Firmware 1.5.55 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+[Firmware 1.5.56 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+Unregistering a screen can no longer deadlock on reminders that were written to it while the screen was still reachable. When a screen card still has unfinished reminders, the unregister confirmation now says the cancel command cannot reach a disconnected screen: confirming marks those reminders cancelled, stops the screen's waiting tasks and automatic update plans, and retains history; reminders already written to the screen still need to be cleared manually if it is ever reconnected. A screen with a running task stays protected, and ordinary unregistering still asks you to cancel on-screen reminders first.
 
 Manual reconnects now retry for about seven seconds instead of three, so a Windows Bluetooth stack that tears down a stale link a little slower no longer ends in an error. When the GATT link is established but drops during the first status read, the console keeps the record, shows “screen lost · waiting for auto-reconnect”, and reconnects on its own without asking for the Bluetooth picker again. A failed manual attempt keeps its error message on the card next to the **Find and reconnect** hint.
 

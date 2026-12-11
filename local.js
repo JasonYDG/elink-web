@@ -240,11 +240,11 @@ const ELinkLocal = (() => {
         return operation;
     }
     async function mutate(path,b){
-        if(["/api/unregister","/api/jobs","/api/jobs/batch","/api/reminders","/api/reminders/retry","/api/plans"].includes(path))requireIdle();
+        if(["/api/jobs","/api/jobs/batch","/api/reminders","/api/reminders/retry","/api/plans"].includes(path)||path==="/api/unregister"&&!b?.force)requireIdle();
         if(["/api/reminders/delete","/api/reminders/complete"].includes(path)){const r=reminder(b.id);if(r.status!=="pending"||r.previous_token||r.job_id)requireIdle();}
         if(path==="/api/register")return register(b.address,b.name);
         if(path==="/api/unregister"){
-            device(b.address);if(data.jobs.some(j=>j.address===b.address&&active.includes(j.status)))throw Error("屏幕仍在执行任务");if(data.reminders.some(r=>r.address===b.address&&!["completed","cancelled"].includes(r.status)))throw Error("请先取消屏幕上的提醒并确认");for(const j of data.jobs)if(j.address===b.address&&unfinished.includes(j.status))j.status="cancelled";data.devices=data.devices.filter(d=>d.address!==b.address);data.plans=data.plans.filter(p=>p.address!==b.address);return {ok:true};
+            device(b.address);if(data.jobs.some(j=>j.address===b.address&&active.includes(j.status)))throw Error("屏幕仍在执行任务");const stuck=data.reminders.filter(r=>r.address===b.address&&!["completed","cancelled"].includes(r.status));if(stuck.length&&!b?.force)throw Error("请先取消屏幕上的提醒并确认");for(const j of data.jobs)if(j.address===b.address&&unfinished.includes(j.status))j.status="cancelled";for(const r of stuck){r.status="cancelled";r.updated=now();}data.devices=data.devices.filter(d=>d.address!==b.address);data.plans=data.plans.filter(p=>p.address!==b.address);return {ok:true,cancelled_reminders:stuck.length};
         }
         if(path==="/api/builtin"){
             const entry=activeArtwork().find(e=>e.path===b.path);if(!entry)throw Error("内置图片不存在");const response=await fetch(entry.frame);if(!response.ok)throw Error("原生图读取失败");const frame=new Uint8Array(await response.arrayBuffer());if(frame.length!==8000||await P.sha256(frame)!==entry.sha256)throw Error("内置原生图校验失败");

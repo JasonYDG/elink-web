@@ -35,6 +35,18 @@ test("unfinished work blocks all device controls and duplicate requests",async()
     assert.equal(requests.length,0);assert.equal(elements["restore-file"].disabled,true);assert.equal(elements.scan.disabled,true);
 });
 
+test("force unregister admits the target screen's own waiting work but nothing else",async()=>{
+    const {c,requests}=harness();
+    c.state={...empty(),jobs:[{address:"A",status:"waiting"}]};
+    assert.equal(c.operationBusy("A"),false);assert.equal(c.operationBusy(),true);assert.equal(c.operationBusy("B"),true);
+    await assert.rejects(c.api("/api/unregister",{address:"A"}),/尚未完成/);
+    const forced=c.api("/api/unregister",{address:"A",force:true});await flush();const reply=requests.shift();
+    assert.equal(reply.path,"/api/unregister");assert.deepEqual(reply.body,{address:"A",force:true});reply.resolve({ok:true,cancelled_reminders:1});await forced;
+    c.state={...empty(),jobs:[{address:"A",status:"waiting"},{address:"B",status:"running"}]};
+    await assert.rejects(c.api("/api/unregister",{address:"A",force:true}),/尚未完成/);
+    assert.equal(requests.length,0);
+});
+
 test("old or in-flight snapshots never unlock an accepted command before completion",async()=>{
     const {c,elements,requests}=harness(),stale=c.updateState();await flush();const staleReply=requests.shift();
     const post=c.api("/api/jobs",{address:"test",action:"probe"});await flush();const postReply=requests.shift();

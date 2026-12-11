@@ -148,6 +148,35 @@ test("backup accepts historical jobs and completed reminders after unregistering
     const h=await harness();const checked=await h.local.validateImport(w);assert.equal(checked.jobs.length,1);assert.equal(checked.reminders[0].status,"completed");
     w.reminders[0].status="armed";await assert.rejects(h.local.validateImport(w),/提醒无效/);
 });
+test("force unregister releases a screen whose reminders can no longer reach it",async()=>{
+    const w=workspace();w.plans.push({address,template_id:ident(7),interval_minutes:60,enabled:true,next_due:1});w.reminders.push({id:ident(31),address,title:"old",body:"past",due:1900000000,token:31,previous_token:7,options:"{}",status:"armed",job_id:"",created:1,updated:1,next_due:0,last_due:0});
+    const h=await harness(w);
+    await assert.rejects(h.local.api("/api/unregister",{address}),/请先取消屏幕上的提醒并确认/);
+    const result=await h.local.api("/api/unregister",{address,force:true});
+    assert.equal(result.cancelled_reminders,1);
+    assert.equal(h.local.summary().devices.length,0);assert.equal(h.local.summary().plans.length,0);
+    assert.equal(h.saved.get("current").reminders[0].status,"cancelled");
+    await h.local.tick();
+});
+test("force unregister skips the idle gate for the target screen's own waiting work",async()=>{
+    const w=workspace();w.jobs.push({id:ident(41),address,action:"reminder",payload:{reminder_id:ident(42),operation:"cancel",token:42},receipt:{},status:"waiting",progress:0,committed:false,created:1,updated:1,due:0,attempts:0});w.reminders.push({id:ident(42),address,title:"t",body:"b",due:1900000000,token:42,previous_token:3,options:"{}",status:"cancelling",job_id:ident(41),created:1,updated:1});
+    const h=await harness(w);
+    await assert.rejects(h.local.api("/api/unregister",{address}),/屏幕操作尚未完成/);
+    await h.local.api("/api/unregister",{address,force:true});
+    assert.equal(h.local.job(ident(41)).status,"cancelled");
+    assert.equal(h.local.summary().reminders[0].status,"cancelled");
+    assert.equal(h.local.summary().devices.length,0);
+});
+test("force unregister still refuses while the screen has a running task",async()=>{
+    const w=workspace();w.jobs.push({id:ident(51),address,action:"probe",payload:{},receipt:{},status:"queued",progress:0,committed:false,created:1,updated:1,due:0,attempts:0});
+    let notifyRunning;const started=new Promise(resolve=>notifyRunning=resolve);let hold;const gate=new Promise(resolve=>hold=resolve);
+    const h=await harness(w,async()=>{notifyRunning();await gate;return{};});
+    const running=h.local.tick();await started;
+    assert.equal(h.local.job(ident(51)).status,"running");
+    await assert.rejects(h.local.api("/api/unregister",{address,force:true}),/屏幕仍在执行任务/);
+    hold();await running;
+    assert.equal(h.local.job(ident(51)).status,"succeeded");
+});
 test("retention keeps the latest 100 finished jobs plus referenced reminders and unfinished work",async()=>{
     const w=workspace();for(let n=1;n<=120;n++)w.jobs.push({id:ident(n),address,action:"probe",payload:{},receipt:{},status:"succeeded",created:n});w.reminders.push({id:ident(200),address,job_id:ident(1),status:"completed"});
     const h=await harness(w);await h.local.api("/api/jobs",{address,action:"probe"});const stored=h.saved.get("current").jobs;assert.equal(stored.length,102);assert.ok(stored.some(j=>j.id===ident(1)));assert.equal(stored.filter(j=>j.status==="queued").length,1);assert.ok(!stored.some(j=>j.id===ident(2)));
