@@ -1,4 +1,4 @@
-@import url("assets/tokens.css?v=1.4.2");
+@import url("assets/tokens.css?v=1.4.3");
 
 /* ===== base: mobile-first, large type, large touch targets ===== */
 *{box-sizing:border-box}
@@ -17,7 +17,7 @@ caption,.caption{color:var(--fg-2);font-size:13px}
 /* ===== bottom navigation (phones); sidebar kicks in at 701px ===== */
 aside{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--bg-1);border-top:1px solid var(--border);box-shadow:0 -4px 16px rgba(28,26,23,.10);padding-bottom:env(safe-area-inset-bottom,0px)}
 .brand,.side-note{display:none}
-nav{display:grid;grid-template-columns:repeat(4,1fr)}
+nav{display:grid;grid-template-columns:repeat(5,1fr)}
 nav button{background:transparent;border:0;border-radius:0;color:var(--fg-2);font-family:inherit;font-size:15px;font-weight:var(--weight-strong);min-height:var(--nav-h);padding:10px 4px 8px;cursor:pointer;display:grid;gap:4px;justify-items:center;align-content:center;position:relative}
 nav button:hover{background:rgba(194,65,12,.08);color:var(--accent-1)}
 nav .nav-ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
@@ -29,10 +29,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 header p{margin:6px 0 0;color:var(--fg-2);font-size:14px}
 .header-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #health{font-size:13px;color:var(--fg-2);background:var(--bg-1);border:1px solid var(--border);border-radius:999px;padding:6px 12px}
-#settings-backup{margin:0}
 #console-language{width:auto;min-height:var(--touch-min);margin:0;padding:8px 10px;font-size:15px}
-.header-menu{display:grid;gap:10px;padding:12px 0;min-width:min(260px,calc(100vw - 60px))}
-.header-menu>a{justify-self:start;font-size:15px;font-weight:var(--weight-strong)}
+label.restore-button{margin:0;min-width:min(280px,100%)}
 
 /* ===== controls ===== */
 button,input,select,textarea{font-family:inherit;border-radius:8px;border:1px solid var(--border)}
@@ -135,6 +133,7 @@ article{background:white;padding:16px;border:1px solid var(--border);border-radi
 .page-choices span{font-size:13px;color:var(--fg-2)}
 .page-choices img{width:100%;image-rendering:pixelated;background:white;border:1px solid var(--border);border-radius:4px}
 .page-choices .secondary-choice strong{font-size:15px;color:var(--fg-2)}
+.page-choices .clock-advisory{border:2px solid var(--warning);background:white;border-radius:8px;padding:10px 12px;color:var(--fg-1);font-size:14px;font-weight:700;line-height:1.6}
 .notice-mini{aspect-ratio:250/122;background:white;border:1px solid var(--border);border-radius:4px;padding:10px;color:#c0442c;font-size:13px}
 .notice-mini b{color:black;font-size:22px}
 #batch-result{white-space:pre-line;font-size:14px}

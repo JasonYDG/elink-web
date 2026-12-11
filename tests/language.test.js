@@ -40,6 +40,9 @@ test("first visits follow a Chinese browser language and still fall back to Engl
     assert.equal(open({navigator: {language: "zh-CN"}}).locale.language, "zh-CN");
     assert.equal(open({navigator: {language: "zh"}}).locale.language, "zh-CN");
     assert.equal(open({navigator: {language: "en-US"}}).locale.language, "en");
+    assert.equal(open({navigator: {languages: ["en-US", "zh-CN"], language: "en-US"}}).locale.language, "zh-CN");
+    assert.equal(open({navigator: {languages: ["en-US"], language: "en-US"}}).locale.language, "en");
+    assert.equal(open({navigator: {languages: [], language: "zh-CN"}}).locale.language, "zh-CN");
     assert.equal(open({}).locale.language, "en");
 });
 

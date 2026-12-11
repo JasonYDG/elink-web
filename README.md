@@ -1,6 +1,8 @@
-# ELINK Web 1.4.2
+# ELINK Web 1.4.3
 
 [Firmware 1.5.56 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+Backup moves out of the header menu into a navigation tab of its own: a fifth tab beside My screens, Reminders, Images and History — the bottom bar on phones, the sidebar on desktop — holds export, import and the pre-import backup download. The header keeps only the connection status and the language switch; the home-manager self-link is gone, since the console is already the home page. The API data-sync download is no longer a banner above the screen list — inside the API page it waits behind a labelled disclosure. Selecting a four-colour screen adds a standing advisory to the clock card: four-colour panels do not suit the clock face, so the device info, image and calendar pages are suggested instead. First-visit language detection now honours any Chinese tag in the browser's language list, not just the primary one; the header's manual switch still has the final word.
 
 Four-colour screens on firmware older than 1.5.54 follow the early console's generic path again: refresh-mode rules, pixel frames, previews and saved-image rendering stay three-colour, and the offline-gallery capability is ignored, so publishing, page switching and reminders no longer take the yellow-paper route on ZKC21B units still on 1.5.53 (the route that tripped the device's storage guard, error 5). Yellow-paper behaviour keeps running unchanged on 1.5.54 and later.
 
