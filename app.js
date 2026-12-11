@@ -141,6 +141,7 @@ function pageControls(){
     $("calendar-settings").hidden=page!=="calendar";
     $("notice-settings").hidden=!image;
     $("clock-settings").hidden=page!=="resume";
+    $("clock-four-color-note").hidden=!selected()?.state?.four_color;
     imageControls();
     const devices=state.devices.filter(d=>targets.has(d.address));
     const ready=devices.filter(d=>!pageIssue(d,action)).length;
@@ -564,6 +565,7 @@ $("console-language").onchange=async event=>{
             pageControls();
         }else await refresh();
         kindControls();
+        pageControls();
         jobsTable(true);
         await reminderPreview();
     }catch(e){message(e.message,true);}

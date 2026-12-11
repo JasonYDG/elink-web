@@ -6,8 +6,8 @@ const ELinkI18n = (() => {
     try {
         const saved = localStorage.getItem(preference);
         if (saved === "zh-CN" || saved === "en") language = saved;
-        // First visit follows the browser language; older or unknown locales fall back to English.
-        else if (typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("zh")) language = "zh-CN";
+        // First visit follows any Chinese tag in the browser's language list; older or unknown locales fall back to English.
+        else if (typeof navigator !== "undefined" && (navigator.languages?.length ? navigator.languages : [navigator.language]).some(tag => tag?.toLowerCase().startsWith("zh"))) language = "zh-CN";
     } catch (_) { /* The console also works with session-only preferences. */ }
 
     function format(key, args) {
