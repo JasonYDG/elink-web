@@ -1,6 +1,8 @@
-# ELINK Web 1.3.0
+# ELINK Web 1.4.0
 
 [Firmware 1.5.56 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+The console now wears the approved design system: an ink-paper background (#f4f2ec) with warm-white cards and ink-black text, and a single rust-orange accent (#c2410c) reserved for primary actions, links and selected states. The dark-green sidebar and bottom bar become light paper surfaces with orange-tinted active tabs; the firmware-upgrade button takes the warning ochre, and success, danger and warning states follow the design-system green, red and ochre. Layout, type scale and touch targets are unchanged.
 
 Screen cards collapse to the essentials: the name, the connection state with the battery level, and a **Details** disclosure holding the long web ID, firmware and board. The action row keeps **Connect** plus a **More** menu with the per-screen settings and unregister. Image uploading is one tap: tap, drop or paste a picture and the console names it from the filename, crops it to the screen with a sensible centre crop and shows a large preview right away — position fine-tuning waits under **Adjust position**, and the redundant pixel-preview button is gone because the preview updates as you type. **Save & show on screen** saves the template, selects it for publishing and jumps to the screens you picked in one step; saved-image tiles get their own **Show on screen** button, and the console remembers the last image you chose across reloads.
 
