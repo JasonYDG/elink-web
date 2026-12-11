@@ -23,7 +23,7 @@ button.primary:hover:not(:disabled){background:var(--accent-2);border-color:var(
 <body>
 <main>
 <h1>固件升级工具</h1>
-<p>仅做三件事：连接屏幕、读取状态、把固件升到 1.5.56。升级期间请保持屏幕在蓝牙范围内并不要断电；完成后屏幕会自动刷新。</p>
+<p>本页只服务于一台屏幕：ZKC21B 四色机，从 1.5.53 升到 1.5.56。读到非四色硬件或已是 1.5.56 时升级不开放。升级期间请保持屏幕在蓝牙范围内并不要断电；完成后屏幕会自动刷新。</p>
 <div class="row">
 <button id="connect" class="primary">连接屏幕</button>
 <button id="read" disabled>读取状态</button>
@@ -79,16 +79,28 @@ $("connect").onclick = () => { $("connect").disabled = true; ELinkBLE.connect(""
     $("read").disabled = false;
     try { await readState(); } catch(e){ log(e.message, "[error]"); }
 }).catch(e => { $("connect").disabled = false; state("连接失败：" + e.message); log(e.message, "[error]"); }); };
+let lastState = null;
 async function readState(){
     state("读取状态…");
     const s = await ELinkBLE.execute(mkJob("probe", {}));
+    lastState = s;
     const version = window.firmwareVersions[s.firmware_id] || s.firmware_id;
-    state("固件 " + version + " · 界面模式 " + s.display_mode + " · 电压 " + (s.battery_mv ?? "?") + "mV · 四色硬件：" + (s.four_color ? "是" : "否"));
-    log("状态：固件 " + version + "（" + s.firmware_id + "）模式 " + s.display_mode + " 电压 " + (s.battery_mv ?? "?") + "mV");
+    log("状态：固件 " + version + "（" + s.firmware_id + "）模式 " + s.display_mode + " 电压 " + (s.battery_mv ?? "?") + "mV 四色：" + (s.four_color ? "是" : "否"));
+    if(!s.four_color){
+        state("读到的不是四色硬件（固件 " + version + "），此页仅用于四色机升级，不开放升级。");
+        $("upgrade").disabled = true;
+    } else if(version.localeCompare("1.5.56","en",{numeric:true}) >= 0){
+        state("固件已是 " + version + "，无需升级。");
+        $("upgrade").disabled = true;
+    } else {
+        state("四色硬件 · 固件 " + version + " · 电压 " + (s.battery_mv ?? "?") + "mV · 可以升级到 1.5.56");
+        $("upgrade").disabled = false;
+    }
     return s;
 }
-$("read").onclick = () => { $("read").disabled = true; readState().then(() => { $("read").disabled = false; $("upgrade").disabled = false; }).catch(e => { $("read").disabled = false; log(e.message, "[error]"); }); };
+$("read").onclick = () => { $("read").disabled = true; readState().then(() => { $("read").disabled = false; }).catch(e => { $("read").disabled = false; log(e.message, "[error]"); }); };
 $("upgrade").onclick = async () => {
+    if(!lastState || !lastState.four_color){ state("仅四色硬件可用此页升级。"); return; }
     if(!pkg){
         $("upgrade").disabled = true;
         log("加载升级包 firmware/ELink-1.5.56.ota.json…");
