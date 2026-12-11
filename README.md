@@ -1,6 +1,8 @@
-# ELINK Web 1.4.1
+# ELINK Web 1.4.2
 
 [Firmware 1.5.56 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+Four-colour screens on firmware older than 1.5.54 follow the early console's generic path again: refresh-mode rules, pixel frames, previews and saved-image rendering stay three-colour, and the offline-gallery capability is ignored, so publishing, page switching and reminders no longer take the yellow-paper route on ZKC21B units still on 1.5.53 (the route that tripped the device's storage guard, error 5). Yellow-paper behaviour keeps running unchanged on 1.5.54 and later.
 
 The design system's icon language now ships with the console. The four navigation tabs carry line icons from the V7 prototype — monitor, bell, photo and clock — above their labels on phones and beside them in the sidebar; the active tab keeps the prototype's indicator (a 3px bar over the tab on phones, a left rail on desktop) instead of a tinted fill. The sidebar brand gains its monitor mark and the upload dropzone its arrow icon. Layout, type scale and touch targets are unchanged.
 
