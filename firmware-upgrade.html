@@ -49,7 +49,7 @@ window.ELinkLocal = new Proxy({
     async tick(){},
     async withOwner(action){return action();},
     isOwner: () => true,
-    device: () => ({settings: window.ELinkProtocol.settings()}),
+    device: () => ({settings: ELinkProtocol.settings()}),
     job: () => null,
     summary: () => ({jobs: [], reminders: [], devices: []}),
     albumMatches: () => [],
