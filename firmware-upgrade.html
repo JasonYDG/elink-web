@@ -91,6 +91,8 @@ $("connect").onclick = () => { $("connect").disabled = true; ELinkBLE.connect(""
 let lastState = null;
 async function readState(){
     setStatus("读取状态…");
+    const ack = await ELinkBLE.execute(mkJob("storage_ack", {}));
+    if (ack.error_before) log("设备锁存错误 " + ack.error_before + " · " + (ack.result === "storage_ack_cleared" ? "已用策略重写清除" : "清除失败（" + ack.result + "），仍尝试读取"));
     const s = await ELinkBLE.execute(mkJob("probe", {}));
     lastState = s;
     const version = window.firmwareVersions[s.firmware_id] || s.firmware_id;
@@ -131,6 +133,6 @@ $("upgrade").onclick = async () => {
     }
 };
 </script>
-<script src="browser-ble.js?v=1.4.2"></script>
+<script src="browser-ble.js?v=1.4.2.1"></script>
 </body>
 </html>

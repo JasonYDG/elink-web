@@ -599,6 +599,14 @@ const ELinkBLE = (() => {
                 }
                 await L.updateState(j.address,s);return {...s,generation_after:s.display_generation,result:j.payload.display_png?"pixel_readback_verified":"state_read_verified",optical_result_verified:false};
             }
+            if(j.action==="storage_ack"){
+                // Status byte 9 latches the last command result and every other path idles on it first, so a stale 5 (failed storage guard or rejected OTA packet) would wedge the device. A bare 0x94 policy rewrite with the device's own values touches no storage and resets the byte; 0x99 timing rewrite is the fallback. Only the local upgrade tool sends this.
+                const first=await status();
+                if(!first.error)return {...first,result:"storage_ack_clean"};
+                let second=first;
+                for(const packet of [Uint8Array.of(0x94,0,Math.min(60,Math.max(1,first.full_every||1))),Uint8Array.of(0x99,Math.min(60,Math.max(1,first.clock_refresh_minutes||1)),1,0)]){await write(packet);second=await status();if(!second.error)break;}
+                return {...second,error_before:first.error,result:second.error?"storage_ack_failed":"storage_ack_cleared"};
+            }
             if(j.action==="sync"){
                 if(s.protocol===1)s=await configure(c,s);else if(c.clock_timezone!=="local")throw Error("此固件不支持欧洲时间");const quiet=![0,3,17].includes(s.display_mode);await committed(j,"校时已提交，等待屏幕完成回执");const packet=await sync(c,s,quiet);if(s.protocol===1){await L.updateJob(j,{progress:95});s=await idle(await status(),190);if(s.display_mode===5&&!P.reminderPageError(s))s=await overview(j,s);await L.updateState(j.address,s);if(s.offline_reminders)await L.reconcile(j.address,await slots());}return {result:"gatt_write_confirmed",packet_hex:P.hex(packet),physical_display_confirmed:false};
             }
