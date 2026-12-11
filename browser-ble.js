@@ -660,7 +660,8 @@ const ELinkBLE = (() => {
         return navigator.bluetooth.requestDevice({filters,optionalServices:[P.service]});
     }
     async function openChannels(device,address,restore){
-        const waits=[1000,2000];
+        // Manual reconnects ride out Windows BLE stale-link windows, which outlast the old three-second ladder.
+        const waits=[1000,2000,4000];
         for(let attempt=0;;attempt++){
             try{
                 if(!device.gatt.connected)await bounded(device.gatt.connect(),ui("连接屏幕"),20000,device,true);
@@ -675,7 +676,7 @@ const ELinkBLE = (() => {
                     rescanAddresses.add(address);
                     throw e;
                 }
-                $("portable-status").textContent=ui("正在重试连接 {0}（{1}/3）",device.name,attempt+2);
+                $("portable-status").textContent=ui("正在重试连接 {0}（{1}/{2}）",device.name,attempt+2,waits.length+1);
                 await sleep(waits[attempt]);
             }
         }
@@ -741,8 +742,9 @@ const ELinkBLE = (() => {
                 if(initialRead){
                     try{await readConnection(actual);}
                     catch(e){
-                        if(!dev.gatt.connected){rescanAddresses.add(actual);throw e;}
-                        $("portable-status").textContent=ui("已连接 {0} · 状态读取失败：{1}",dev.name,ELinkI18n.diagnostic(e.message));
+                        if(dev.gatt.connected)$("portable-status").textContent=ui("已连接 {0} · 状态读取失败：{1}",dev.name,ELinkI18n.diagnostic(e.message));
+                        // A link lost after GATT success belongs to auto-reconnect: the device is already
+                        // authorized, so the picker dead end and its misleading error must not fire.
                     }
                 }
                 rescanAddresses.delete(actual);
