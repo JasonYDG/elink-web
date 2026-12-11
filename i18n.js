@@ -4,7 +4,10 @@ const ELinkI18n = (() => {
     const preference = "elink-console-language";
     let language = "en";
     try {
-        if (localStorage.getItem(preference) === "zh-CN") language = "zh-CN";
+        const saved = localStorage.getItem(preference);
+        if (saved === "zh-CN" || saved === "en") language = saved;
+        // First visit follows the browser language; older or unknown locales fall back to English.
+        else if (typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("zh")) language = "zh-CN";
     } catch (_) { /* The console also works with session-only preferences. */ }
 
     function format(key, args) {

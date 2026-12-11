@@ -30,6 +30,19 @@ test("fresh browsers default to English and explicit choices survive reopening",
     assert.equal(open().locale.language, "en");
 });
 
+test("first visits follow a Chinese browser language and still fall back to English", () => {
+    function open(extra) {
+        const context = vm.createContext(Object.assign({localStorage: {
+            getItem: () => null, setItem: () => {}
+        }}, extra));
+        return vm.runInContext(source + "\n({locale: ELinkI18n})", context);
+    }
+    assert.equal(open({navigator: {language: "zh-CN"}}).locale.language, "zh-CN");
+    assert.equal(open({navigator: {language: "zh"}}).locale.language, "zh-CN");
+    assert.equal(open({navigator: {language: "en-US"}}).locale.language, "en");
+    assert.equal(open({}).locale.language, "en");
+});
+
 test("English poetry cards annotate the original artwork in both native layouts", () => {
     const config = JSON.parse(fs.readFileSync(path.join(root, "config.json")));
     const styles = JSON.parse(fs.readFileSync(path.join(root, "tools/gallery-layouts.json")));

@@ -1,6 +1,6 @@
 :root {
   --fg-1:#322c26;
-  --fg-2:#756c60;
+  --fg-2:#5c544a;
   --bg-1:#fffdf8;
   --bg-2:#f5f0e7;
   --accent-1:#925139;
@@ -18,13 +18,16 @@
   --weight-regular:400;
   --weight-strong:750;
   --weight-black:900;
-  --size-1:11px;
-  --size-2:12px;
-  --size-3:14px;
-  --size-4:16px;
-  --size-5:20px;
-  --size-6:24px;
-  --size-7:28px;
+  --size-1:13px;
+  --size-2:15px;
+  --size-3:16px;
+  --size-4:18px;
+  --size-5:22px;
+  --size-6:26px;
+  --size-7:30px;
+  --touch-min:48px;
+  --touch-primary:52px;
+  --nav-h:62px;
   --surface-primary:var(--bg-1);
   --surface-canvas:var(--bg-2);
   --text-primary:var(--fg-1);

@@ -9,7 +9,7 @@ const renderStaticLanguage=ELinkI18n.bindPage();
 let labels,actions;
 function translateActionLabels(){
     labels={queued:ui("排队中"),waiting:ui("等待设备连接"),running:ui("执行中"),awaiting_display:ui("等待刷新完成"),succeeded:ui("已完成"),failed:ui("失败"),delivery_unknown:ui("结果待核对"),cancelled:ui("已取消")};
-    actions={...Object.fromEntries(Object.entries(ELinkProtocol.largeDates).map(([key,v])=>[key,ui("大字日历 {0}", ELinkI18n.diagnostic(v.title))])),album:ui("保存离线图库"),album_rotation:ui("设置自动换图"),album_stop:ui("停止离线轮播"),album_show:ui("手动切换卡槽"),album_read:ui("读取卡槽原图"),probe:ui("读取状态"),sync:ui("校时"),api:ui("API 推送"),default:ui("默认界面"),resume:ui("新版时钟"),calendar:ui("设备月历"),settings:ui("应用设置"),publish:ui("发送图片"),photo_calendar:ui("图片日历"),reminder:ui("离线任务提醒"),overview:ui("今日任务汇总"),ota:ui("蓝牙 OTA")};
+    actions={...Object.fromEntries(Object.entries(ELinkProtocol.largeDates).map(([key,v])=>[key,ui("大字日历 {0}", ELinkI18n.diagnostic(v.title))])),album:ui("保存离线图库"),album_rotation:ui("设置自动换图"),album_stop:ui("停止离线轮播"),album_show:ui("手动切换卡槽"),album_read:ui("读取卡槽原图"),probe:ui("读取状态"),sync:ui("同步时间"),api:ui("API 推送"),default:ui("默认界面"),resume:ui("新版时钟"),calendar:ui("设备月历"),settings:ui("保存设置"),publish:ui("发送图片"),photo_calendar:ui("图片日历"),reminder:ui("离线任务提醒"),overview:ui("今日任务汇总"),ota:ui("蓝牙 OTA")};
 }
 
 function calendarZone(){
@@ -151,7 +151,7 @@ function pageControls(){
     if(choosePhoto)apply.textContent=ui("选择日历图片");
     else if(photo)apply.textContent=ui("启用图片日历");
     else if(image)apply.textContent=ui("显示当前图片");
-    else apply.textContent=action==="reminder"?ui("显示今日任务汇总"):ui("应用到所选屏幕");
+    else apply.textContent=action==="reminder"?ui("显示今日任务汇总"):ui("显示到屏幕");
     apply.disabled=batching||galleryPending>0||(!choosePhoto&&(!ready||(image&&!$("publish-template").value)));
     $("probe-selected").disabled=batching||!devices.some(d=>!pending(d.address));
     for(const id of ["select-all","select-none"])$(id).disabled=batching;
@@ -174,7 +174,8 @@ function fleet(){
             firmwareNotice.type="button";
             firmwareNotice.onclick=()=>{
                 selectDevice(d.address);
-                const panel=$("ota-panel");
+                const panel=$("ota-panel"), advanced=$("ota-advanced");
+                if(advanced)advanced.open=true;
                 panel.focus({preventScroll:true});
                 panel.scrollIntoView({block:"start"});
             };
@@ -556,3 +557,17 @@ function nextPreviewMinute(){setTimeout(()=>{if(!document.hidden)refreshTimePrev
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshTimePreviews();});
 refreshTimePreviews();
 nextPreviewMinute();
+
+// Remember which collapsed advanced sections this browser opened; the ids are stable across releases.
+function initAdvancedMemory(){
+    const key="elink-advanced-open";
+    let saved={};
+    try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{}
+    if(typeof saved!=="object"||Array.isArray(saved))saved={};
+    for(const details of document.querySelectorAll("details.advanced")){
+        if(!details.id)continue;
+        if(Object.hasOwn(saved,details.id))details.open=!!saved[details.id];
+        details.addEventListener("toggle",()=>{try{saved[details.id]=details.open;localStorage.setItem(key,JSON.stringify(saved));}catch{}});
+    }
+}
+initAdvancedMemory();

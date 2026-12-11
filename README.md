@@ -1,6 +1,8 @@
-# ELINK Web 1.1.70
-     
+# ELINK Web 1.2.0
+
 [Firmware 1.5.56 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+The console is redesigned for phones and first-time users. Navigation moves to a fixed bottom bar with four large tabs (My screens, Reminders, Images, History); base text grows to 16px and every primary button is at least 52px tall. The first-run path is now one screen deep: **Find and connect to a screen**, pick a page card, then the sticky **Show on screen** bar above the navigation. Engineering options stay available but collapse into clearly labelled sections — connection help (manual MAC, strict pixel readback), clock advanced (timezone, refresh mode, full-refresh interval), calendar advanced, reminder advanced (reminder style, LED, check cadence, duration) and firmware update. Each section remembers whether you left it open. The language selector, backup export/import and the home-manager link move into **Settings & backup** in the header. A first visit now follows the browser language: a Chinese browser opens the Chinese console, everything else opens English, and an explicit choice still wins.
 
 Unregistering a screen can no longer deadlock on reminders that were written to it while the screen was still reachable. When a screen card still has unfinished reminders, the unregister confirmation now says the cancel command cannot reach a disconnected screen: confirming marks those reminders cancelled, stops the screen's waiting tasks and automatic update plans, and retains history; reminders already written to the screen still need to be cleared manually if it is ever reconnected. A screen with a running task stays protected, and ordinary unregistering still asks you to cancel on-screen reminders first.
 
