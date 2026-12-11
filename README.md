@@ -1,6 +1,8 @@
-# ELINK Web 1.1.65
+# ELINK Web 1.1.66
      
 [Firmware 1.5.55 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+Screen commands reuse the selected Bluetooth device. If the browser needs permission, choose Connect on its card. A restored connection selects its screen when the selection is empty.
 
 | Board | MCU | Display | Clock refresh |
 | --- | --- | --- | --- |

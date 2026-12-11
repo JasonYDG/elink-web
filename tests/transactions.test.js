@@ -76,7 +76,9 @@ async function harness(options={}){
     const pendingTimers=new Map(),timers=context.setTimeout;let timerId=0;
     context.setTimeout=(fn,ms)=>ms===2000?(queueMicrotask(fn),0):ms>2000&&!options.fireConnectTimeout?(pendingTimers.set(++timerId,{fn,ms}),timerId):timers(fn,ms);
     context.clearTimeout=id=>pendingTimers.delete(id);
-    vm.runInContext(fs.readFileSync(path.join(root,"ota.js"),"utf8"),context);vm.runInContext(fs.readFileSync(path.join(root,"browser-ble.js"),"utf8"),context);const actualAddress=await vm.runInContext('ELinkBLE.connect("",true,false)',context);
+    vm.runInContext(fs.readFileSync(path.join(root,"ota.js"),"utf8"),context);vm.runInContext(fs.readFileSync(path.join(root,"browser-ble.js"),"utf8"),context);
+    const actualAddress=options.freshTab?"web-"+(await P.sha256(new TextEncoder().encode(device.id))).slice(0,32):await vm.runInContext('ELinkBLE.connect("",{allowChooser:true})',context);
+    if(options.freshTab)device.gatt.disconnect();
     return {context,actualAddress,model,commands,slots,jobs,updates,values,store,storage,device,pixels,album,intervals,commitCount:()=>commitCount,expire(ms){for(const [id,t] of pendingTimers)if(t.ms<=ms){pendingTimers.delete(id);t.fn();}},async execute(action,payload={}){const j={id:String(jobs.length),address:actualAddress,action,payload,status:"running",committed:false};jobs.push(j);context.nextJob=j;return {job:j,promise:vm.runInContext("ELinkBLE.execute(nextJob)",context)};}};
 }
 test("publish sends exact native bytes, checks offsets/checksum and generation",async()=>{
@@ -129,14 +131,14 @@ test("corrupt Flash readback never activates the reminder",async()=>{const h=awa
 
 test("cross-origin migration rebinds only the explicitly chosen matching screen",async()=>{
     const h=await harness(),old="web-"+"ab".repeat(16);h.store.device=()=>({name:h.device.name,settings:P.settings()});h.context.oldAddress=old;
-    assert.equal(await vm.runInContext('ELinkBLE.connect(oldAddress,true,false)',h.context),old);assert.equal(h.storage.get("elink-device-"+old),h.device.id);
-    assert.equal(await vm.runInContext('ELinkBLE.connect(oldAddress,false,true)',h.context),old,"remembered association reconnects without another prompt");
+    assert.equal(await vm.runInContext('ELinkBLE.connect(oldAddress,{allowChooser:true})',h.context),old);assert.equal(h.storage.get("elink-device-"+old),h.device.id);
+    assert.equal(await vm.runInContext('ELinkBLE.connect(oldAddress,{restore:true})',h.context),old,"remembered association reconnects without another prompt");
 });
 test("migration rejects a different screen or declined association",async()=>{
     const h=await harness();h.store.device=()=>({name:"ELINK-BWR-OTHER",settings:P.settings()});h.context.oldAddress="web-"+"cd".repeat(16);
-    await assert.rejects(vm.runInContext('ELinkBLE.connect(oldAddress,true,false)',h.context),/不是当前屏幕/);
+    await assert.rejects(vm.runInContext('ELinkBLE.connect(oldAddress,{allowChooser:true})',h.context),/不是当前屏幕/);
     const declined=await harness({confirmRebind:false});declined.store.device=()=>({name:declined.device.name,settings:P.settings()});declined.context.oldAddress=h.context.oldAddress;
-    await assert.rejects(vm.runInContext('ELinkBLE.connect(oldAddress,true,false)',declined.context),/不是当前屏幕/);
+    await assert.rejects(vm.runInContext('ELinkBLE.connect(oldAddress,{allowChooser:true})',declined.context),/不是当前屏幕/);
 });
 
 test("search registers a new screen without connecting, then its card switches away from the selected old screen",async()=>{
@@ -147,24 +149,89 @@ test("search registers a new screen without connecting, then its card switches a
     await vm.runInContext('$("scan").onclick()',h.context);const next=selected;
     assert.notEqual(next,old);assert.equal(registered.length,1);assert.equal(registered[0].address,next);assert.equal(h.device.gatt.connected,true);assert.equal(other.gatt.connected,false);assert.equal(h.commands.length,0);assert.equal(h.jobs.length,0);assert.equal(vm.runInContext('portable.address',h.context),old);
     vm.runInContext('$("portable-address").value="AA:BB:CC:EE:00:01"',h.context);h.context.nextAddress=next;
-    assert.equal(await vm.runInContext('ELinkBLE.connect(nextAddress,false,false)',h.context),next);assert.equal(h.device.gatt.connected,false);assert.equal(other.gatt.connected,true);assert.equal(vm.runInContext('portable.address',h.context),next);assert.equal(h.commands.length,0);
+    assert.equal(await vm.runInContext('ELinkBLE.connect(nextAddress)',h.context),next);assert.equal(h.device.gatt.connected,false);assert.equal(other.gatt.connected,true);assert.equal(vm.runInContext('portable.address',h.context),next);assert.equal(h.commands.length,0);
 });
 
 test("cancelled or busy search and a mismatched card preserve the current connection",async()=>{
-    const h=await harness(),old=vm.runInContext('portable.address',h.context);h.context.oldAddress=old;h.store.device=()=>({name:h.device.name,settings:P.settings()});
+    const h=await harness(),old=vm.runInContext('portable.address',h.context);h.context.oldAddress="web-"+"ef".repeat(16);h.store.device=()=>({name:h.device.name,settings:P.settings()});
     h.context.navigator.bluetooth.requestDevice=async()=>{throw Error("chooser cancelled");};await assert.rejects(vm.runInContext('ELinkBLE.discover()',h.context),/cancelled/);assert.equal(h.device.gatt.connected,true);
     const base=h.store.summary;h.store.summary=()=>({...base(),operation:{busy:true}});await assert.rejects(vm.runInContext('ELinkBLE.discover()',h.context),/尚未完成/);h.store.summary=base;
     h.context.navigator.bluetooth.requestDevice=async()=>({id:"wrong-device",name:"ELINK-BWR-EE0002",gatt:{connected:false}});
-    await assert.rejects(vm.runInContext('ELinkBLE.connect(oldAddress,true,false)',h.context),/选择的不是当前屏幕/);assert.equal(h.device.gatt.connected,true);assert.equal(vm.runInContext('portable.address',h.context),old);assert.equal(h.commands.length,0);
+    await assert.rejects(vm.runInContext('ELinkBLE.connect(oldAddress,{allowChooser:true})',h.context),/选择的不是当前屏幕/);assert.equal(h.device.gatt.connected,true);assert.equal(vm.runInContext('portable.address',h.context),old);assert.equal(h.commands.length,0);
 });
 
 test("searching an associated screen reuses its imported identity instead of adding a duplicate",async()=>{
     const h=await harness(),old="web-"+"ab".repeat(16);h.storage.set("elink-device-"+old,h.device.id);h.store.summary=()=>({devices:[{address:old,name:h.device.name}],jobs:[]});let registered;
     h.store.api=async(path,b)=>registered=b;assert.equal(await vm.runInContext('ELinkBLE.discover()',h.context),old);assert.equal(registered.address,old);assert.equal(h.device.gatt.connected,true);assert.equal(h.commands.length,0);
 });
+
+test("only the card requests permission, then actions reuse the screen after a dropped link",async()=>{
+    const h=await harness({freshTab:true,om:true}),c=h.context;
+    c.addr="web-4523c192e55961ff138fb24e47c399d9";
+    h.store.device=()=>({name:h.device.name,settings:P.settings()});
+    let prompts=0;
+    c.navigator.bluetooth={requestDevice:async()=>{prompts++;return h.device;}};
+    c.selectDevice=addr=>c.targets.add(addr);
+    const run=code=>vm.runInContext(code,c);
+    await assert.rejects(run("ensurePortable(addr)"),/卡片点击连接/);
+    assert.equal(prompts,0);
+    await run("connectScreen(addr)");
+    assert.equal(prompts,1);
+    assert.ok(c.targets.has(c.addr));
+    assert.equal(h.storage.get("elink-device-"+c.addr),h.device.id);
+    for(const action of ["probe","default","settings"]){
+        h.device.gatt.disconnect();
+        h.device.ongattserverdisconnected();
+        await run("ensurePortable(addr)");
+        c.job={id:action,address:c.addr,action,status:"running",payload:{}};
+        await run("ELinkBLE.execute(job)");
+        assert.equal(prompts,1,action);
+    }
+    await assert.rejects(run('ensurePortable("web-"+"ef".repeat(16))'),/卡片点击连接/);
+    assert.equal(prompts,1);
+    assert.equal(run("portable.address"),c.addr);
+});
+
+test("retry after initial GATT service discovery fails reuses the authorized handle",async()=>{
+    const h=await harness({freshTab:true}),c=h.context;let prompts=0;
+    c.addr=h.actualAddress;
+    c.navigator.bluetooth={requestDevice:async()=>{prompts++;return h.device;}};
+    const service=h.device.gatt.getPrimaryService;
+    h.device.gatt.getPrimaryService=async()=>{throw Error("service unavailable");};
+    await assert.rejects(vm.runInContext("connectScreen(addr)",c),/service unavailable/);
+    h.device.gatt.getPrimaryService=service;
+    await vm.runInContext("connectScreen(addr)",c);
+    assert.equal(prompts,1);
+    assert.equal(h.device.gatt.connected,true);
+});
+
+test("an unreadable first status retains a live connection and selects its card",async()=>{
+    const h=await harness({freshTab:true,beforeRead:async()=>{throw Error("status unavailable");}}),c=h.context;
+    c.addr=h.actualAddress;
+    c.selectDevice=addr=>c.targets.add(addr);
+    await vm.runInContext("connectScreen(addr)",c);
+    assert.ok(c.targets.has(c.addr));
+    assert.equal(h.device.gatt.connected,true);
+    assert.match(c.$("portable-status").textContent,/status unavailable/);
+});
+
+test("restoring an authorized screen after reload selects it only if selection is empty",async()=>{
+    for(const selection of [[],["another-screen"]]){
+        const h=await harness({freshTab:true}),c=h.context;
+        const addr="web-4523c192e55961ff138fb24e47c399d9";
+        h.storage.set("elink-last-address",addr);
+        h.storage.set("elink-device-"+addr,h.device.id);
+        for(const item of selection)c.targets.add(item);
+        c.selectDevice=id=>{c.targets.clear();c.targets.add(id);};
+        c.navigator.bluetooth.requestDevice=async()=>assert.fail("unexpected chooser");
+        await vm.runInContext("portableRestore()",c);
+        assert.deepEqual([...c.targets],selection.length?selection:[addr]);
+        assert.equal(vm.runInContext("portable.address",c),addr);
+    }
+});
 test("connection timeout stops retries and disconnects a late completion",async()=>{
     const h=await harness({fireConnectTimeout:true});let finish,calls=0;h.device.gatt.connected=false;h.device.gatt.connect=()=>{calls++;return new Promise(resolve=>finish=resolve);};
-    await assert.rejects(vm.runInContext('ELinkBLE.connect("",true,false)',h.context),/超时/);assert.equal(calls,1);
+    await assert.rejects(vm.runInContext('ELinkBLE.connect("",{allowChooser:true})',h.context),/超时/);assert.equal(calls,1);
     h.device.gatt.connected=true;finish(h.device.gatt);await Promise.resolve();assert.equal(h.device.gatt.connected,false);
 });
 
