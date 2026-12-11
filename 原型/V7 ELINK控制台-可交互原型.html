@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="zh-CN" data-zcode-design>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ELINK 控制台 · 重设计原型 V7</title>
+<style>
+/* ===== 设计令牌：墨水纸浅色底 + 信号橙 accent + 生动线性图标 ===== */
+:root{
+  --bg:#f4f2ec;            /* 墨水纸浅底，与电子墨水屏同源 */
+  --surface:#fbfaf7;       /* 面板 */
+  --raised:#ffffff;        /* 卡片 / 输入 / 底栏 */
+  --border:#e5e0d4;
+  --border-solid:#cdc7b9;
+  --fg-1:#1c1a17;          /* 墨色 */
+  --fg-2:#55524a;
+  --fg-3:#6f6a5e;
+  --accent:#c2410c;        /* 信号橙（文字 / 图形 / 激活态，浅底 4.96:1） */
+  --accent-fill:#f97026;   /* 主按钮填充 */
+  --accent-ink:#1c0e04;    /* 填充上的深色文字 */
+  --accent-dim:rgba(194,65,12,.10);
+  --success:#1e7e4c;
+  --danger:#b3372a;
+  --warning:#8a6200;
+  --paper:#f4f2ec;         /* 电子墨水屏示意底 */
+  --ink:#191b1e;
+  --ink-red:#c0442c;
+  --font-sans:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --font-mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,monospace;
+  --touch-min:48px;
+  --touch-primary:52px;
+  --nav-h:62px;
+  --radius:12px;
+  --radius-sm:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg);color:var(--fg-1);
+  font:16px/1.6 var(--font-sans);
+  padding-bottom:calc(var(--nav-h) + 12px);
+  min-height:100vh;
+}
+button,input,select,textarea{font-family:inherit;font-size:16px;border-radius:var(--radius-sm);border:1px solid var(--border)}
+button{
+  background:var(--raised);color:var(--fg-1);cursor:pointer;
+  min-height:var(--touch-min);padding:12px 16px;font-weight:600;letter-spacing:.02em;
+  border:1px solid var(--border-solid);
+  transition:background .15s,border-color .15s,transform .1s;
+}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:default;transform:none}
+button:disabled:hover{border-color:var(--border-solid);color:var(--fg-1)}
+.primary{
+  background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink);
+  min-height:var(--touch-primary);font-size:17px;font-weight:700;padding:14px 18px;
+}
+.primary:hover{background:#e2610f;border-color:#e2610f;color:var(--accent-ink)}
+input,select,textarea{
+  background:var(--raised);color:var(--fg-1);width:100%;
+  min-height:var(--touch-min);padding:12px;border-color:var(--border-solid);
+}
+input::placeholder,textarea::placeholder{color:var(--fg-3)}
+input[type=checkbox],input[type=radio]{width:24px;height:24px;min-height:0;padding:0;accent-color:var(--accent-fill);flex:none}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{
+  outline:3px solid var(--accent);outline-offset:2px;
+}
+label{display:grid;gap:8px;font-size:15px;color:var(--fg-2);margin-bottom:16px}
+label.check{display:flex;gap:10px;align-items:center;margin:0;min-height:var(--touch-min);font-size:16px;color:var(--fg-1)}
+.mono{font-family:var(--font-mono)}
+.hint{font-size:14px;color:var(--fg-2);margin:10px 0 0;line-height:1.6}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+[hidden]{display:none!important}
+
+/* ===== 布局：手机底部导航 / ≥701px 侧边栏 ===== */
+aside{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;
+  background:var(--raised);border-top:1px solid var(--border);
+}
+.brand,.side-note{display:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);padding:0 16px}
+nav button{
+  background:transparent;border:0;border-radius:0;color:var(--fg-2);
+  font-size:15px;font-weight:600;min-height:var(--nav-h);padding:10px 4px 8px;
+  display:grid;gap:4px;justify-items:center;align-content:center;position:relative;
+}
+nav button:hover{color:var(--fg-1);background:rgba(28,26,23,.05)}
+nav button[aria-selected=true]{color:var(--accent)}
+nav button[aria-selected=true]::after{
+  content:"";position:absolute;top:0;left:22%;right:22%;height:3px;
+  background:var(--accent);border-radius:0 0 3px 3px;
+}
+nav .nav-ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
+main{padding:16px 18px 8px;max-width:1200px;margin:0 auto;min-width:0}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.brand-inline{display:flex;align-items:center;gap:12px}
+.brand-inline h1{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+.brand-inline .sub{font-size:13px;color:var(--fg-2);margin-top:2px}
+.brand-logo{width:40px;height:40px;flex:none}
+
+@media(min-width:701px){
+  body{padding-bottom:0;padding-left:236px}
+  aside{
+    top:0;bottom:0;right:auto;width:236px;border-top:0;border-right:1px solid var(--border);
+    display:flex;flex-direction:column;background:var(--surface);
+  }
+  .brand{display:block;padding:22px 20px 6px}
+  .brand .brand-inline h1{font-size:20px}
+  nav{display:flex;flex-direction:column;gap:2px;padding:14px 16px}
+  nav button{
+    grid-template-columns:22px 1fr;justify-items:start;align-items:center;gap:10px;
+    min-height:48px;padding:10px 12px;text-align:left;border-radius:var(--radius-sm);
+  }
+  nav button[aria-selected=true]{background:var(--accent-dim)}
+  nav button[aria-selected=true]::after{top:18%;bottom:18%;left:0;right:auto;width:3px;height:auto;border-radius:0 3px 3px 0}
+  .side-note{display:block;margin-top:auto;padding:18px 20px;font-size:12px;color:var(--fg-3);line-height:1.7;font-family:var(--font-mono);letter-spacing:.04em}
+  main{padding:24px 28px}
+}
+
+/* ===== 面板 / 卡片 ===== */
+article.panel{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px;margin-bottom:16px;min-width:0;
+}
+.section-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.section-title h2{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.section-title .count{font-family:var(--font-mono);font-size:13px;color:var(--fg-3);letter-spacing:.04em}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.split{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:901px){.split{grid-template-columns:1fr 1fr}}
+
+/* ===== 空态 ===== */
+.fleet-empty{display:grid;gap:12px;justify-items:center;padding:30px 16px;text-align:center}
+.fleet-empty svg{width:44px;height:40px}
+
+/* ===== 设备卡 ===== */
+.fleet{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:701px){.fleet{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}}
+.device-card{
+  display:grid;gap:10px;padding:16px;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--raised);min-width:0;
+  transition:border-color .15s,box-shadow .15s;
+}
+.device-card.selected{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.device-card.connected{border-left:3px solid var(--success)}
+.device-card .row1{display:flex;align-items:center;gap:12px}
+.device-card .row1 label{display:flex;align-items:center;gap:12px;margin:0;cursor:pointer;flex:1;min-width:0}
+.device-card .row1 strong{font-size:17px;color:var(--fg-1);overflow-wrap:anywhere;letter-spacing:.01em}
+.batt{flex:none;display:flex;align-items:center;gap:6px}
+.batt svg{width:26px;height:14px}
+.batt .pct{font-family:var(--font-mono);font-size:13px;color:var(--fg-2);letter-spacing:.02em}
+.dev-status{font-family:var(--font-mono);font-size:13px;color:var(--fg-2);letter-spacing:.03em;line-height:1.6}
+.dev-status .on{color:var(--success)}
+.dev-status .off{color:var(--fg-3)}
+details.dev-more{min-width:0}
+details.dev-more>summary{
+  list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px;
+  font-size:14px;color:var(--fg-2);
+}
+details.dev-more>summary::-webkit-details-marker{display:none}
+details.dev-more>summary::after{content:"▾";margin-left:auto;font-size:12px}
+details.dev-more[open]>summary::after{content:"▴"}
+details.dev-more .more-body{display:grid;gap:6px;padding:8px 0 2px;font-size:13px;color:var(--fg-2)}
+details.dev-more code{font-family:var(--font-mono);font-size:12px;color:var(--fg-3);overflow-wrap:anywhere}
+.dev-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dev-actions button{min-height:var(--touch-min);font-size:15px}
+.dev-actions .connect-btn{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink);font-weight:700}
+.dev-actions .connect-btn:hover{background:#e2610f;color:var(--accent-ink)}
+.dev-actions .disconnect{background:var(--raised);border-color:var(--border-solid);color:var(--fg-1)}
+.fw-note{
+  font-size:13px;color:var(--warning);background:rgba(138,98,0,.08);
+  border:1px solid rgba(138,98,0,.35);border-radius:var(--radius-sm);padding:8px 10px;
+}
+
+/* ===== 页面选择卡 ===== */
+.page-choices{display:grid;grid-template-columns:1fr;gap:10px;border:0}
+@media(min-width:560px){.page-choices{grid-template-columns:1fr 1fr}}
+@media(min-width:901px){.page-choices{grid-template-columns:repeat(3,1fr)}}
+.page-choice{
+  display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--raised);cursor:pointer;transition:border-color .15s;
+}
+.page-choice:hover{border-color:var(--fg-3)}
+.page-choice:has(input:checked){border-color:var(--accent);background:linear-gradient(180deg,var(--accent-dim),transparent 60%),var(--raised)}
+.page-choice .pc-head{display:flex;align-items:center;gap:10px}
+.page-choice strong{font-size:15px;color:var(--fg-1)}
+.page-choice .pc-sub{font-size:12.5px;color:var(--fg-2);font-family:var(--font-mono);letter-spacing:.02em}
+/* 电子墨水屏示意（白底点阵） */
+.ink{
+  background:var(--paper);border:1px solid var(--border-solid);border-radius:4px;
+  aspect-ratio:250/122;display:flex;flex-direction:column;justify-content:space-between;
+  padding:8px 10px;font-family:var(--font-mono);color:var(--ink);overflow:hidden;
+}
+.ink .ink-top{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.04em}
+.ink .ink-big{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.ink .ink-red{color:var(--ink-red)}
+.ink .ink-row{display:flex;justify-content:space-between;font-size:12px}
+.ink .ink-bars{display:flex;gap:2px;align-items:flex-end;height:14px}
+.ink .ink-bars i{width:5px;background:var(--ink);border-radius:1px}
+/* 固件真实画面缩略图：实机抓屏与固件渲染导出，base64 内嵌 */
+.dev-shot{
+  display:block;width:100%;height:auto;image-rendering:pixelated;
+  background:#fff;border:1px solid var(--border-solid);border-radius:4px;
+}
+.notice-mini{
+  display:block;font-size:12.5px;color:var(--fg-2);background:var(--paper);
+  border:1px dashed var(--border-solid);border-radius:4px;
+  padding:15px 12px;text-align:center;line-height:1.8;
+}
+.notice-mini b{font-size:15px;color:var(--ink)}
+.panel-foot{font-size:12px;color:var(--fg-3);margin:10px 2px 0;line-height:1.7}
+
+/* ===== 底部操作条（我的屏幕） ===== */
+.publish-bar{
+  position:sticky;bottom:var(--nav-h);z-index:40;
+  background:var(--raised);border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px;margin:16px 0;display:grid;gap:10px;
+  box-shadow:0 -6px 18px rgba(28,26,23,.08);
+}
+.publish-bar .pb-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.publish-bar .pb-state{font-family:var(--font-mono);font-size:12.5px;color:var(--fg-2);letter-spacing:.03em;flex:1;min-width:140px}
+.publish-bar .primary{flex:1;min-width:200px}
+@media(min-width:701px){.publish-bar{bottom:12px}}
+
+/* ===== 提醒 ===== */
+.rem-list{display:grid;gap:10px}
+.rem-item{
+  display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;
+  background:var(--raised);border:1px solid var(--border);border-radius:var(--radius);padding:14px;
+}
+.rem-item .rem-when{font-family:var(--font-mono);font-size:13px;color:var(--accent);letter-spacing:.04em}
+.rem-item strong{font-size:16px;display:block;margin:2px 0}
+.rem-item .rem-body{font-size:13.5px;color:var(--fg-2)}
+.rem-item .rem-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--fg-2);
+  border:1px solid var(--border);border-radius:999px;padding:3px 9px;
+}
+.tag.red{color:var(--danger);border-color:rgba(179,55,42,.45)}
+.rem-side{display:grid;gap:8px;justify-items:end}
+.icon-btn{
+  width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;
+  background:transparent;border:1px solid var(--border-solid);color:var(--fg-2);
+}
+.icon-btn:hover{color:var(--danger);border-color:var(--danger)}
+.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7}
+.switch{position:relative;width:52px;height:30px;flex:none}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.switch .track{
+  position:absolute;inset:0;background:#e8e4da;border-radius:999px;transition:background .15s;
+  border:1px solid var(--border-solid);
+}
+.switch .thumb{
+  position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+  background:var(--raised);border:1px solid var(--border-solid);transition:transform .15s,background .15s;
+}
+.switch input:checked~.track{background:var(--accent-dim);border-color:var(--accent)}
+.switch input:checked~.thumb{transform:translateX(22px);background:var(--accent-fill);border-color:var(--accent-fill)}
+.switch input:focus-visible~.track{outline:3px solid var(--accent);outline-offset:2px}
+
+/* ===== 图片 ===== */
+#upload-zone{
+  border:2px dashed var(--border-solid);border-radius:var(--radius);
+  background:var(--raised);padding:22px 16px;display:grid;gap:10px;justify-items:center;
+  text-align:center;cursor:pointer;color:var(--fg-2);font-size:15px;min-height:120px;
+  align-content:center;transition:border-color .15s,background .15s;
+}
+#upload-zone:hover,#upload-zone.dragover{border-color:var(--accent);background:var(--accent-dim);color:var(--fg-1)}
+#upload-zone svg{width:30px;height:30px;stroke:var(--accent);fill:none;stroke-width:1.6}
+.image-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(min-width:560px){.image-grid{grid-template-columns:repeat(3,1fr)}}
+.image-choice{
+  display:grid;gap:8px;background:var(--raised);border:1px solid var(--border);
+  border-radius:var(--radius);padding:10px;
+}
+.image-choice .ic-name{font-size:13.5px;color:var(--fg-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.image-choice .tile-actions{display:grid;gap:6px}
+.image-choice .tile-actions button{min-height:40px;font-size:13.5px;padding:6px 8px}
+.image-choice .tile-actions button:first-child{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink);font-weight:700}
+.image-choice .tile-actions button:first-child:hover{background:#e2610f;color:var(--accent-ink)}
+details.advanced{margin:12px 0}
+details.advanced>summary{
+  list-style:none;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;
+  padding:10px 14px;background:var(--raised);border:1px solid var(--border);
+  border-radius:var(--radius-sm);font-size:15px;font-weight:600;color:var(--fg-1);
+}
+details.advanced>summary::-webkit-details-marker{display:none}
+details.advanced>summary::after{content:"▾";margin-left:auto;color:var(--fg-3);font-size:13px}
+details.advanced[open]>summary::after{transform:rotate(180deg)}
+
+/* ===== 记录 ===== */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+th{
+  text-align:left;font-family:var(--font-mono);font-size:11px;font-weight:600;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--fg-3);
+  padding:10px 12px;border-bottom:1px solid var(--border);background:var(--surface);
+}
+td{padding:12px;border-bottom:1px solid var(--border);color:var(--fg-2);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td .job-time{font-family:var(--font-mono);font-size:12.5px;color:var(--fg-3);letter-spacing:.03em;display:block}
+td .job-name{color:var(--fg-1)}
+.status-chip{
+  display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);
+  font-size:12px;letter-spacing:.04em;border-radius:999px;padding:3px 10px;
+}
+.status-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.status-chip.ok{color:var(--success);background:rgba(30,126,76,.12)}
+.status-chip.warn{color:var(--warning);background:rgba(138,98,0,.14)}
+.status-chip.bad{color:var(--danger);background:rgba(179,55,42,.12)}
+.progress-track{width:110px;height:6px;border-radius:3px;background:#e8e4da;overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);border-radius:3px}
+
+/* ===== 对话框 / 提示条 ===== */
+dialog{
+  background:var(--raised);color:var(--fg-1);border:1px solid var(--border);
+  border-radius:16px;padding:22px;max-width:min(420px,calc(100vw - 32px));
+  box-shadow:0 24px 64px rgba(28,26,23,.25);
+}
+dialog::backdrop{background:rgba(28,26,23,.45)}
+dialog h2{font-size:18px;margin-bottom:10px}
+dialog p{font-size:15px;color:var(--fg-2);line-height:1.6}
+dialog .actions{margin-top:18px;display:flex;gap:10px;justify-content:flex-end}
+#toast{
+  position:fixed;top:14px;left:50%;transform:translate(-50%,-160%);z-index:90;
+  background:var(--raised);border:1px solid var(--accent);color:var(--fg-1);
+  border-radius:var(--radius);padding:12px 18px;font-size:15px;max-width:calc(100vw - 28px);
+  box-shadow:0 12px 32px rgba(28,26,23,.18);transition:transform .25s cubic-bezier(.25,.1,.25,1);
+  display:flex;gap:10px;align-items:center;
+}
+#toast.show{transform:translate(-50%,0)}
+#toast .t-ico{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2;flex:none}
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <div class="brand-inline">
+      <svg class="brand-logo" viewBox="0 0 40 44" aria-hidden="true"><rect x="3" y="7" width="34" height="27" rx="5" fill="none" stroke="#c2410c" stroke-width="2"/><path d="M10 16h20M10 21h20M10 26h12" stroke="#1c1a17" stroke-width="2" stroke-linecap="round"/><path d="M15 38h10" stroke="#1c1a17" stroke-width="2" stroke-linecap="round"/></svg>
+      <div><h1>ELINK</h1><div class="sub">屏幕管理 · 重设计原型</div></div>
+    </div>
+  </div>
+  <nav aria-label="主导航">
+    <button type="button" data-tab="screens" aria-selected="true">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      我的屏幕
+    </button>
+    <button type="button" data-tab="reminders" aria-selected="false">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 7h16c0-1-2-2-2-7M10 20a2 2 0 0 0 4 0"/></svg>
+      提醒
+    </button>
+    <button type="button" data-tab="content" aria-selected="false">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>
+      图片
+    </button>
+    <button type="button" data-tab="history" aria-selected="false">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+      记录
+    </button>
+  </nav>
+  <div class="side-note">2.13 寸 · 黑白红<br>250 × 122<br>WEB 1.3.0 · 原型 V7 · 演示数据</div>
+</aside>
+
+<main>
+  <header class="top" data-od-id="header">
+    <div class="brand-inline">
+      <svg class="brand-logo" viewBox="0 0 40 44" aria-hidden="true"><rect x="3" y="7" width="34" height="27" rx="5" fill="none" stroke="#c2410c" stroke-width="2"/><path d="M10 16h20M10 21h20M10 26h12" stroke="#1c1a17" stroke-width="2" stroke-linecap="round"/><path d="M15 38h10" stroke="#1c1a17" stroke-width="2" stroke-linecap="round"/></svg>
+      <div>
+        <h1>ELINK 屏幕管理</h1>
+        <div class="sub" id="page-sub">连接你的电子墨水屏，安排画面与提醒</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════ 我的屏幕 ═══════════ -->
+  <section id="tab-screens" aria-labelledby="h-screens">
+    <article class="panel" data-od-id="fleet-panel">
+      <div class="section-title">
+        <h2 id="h-screens">我的屏幕 <span class="count" id="fleet-count">2 台已登记</span></h2>
+        <div class="actions">
+          <button type="button" id="scan" class="primary">搜索并连接屏幕</button>
+          <button type="button" id="select-all">全选</button>
+          <button type="button" id="select-none">取消选择</button>
+        </div>
+      </div>
+      <p class="hint">在蓝牙窗口选中屏幕后，网页会连接并读取状态。长设备号收进「详细信息」，卡片只留常用信息。</p>
+      <div id="fleet" class="fleet" aria-label="选择要管理的屏幕"></div>
+    </article>
+
+    <article class="panel" data-od-id="page-panel">
+      <div class="section-title">
+        <h2>选择显示页面</h2>
+        <span class="count" id="selection-count">已选择 2 台</span>
+      </div>
+      <fieldset class="page-choices">
+        <legend class="sr-only">显示页面</legend>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="default" checked><strong>默认界面</strong></span>
+          <span class="pc-sub">ELINK · 版本 · MAC · 电量</span>
+          <img class="dev-shot" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPoAAAB6CAIAAAAZPtmyAAAFNElEQVR4nO2da3KjMBAGzVYulpPnaGzVusJSeoxHQhJCX/evGMvDAA0MApRt3/cXgAZ/7k4AYBzoDkKgOwiB7iAEuoMQ6A5CoDsIge4gBLqDEOgOQqA7CIHuIAS6gxDoDkJ85b742bbj728eEoYl4OgOQqA7CIHuIAS6gxDZS1Un2+mK1uB4I/ZoX/qObHJGcRA7fvztx3zeDXijdw04ujfYmUHl6H7Q+/j3jl99cqhg5LxgDBzd0+D6kqB7AlxflWV1ry67cX1hltW9znhcX5uVdS81HteXZ1nd4551G1xXoFlHpPM20Ej2fX9ntW2bMxP6HNemme5zUmH8g3g/pH08nh18TE75+LD3gfEru/3Mj44/5jZTE+M/Nl5pr0hKaVCqZrK9cwe7i2Vr9zMeg0tr/cVcb8LkrqvoLmj8977PrN1dLF67J6saT5uVqhonP4U1d679zLV7dqM6ky7tv7vY3+d8XvfiA8AP6pQ86odkIVFXXfwU/iqXw4S1jUoxU8RKVQ2cQfc0GL8kzXTfTFq1z32UNf5dKlSUHz+nhQo+Xm8/LUKXqp2ubucksNPeGb7/ld3+S8xc+9I4z7tUBXgQ1O4gBLqDEOgOQqA7CIHuIAS6gxDoDkKgOwiB7iAEuoMQ6A5CoDsIge4gBLqDEOgOQqA7CIHuIAS6gxDoDkKgOwiB7iAEuoMQX83/XUfwX9XPH4Of5MYtCsYCMQJW/BN3T/tkPvEgqecp558kh5t0Lm8uDtyse1JKg1jTty656c6wzTHyySWW24WS0+34WP7gYubi9mvu+nWf4n8EUuR619xg0KB5nsNYwDHd2MDJEuh2LuaD0M/WvcL1olCtaBL8XX3FY0cW1e5GStTuUxczDQV1hjof8m8pAJKz23+JlU1OzyVvtIebdTdsK91gvcWdrTKeLR8R/vTbYLbx5wHa1ba92vKq9Mx4jvEV2760224qvaZKRo2rl6r2HaLgq+BfbuQu0ZL7yTBL7Dz97UuXt3S+cOdtptz080ejyi+aRd3Z4GL70uVqu7zQBJ6ZASHQHYRAdxAC3UEIdAch0B2EQHcQAt1BCHQHIRo/RABwL/ad6au6c98bHgTFDAiB7iAEusN/gieQ1wPdIWRh47u83pEbYKw0TrJNXRz/ayhj4py/9b+QdT0fJ/GQacG3r2d2aVzS3R4ArHpEoSDOuU1dHE/8kXH8S9Q2nyTxT87vVU2i6VzDKvVmvdPrJEu0/Y5fkjTe/q1zT6g4TlWczeKhSJPpfd2y/YyE4jhHY+MrO46z5BgWxzNMg3/92NNt9t+1Gr8W7MG/S9RtcefZ7GxI39tMuYzrBsQqEvqWfOoSa3Usb+u6veONKWOarJmj+op3ifY9M/EMjqGwcgNiHdPtOJ6hbDxxgqyq83HOwh+nyXK1Ggzwlf/Yj+SSVuzhH+O0PLq3WjtFp+978+k6FEJpnOvxt2hAvxkuUkvPZh83TQPd+23Lis6Zhsc/Ede3WnV6k7tmM67l7umZ+bimWq3KwXEet1zOGb1SfRoemfwZ1i1L0R7uWWmXdK8bQMsfZ858/Hd2jDhxT0hFnOvrbc/0Zvh7D/tRfTbr2BFZl9PHuqX6V13z+Zjk4HyanAH2Pte+gwn6InN33J5xmwkGsxfujdUkz3JXzmZ2XyS6Q8jI43rpWcszvW/PDCzD/qgCpgIeAAYh0B2EQHcQAt1BCHQHIaZ4EghgDBzdQQh0ByHQHYRAdxAC3UEIdAch0B2EQHcQAt1BCHQHIdAdhEB3EALd4aXDX9Ear7r+UgAMAAAAAElFTkSuQmCC" alt="默认界面实机抓屏：ELINK V1.5.56、ZKC21V / OM6626、MAC 与电量">
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="resume"><strong>时钟界面</strong></span>
+          <span class="pc-sub">AM / PM · 农历 · 节气</span>
+          <img class="dev-shot" src="data:image/png;base64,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" alt="时钟界面固件渲染：2026-12-11 星期五 PM 08:41、农历冬月初三、冬至11天后">
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="calendar"><strong>日历界面</strong></span>
+          <span class="pc-sub">月历 · 大字日历 · 图片日历</span>
+          <img class="dev-shot" src="data:image/png;base64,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" alt="日历界面固件渲染：12月第50周月历、11 日高亮、2026 丙午马年、冬月初三、冬至">
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="reminder"><strong>任务提醒</strong></span>
+          <span class="pc-sub">今日汇总 · 离线重复提醒</span>
+          <img class="dev-shot" src="data:image/png;base64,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" alt="任务提醒实机抓屏：逐条条目与对应日期">
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="publish"><strong>图片</strong></span>
+          <span class="pc-sub">自己的图片 · 一键上屏</span>
+          <span class="notice-mini">黑白红图片<br><b>你的画面</b></span>
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="api"><strong>API</strong></span>
+          <span class="pc-sub">显示接口推送的文字</span>
+        </label>
+      </fieldset>
+      <p class="panel-foot">缩略图均为固件真实输出：默认与任务提醒为实机抓屏（1.5.56 / 1.5.48 分支），时钟与日历由固件渲染器按演示日期导出；图片与 API 无固定画面。</p>
+    </article>
+
+    <div class="publish-bar" data-od-id="publish-bar" role="region" aria-label="发送操作">
+      <div class="pb-row">
+        <span class="pb-state" id="publish-state" role="status" aria-live="polite">默认界面 · 已选 2 台</span>
+        <button type="button" id="read-status">读取所选屏幕状态</button>
+        <button type="button" id="apply-page" class="primary">显示到屏幕</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 提醒 ═══════════ -->
+  <section id="tab-reminders" hidden aria-labelledby="h-reminders">
+    <div class="split">
+      <article class="panel" data-od-id="reminder-form">
+        <div class="section-title">
+          <h2 id="h-reminders">添加任务提醒</h2>
+          <span class="count">屏幕独立执行</span>
+        </div>
+        <form id="reminder-form">
+          <label>提醒标题
+            <input id="reminder-title" maxlength="80" required placeholder="例如：晚间用药">
+          </label>
+          <label>提醒内容
+            <textarea id="reminder-body" rows="2" maxlength="240" placeholder="例如：饭后服药，记得喝水"></textarea>
+          </label>
+          <label>提醒时间
+            <input id="reminder-due" type="datetime-local" required>
+          </label>
+          <label>重复
+            <select id="reminder-repeat">
+              <option value="once">仅这一次</option>
+              <option value="daily">每天</option>
+              <option value="weekday">工作日 · 周一至周五</option>
+            </select>
+          </label>
+          <details class="advanced">
+            <summary>高级选项</summary>
+            <label>提醒方式
+              <select id="reminder-mode">
+                <option value="red-white">红底白字（推荐）</option>
+                <option value="red-white-led">红底白字 + LED</option>
+                <option value="legacy">旧版大红字</option>
+              </select>
+            </label>
+            <label>提醒画面持续时间
+              <select>
+                <option>5 分钟（默认）</option>
+                <option>15 分钟</option>
+                <option>保留到下次提醒</option>
+              </select>
+            </label>
+          </details>
+          <fieldset style="border:0">
+            <legend style="font-size:15px;color:var(--fg-2);margin-bottom:8px">提醒屏幕（可多选）</legend>
+            <label class="check"><input type="checkbox" checked> 客厅 · ELINK-BWR-8AB234</label>
+            <label class="check"><input type="checkbox"> 卧室 · ELINK-BWR-77E0B4</label>
+          </fieldset>
+          <div class="actions" style="margin-top:14px">
+            <button type="submit" class="primary">添加提醒</button>
+            <button type="reset">清空</button>
+          </div>
+        </form>
+      </article>
+      <article class="panel" data-od-id="reminder-preview">
+        <div class="section-title">
+          <h2>提醒画面预览</h2>
+        </div>
+        <div class="ink" style="aspect-ratio:250/122" aria-label="提醒画面点阵预览示意">
+          <span class="ink-top"><span>12-11 星期五 · 今日 2 项</span><span>▮ 95%</span></span>
+          <span class="ink-big ink-red" style="font-size:26px">21:30 晚间用药</span>
+          <span class="ink-row"><span>饭后服药，记得喝水</span><span class="ink-red">LED 15 分钟</span></span>
+        </div>
+        <p class="hint">250 × 122 · 点阵预览。设备离线触发时更新日期和电量；到点显示提醒，持续时间结束后返回今日汇总。</p>
+      </article>
+    </div>
+    <article class="panel" data-od-id="reminder-list">
+      <div class="section-title">
+        <h2>我的日程</h2>
+        <span class="count" id="reminder-count">2 项待办</span>
+      </div>
+      <div id="rem-list" class="rem-list"></div>
+    </article>
+  </section>
+
+  <!-- ═══════════ 图片 ═══════════ -->
+  <section id="tab-content" hidden aria-labelledby="h-content">
+    <div class="split">
+      <article class="panel" data-od-id="upload-panel">
+        <div class="section-title">
+          <h2 id="h-content">上传图片</h2>
+          <span class="count">250 × 122 · 黑白红</span>
+        </div>
+        <div id="upload-zone" tabindex="0" role="button" aria-label="点按、拖入或粘贴图片，限 2MB">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 5 5m-5-5L7 9M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <span>点按、拖入或粘贴图片（限 2MB）</span>
+          <input type="file" id="upload" accept="image/png,image/jpeg,image/webp,image/bmp" class="sr-only" tabindex="-1" aria-hidden="true">
+        </div>
+        <label style="margin-top:14px">图片名称
+          <input id="template-name" maxlength="80" value="我的图片">
+        </label>
+        <details class="advanced">
+          <summary>调整位置（可选）</summary>
+          <p class="hint">上传后自动居中裁切并预览；需要微调时在这里拖动、缩放或旋转。原图和裁切位置随模板保存。</p>
+        </details>
+        <div class="actions">
+          <button type="button" id="save-apply" class="primary">保存并显示到屏幕</button>
+          <button type="button" id="save-template">保存图片</button>
+          <button type="button" id="new-template">新建图片</button>
+        </div>
+        <p class="hint">点「保存并显示到屏幕」后自动选中图片并跳到我的屏幕，勾选屏幕确认即可发送。</p>
+      </article>
+      <article class="panel" data-od-id="preview-panel">
+        <div class="section-title">
+          <h2>图片预览</h2>
+        </div>
+        <div class="ink" id="draft-shell" style="aspect-ratio:250/122;align-items:center;justify-content:center;text-align:center" aria-label="图片像素预览">
+          <span id="draft-empty" style="font-size:13px;color:var(--fg-3)">上传图片后自动预览</span>
+          <canvas id="draft-canvas" width="250" height="122" hidden style="max-width:100%;image-rendering:pixelated" aria-label="裁切后的画面预览"></canvas>
+        </div>
+        <p class="hint mono" id="draft-info">新建图片 · 未上传</p>
+        <div class="section-title" style="margin-top:18px">
+          <h2 style="font-size:16px">已保存图片</h2>
+        </div>
+        <div id="saved-images" class="image-grid"></div>
+        <p class="hint">编辑保存更新同一张图片；新建才增加一项。图片保存在此浏览器；迁移设备前请导出备份。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ═══════════ 记录 ═══════════ -->
+  <section id="tab-history" hidden aria-labelledby="h-history">
+    <article class="panel" data-od-id="history-panel">
+      <div class="section-title">
+        <h2 id="h-history">任务记录</h2>
+        <div class="actions">
+          <label class="check"><input id="jobs-live" type="checkbox" checked> 实时更新</label>
+          <button type="button" id="jobs-refresh">刷新记录</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">时间 / 设备</th><th scope="col">操作</th><th scope="col">状态</th><th scope="col">进度</th><th scope="col">结果</th></tr>
+          </thead>
+          <tbody id="jobs"></tbody>
+        </table>
+      </div>
+      <p class="hint">更新进度时保留展开的回执。取消「实时更新」可停留阅读，设备任务仍继续执行。</p>
+    </article>
+  </section>
+</main>
+
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">确认发送</h2>
+  <p id="confirm-text"></p>
+  <div class="actions">
+    <button type="button" id="confirm-cancel">取消</button>
+    <button type="button" id="confirm-ok" class="primary">确认发送</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite">
+  <svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg>
+  <span id="toast-text"></span>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const PAGE_NAMES = { default: "默认界面", resume: "时钟界面", calendar: "日历界面", reminder: "任务提醒", publish: "图片", api: "API" };
+
+  /* ===== 演示数据（原型示意，非真实设备记录） ===== */
+  const devices = [
+    { id: "d1", name: "ELINK-BWR-8AB234", webId: "web-4523c192e55961ff138fb24e47c399d9", connected: true, battery: 95, fw: "V1.5.56", board: "OM6626 · ZKC21V", mv: "3.98V", upgradable: false },
+    { id: "d2", name: "ELINK-BWR-77E0B4", webId: "web-9f02ab77c4de41a2b8e5630c1d74f9a3", connected: false, battery: 62, fw: "V1.5.53", board: "DA14585 · ZKC21S", mv: "3.81V", upgradable: true, lastSeen: "昨天 21:02" },
+  ];
+  let reminders = [
+    { id: "r1", time: "每天 08:00", title: "降压药", body: "饭后服药，记得喝水", tags: ["红底白字 + LED", "客厅"], on: true },
+    { id: "r2", time: "12-11 21:30", title: "晚间用药", body: "饭后服药，记得喝水", tags: ["红底白字", "客厅 · 卧室"], on: true },
+  ];
+  let jobs = [
+    { t: "12-11 20:32", dev: "ELINK-BWR-8AB234", op: "显示图片「日出湖景」", st: "ok", stText: "已完成", prog: 100, res: "回执 A1·B2" },
+    { t: "12-11 19:05", dev: "ELINK-BWR-77E0B4", op: "写入提醒「晚间用药」", st: "ok", stText: "已完成", prog: 100, res: "—" },
+    { t: "12-11 18:40", dev: "ELINK-BWR-77E0B4", op: "同步时间", st: "warn", stText: "部分成功", prog: 60, res: "蓝牙中断，已重试" },
+  ];
+  let savedImages = [
+    { id: "i1", name: "日出湖景" },
+    { id: "i2", name: "全家福" },
+    { id: "i3", name: "冬季日历" },
+  ];
+  const selected = new Set(["d1", "d2"]);
+
+  /* ===== 提示条 ===== */
+  let toastTimer = null;
+  function toast(text) {
+    $("#toast-text").textContent = text;
+    const t = $("#toast");
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
+  }
+
+  /* ===== 确认对话框 ===== */
+  const dialog = $("#confirm-dialog");
+  let confirmCb = null;
+  function askConfirm(text, cb) {
+    $("#confirm-text").textContent = text;
+    confirmCb = cb;
+    dialog.showModal();
+  }
+  $("#confirm-cancel").onclick = () => { confirmCb = null; dialog.close(); };
+  $("#confirm-ok").onclick = () => { const cb = confirmCb; confirmCb = null; dialog.close(); if (cb) cb(); };
+
+  /* ===== 我的屏幕 ===== */
+  function battBar(pct, connected) {
+    const color = connected ? "#1e7e4c" : "#6f6a5e";
+    const w = Math.max(2, Math.round(16 * pct / 100));
+    return `<span class="batt" title="电量约 ${pct}%">
+      <svg viewBox="0 0 26 14" aria-hidden="true">
+        <rect x="1" y="1" width="21" height="12" rx="3.5" fill="none" stroke="${color}" stroke-width="1.6"/>
+        <path d="M23.5 5v4" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="3.5" y="3.5" width="${w}" height="7" rx="2" fill="${color}" opacity=".85"/>
+      </svg>
+      <span class="pct">${pct}%</span></span>`;
+  }
+  function renderFleet() {
+    const fleet = $("#fleet");
+    fleet.innerHTML = "";
+    if (!devices.length) {
+      fleet.innerHTML = `<div class="fleet-empty">
+        <svg viewBox="0 0 44 40" aria-hidden="true"><rect x="2.5" y="4.5" width="39" height="27" rx="5" fill="none" stroke="var(--fg-3)" stroke-width="1.8" stroke-dasharray="4 3"/><path d="M16 36h12" stroke="var(--fg-3)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 3"/></svg>
+        <p class="hint">还没有登记的屏幕。点「搜索并连接屏幕」开始。</p>
+      </div>`;
+    }
+    devices.forEach(d => {
+      const card = document.createElement("article");
+      card.className = "device-card" + (selected.has(d.id) ? " selected" : "") + (d.connected ? " connected" : "");
+      card.innerHTML = `
+        <div class="row1">
+          <label><input type="checkbox" data-sel="${d.id}" ${selected.has(d.id) ? "checked" : ""} aria-label="选择 ${d.name}">
+            <strong>${d.name}</strong></label>
+          ${battBar(d.battery, d.connected)}
+        </div>
+        <div class="dev-status">${d.connected
+          ? `<span class="on">已连接</span> · 默认界面 · ${d.fw}`
+          : `<span class="off">未连接</span> · 上次 ${d.lastSeen || "—"}`}</div>
+        ${d.upgradable ? `<div class="fw-note">可升级至固件 1.5.56 · 连接后可用</div>` : ""}
+        <details class="dev-more">
+          <summary>详细信息</summary>
+          <div class="more-body">
+            <code>${d.webId}</code>
+            <span>固件 ${d.fw} · ${d.board}</span>
+            <span>电压 ${d.mv} · 屏幕 250 × 122 黑白红</span>
+          </div>
+        </details>
+        <div class="dev-actions">
+          ${d.connected
+            ? `<button type="button" class="disconnect" data-disc="${d.id}">断开</button>`
+            : `<button type="button" class="connect-btn" data-conn="${d.id}">连接</button>`}
+          <details class="dev-more" style="min-width:0">
+            <summary style="min-height:var(--touch-min);justify-content:center;border:1px solid var(--border-solid);border-radius:var(--radius-sm);padding:8px">更多</summary>
+            <div class="more-body">
+              <button type="button" data-inspect="${d.id}" style="min-height:44px;font-size:14px">单台设置</button>
+              <button type="button" data-remove="${d.id}" style="min-height:44px;font-size:14px;color:var(--danger)">取消登记</button>
+            </div>
+          </details>
+        </div>`;
+      fleet.append(card);
+    });
+    updateCounts();
+  }
+  function updateCounts() {
+    const n = selected.size;
+    $("#selection-count").textContent = `已选择 ${n} 台`;
+    $("#fleet-count").textContent = `${devices.length} 台已登记`;
+    const page = PAGE_NAMES[$('input[name="page"]:checked').value];
+    $("#publish-state").textContent = n ? `${page} · 已选 ${n} 台` : `${page} · 先在上方勾选屏幕`;
+    $("#apply-page").disabled = !n;
+    $("#read-status").disabled = !n;
+  }
+  $("#fleet").addEventListener("change", e => {
+    const id = e.target.dataset.sel;
+    if (!id) return;
+    e.target.checked ? selected.add(id) : selected.delete(id);
+    e.target.closest(".device-card").classList.toggle("selected", e.target.checked);
+    updateCounts();
+  });
+  $("#fleet").addEventListener("click", e => {
+    const conn = e.target.dataset.conn, disc = e.target.dataset.disc,
+      rm = e.target.dataset.remove, insp = e.target.dataset.inspect;
+    if (conn) {
+      const d = devices.find(x => x.id === conn);
+      e.target.disabled = true; e.target.textContent = "连接中…";
+      setTimeout(() => { d.connected = true; renderFleet(); toast(`已连接 ${d.name}，状态读取完成`); }, 1100);
+    } else if (disc) {
+      const d = devices.find(x => x.id === disc);
+      d.connected = false; d.lastSeen = "刚刚"; renderFleet(); toast(`已断开 ${d.name}`);
+    } else if (rm) {
+      const d = devices.find(x => x.id === rm);
+      askConfirm(`取消登记 ${d.name}？记录会保留，屏幕上的提醒需手动清除。`, () => {
+        devices.splice(devices.indexOf(d), 1); selected.delete(d.id); renderFleet(); toast(`已取消登记 ${d.name}`);
+      });
+    } else if (insp) {
+      toast("示例原型：真实控制台会打开该屏幕的单独设置");
+    }
+  });
+  $("#select-all").onclick = () => { devices.forEach(d => selected.add(d.id)); renderFleet(); };
+  $("#select-none").onclick = () => { selected.clear(); renderFleet(); };
+  $("#scan").onclick = e => {
+    e.target.disabled = true; e.target.textContent = "搜索中…";
+    setTimeout(() => { e.target.disabled = false; e.target.textContent = "搜索并连接屏幕"; toast("示例原型：真实控制台会打开蓝牙选择窗口"); }, 900);
+  };
+
+  /* ===== 页面选择 / 发送 ===== */
+  $$('input[name="page"]').forEach(r => r.addEventListener("change", updateCounts));
+  let lastSend = null;
+  $("#apply-page").onclick = () => {
+    const page = PAGE_NAMES[$('input[name="page"]:checked').value];
+    askConfirm(`将「${page}」发送到 ${selected.size} 块屏幕？发送期间屏幕保持唤醒。`, () => {
+      $("#publish-state").textContent = "正在发送…";
+      setTimeout(() => {
+        const now = new Date();
+        lastSend = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        jobs.unshift({ t: `12-11 ${lastSend}`, dev: [...selected].map(id => devices.find(d => d.id === id)?.name).filter(Boolean).join("、") || "—", op: `显示「${page}」`, st: "ok", stText: "已完成", prog: 100, res: "回执已生成" });
+        renderJobs(); updateCounts();
+        $("#publish-state").textContent = `最近发送 ${lastSend} · ${selected.size} 台`;
+        toast(`已发送到 ${selected.size} 块屏幕，可在「记录」查看回执`);
+      }, 1200);
+    });
+  };
+  $("#read-status").onclick = () => {
+    $("#publish-state").textContent = "正在读取状态…";
+    setTimeout(() => { updateCounts(); toast(`已读取 ${selected.size} 台屏幕状态`); }, 800);
+  };
+
+  /* ===== 标签页切换 ===== */
+  $$("nav button[data-tab]").forEach(btn => btn.addEventListener("click", () => {
+    $$("nav button[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b === btn)));
+    ["screens", "reminders", "content", "history"].forEach(t => { $("#tab-" + t).hidden = t !== btn.dataset.tab; });
+    const subs = { screens: "连接你的电子墨水屏，安排画面与提醒", reminders: "到点自动亮屏提醒，离线也能执行", content: "上传自己的图片，一键显示到屏幕", history: "每次发送的回执与进度" };
+    $("#page-sub").textContent = subs[btn.dataset.tab];
+    window.scrollTo(0, 0);
+  }));
+
+  /* ===== 提醒 ===== */
+  const REPEAT_TEXT = { once: "仅这一次", daily: "每天", weekday: "工作日" };
+  function renderRem() {
+    const list = $("#rem-list");
+    list.innerHTML = reminders.length ? "" : `<p class="hint">还没有任务提醒。上方表单添加第一条。</p>`;
+    reminders.forEach(r => {
+      const item = document.createElement("article");
+      item.className = "rem-item";
+      item.style.opacity = r.on ? "1" : ".55";
+      item.innerHTML = `
+        <div>
+          <span class="rem-when mono">${r.time}</span>
+          <strong>${r.title}</strong>
+          <span class="rem-body">${r.body || "—"}</span>
+          <div class="rem-tags">${r.tags.map(t => `<span class="tag${t.includes("红底") ? " red" : ""}">${t}</span>`).join("")}${r.on ? "" : `<span class="tag" style="color:var(--warning);border-color:rgba(138,98,0,.4)">已暂停</span>`}</div>
+        </div>
+        <div class="rem-side">
+          <span class="switch">
+            <input type="checkbox" data-rem-toggle="${r.id}" ${r.on ? "checked" : ""} aria-label="${r.on ? "暂停" : "启用"}提醒「${r.title}」">
+            <span class="track"></span><span class="thumb"></span>
+          </span>
+          <button type="button" class="icon-btn" data-rem-del="${r.id}" aria-label="删除提醒「${r.title}」">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0 1 13h8l1-13"/></svg>
+          </button>
+        </div>`;
+      list.append(item);
+    });
+    $("#reminder-count").textContent = `${reminders.filter(r => r.on).length} 项待办`;
+  }
+  $("#rem-list").addEventListener("change", e => {
+    const id = e.target.dataset.remToggle;
+    if (!id) return;
+    const r = reminders.find(x => x.id === id);
+    r.on = e.target.checked; renderRem();
+    toast(r.on ? `已启用「${r.title}」` : `已暂停「${r.title}」`);
+  });
+  $("#rem-list").addEventListener("click", e => {
+    const id = e.target.dataset.remDel;
+    if (!id) return;
+    const r = reminders.find(x => x.id === id);
+    askConfirm(`删除提醒「${r.title}」？已写入屏幕的记录会保留。`, () => {
+      reminders.splice(reminders.indexOf(r), 1); renderRem(); toast(`已删除「${r.title}」`);
+    });
+  });
+  $("#reminder-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const title = $("#reminder-title").value.trim(), due = $("#reminder-due").value;
+    if (!title || !due) { toast("请填写提醒标题和时间"); return; }
+    const dt = new Date(due);
+    const time = `${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")} ${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+    reminders.unshift({
+      id: "r" + Date.now(),
+      time: REPEAT_TEXT[$("#reminder-repeat").value] === "每天" ? `每天 ${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}` : time,
+      title, body: $("#reminder-body").value.trim(),
+      tags: [$("#reminder-mode").selectedOptions[0].textContent, "客厅"], on: true,
+    });
+    e.target.reset(); renderRem(); toast(`已添加提醒「${title}」，到点屏幕会自动亮起`);
+  });
+
+  /* ===== 图片上传 ===== */
+  let draftImage = null;
+  const zone = $("#upload-zone"), fileInput = $("#upload");
+  zone.addEventListener("click", () => fileInput.click());
+  zone.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
+  ["dragover", "dragenter"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add("dragover"); }));
+  ["dragleave", "drop"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove("dragover"); }));
+  zone.addEventListener("drop", e => { const f = e.dataTransfer?.files?.[0]; if (f) acceptImageFile(f); });
+  document.addEventListener("paste", e => {
+    if ($("#tab-content").hidden) return;
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+    if (item) { const f = item.getAsFile(); if (f) acceptImageFile(f); }
+  });
+  fileInput.addEventListener("change", () => { const f = fileInput.files[0]; fileInput.value = ""; if (f) acceptImageFile(f); });
+  function acceptImageFile(f) {
+    if (f.type && !f.type.startsWith("image/")) { toast("请选择 PNG、JPEG、WebP 或 BMP 图片"); return; }
+    if (f.size > 2_000_000) { toast("图片限 2MB"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        draftImage = img;
+        const cv = $("#draft-canvas"), ctx = cv.getContext("2d");
+        const scale = Math.max(cv.width / img.width, cv.height / img.height);
+        const dw = img.width * scale, dh = img.height * scale;
+        ctx.fillStyle = "#f4f2ec"; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
+        cv.hidden = false; $("#draft-empty").hidden = true;
+        const base = f.name.replace(/\.[^.]+$/, "").trim().slice(0, 80);
+        if (base) $("#template-name").value = base;
+        $("#draft-info").textContent = `${img.width}×${img.height} → 250×122 · 自动居中裁切`;
+        toast("图片已载入，点「保存并显示到屏幕」即可发送");
+      };
+      img.onerror = () => toast("读取图片失败");
+      img.src = reader.result;
+    };
+    reader.onerror = () => toast("读取图片失败");
+    reader.readAsDataURL(f);
+  }
+  function renderSaved() {
+    const grid = $("#saved-images");
+    grid.innerHTML = "";
+    savedImages.forEach(t => {
+      const cell = document.createElement("article");
+      cell.className = "image-choice";
+      cell.innerHTML = `
+        <span class="ink" aria-hidden="true" style="font-size:11px">
+          <span class="ink-top"><span>${t.name}</span><span>250×122</span></span>
+          <span class="ink-big ink-red" style="font-size:16px">图片</span>
+        </span>
+        <span class="ic-name">${t.name}</span>
+        <span class="tile-actions">
+          <button type="button" data-pub="${t.id}" aria-label="显示 ${t.name} 到屏幕">显示到屏幕</button>
+          <button type="button" data-edit="${t.id}" aria-label="编辑 ${t.name}">编辑</button>
+        </span>`;
+      grid.append(cell);
+    });
+  }
+  $("#saved-images").addEventListener("click", e => {
+    const pub = e.target.dataset.pub, edit = e.target.dataset.edit;
+    if (pub) {
+      const t = savedImages.find(x => x.id === pub);
+      $('input[name="page"][value="publish"]').checked = true;
+      $('nav button[data-tab="screens"]').click();
+      updateCounts();
+      toast(`已选中「${t.name}」，勾选屏幕后点「显示到屏幕」`);
+    } else if (edit) {
+      const t = savedImages.find(x => x.id === edit);
+      $('nav button[data-tab="content"]').click();
+      $("#template-name").value = t.name;
+      toast(`正在编辑「${t.name}」`);
+    }
+  });
+  $("#save-apply").onclick = () => {
+    if (!draftImage) { toast("先上传图片，或从「已保存图片」选择一张"); return; }
+    const name = $("#template-name").value.trim() || "我的图片";
+    if (!savedImages.some(t => t.name === name)) savedImages.unshift({ id: "i" + Date.now(), name });
+    renderSaved();
+    $('input[name="page"][value="publish"]').checked = true;
+    $('nav button[data-tab="screens"]').click();
+    updateCounts();
+    toast(`「${name}」已保存并选中，去勾选屏幕发送`);
+  };
+  $("#save-template").onclick = () => {
+    const name = $("#template-name").value.trim() || "我的图片";
+    if (!savedImages.some(t => t.name === name)) savedImages.unshift({ id: "i" + Date.now(), name });
+    renderSaved(); toast(`「${name}」已保存`);
+  };
+  $("#new-template").onclick = () => {
+    draftImage = null; $("#draft-canvas").hidden = true; $("#draft-empty").hidden = false;
+    $("#template-name").value = "我的图片"; $("#draft-info").textContent = "新建图片 · 未上传";
+    toast("已新建空白图片");
+  };
+
+  /* ===== 记录 ===== */
+  function renderJobs() {
+    $("#jobs").innerHTML = jobs.map(j => `
+      <tr>
+        <td><span class="job-time">${j.t}</span><span class="job-name mono" style="font-size:13px">${j.dev}</span></td>
+        <td>${j.op}</td>
+        <td><span class="status-chip ${j.st}">${j.stText}</span></td>
+        <td><span class="progress-track" role="img" aria-label="进度 ${j.prog}%"><span class="progress-fill" style="width:${j.prog}%"></span></span></td>
+        <td class="mono" style="font-size:12.5px">${j.res}</td>
+      </tr>`).join("");
+  }
+  $("#jobs-refresh").onclick = () => toast("记录已是最新");
+
+  /* ===== 初始化 ===== */
+  renderFleet(); renderRem(); renderSaved(); renderJobs();
+})();
+</script>
+</body>
+</html>

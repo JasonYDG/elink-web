@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="zh-CN" data-zcode-design>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ELINK 控制台 · 重设计原型 V1</title>
+<style>
+/* ===== 设计令牌：暖炭灰深色 + 陶橙 accent + 蜂巢母题 ===== */
+:root{
+  --bg:#1b1713;            /* 暖炭灰底，不是纯黑 */
+  --bg-deep:#161210;       /* 导航 / 底栏 */
+  --surface:#241e19;       /* 卡片 */
+  --raised:#2c251e;        /* 输入 / 悬浮 */
+  --border:rgba(255,255,255,.10);
+  --border-solid:#3a3128;
+  --fg-1:#f0e9de;          /* 暖白纸色 */
+  --fg-2:#b5a896;
+  --fg-3:#9c8f7d;
+  --accent:#e8834f;        /* 陶橙：文字 / 图形 / 激活态 */
+  --accent-fill:#e0763f;   /* 主按钮填充 */
+  --accent-ink:#20130a;    /* 填充上的深色文字 */
+  --accent-dim:rgba(232,131,79,.14);
+  --success:#8fbe7e;
+  --danger:#e4695a;
+  --warning:#e3b341;
+  --hex-stroke:#33291f;    /* 蜂巢图案线条（不透明暗色，重叠不加深） */
+  --paper:#f5f1e8;         /* 电子墨水屏示意底 */
+  --ink:#1c1a17;
+  --ink-red:#b5402e;
+  --font-sans:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --font-mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,monospace;
+  --touch-min:48px;
+  --touch-primary:52px;
+  --nav-h:62px;
+  --radius:12px;
+  --radius-sm:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg);color:var(--fg-1);
+  font:16px/1.6 var(--font-sans);
+  padding-bottom:calc(var(--nav-h) + 12px);
+  min-height:100vh;
+}
+button,input,select,textarea{font-family:inherit;font-size:16px;border-radius:var(--radius-sm);border:1px solid var(--border)}
+button{
+  background:var(--raised);color:var(--fg-1);cursor:pointer;
+  min-height:var(--touch-min);padding:12px 16px;font-weight:600;letter-spacing:.02em;
+  border:1px solid rgba(255,255,255,.16);
+  transition:background .15s,border-color .15s,transform .1s;
+}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.4;cursor:default;transform:none}
+button:disabled:hover{border-color:rgba(255,255,255,.16);color:var(--fg-1)}
+.primary{
+  background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink);
+  min-height:var(--touch-primary);font-size:17px;font-weight:700;padding:14px 18px;
+}
+.primary:hover{background:#eb8450;border-color:#eb8450;color:var(--accent-ink)}
+input,select,textarea{
+  background:var(--raised);color:var(--fg-1);width:100%;
+  min-height:var(--touch-min);padding:12px;border-color:rgba(255,255,255,.16);
+}
+input::placeholder,textarea::placeholder{color:var(--fg-3)}
+input[type=checkbox],input[type=radio]{width:24px;height:24px;min-height:0;padding:0;accent-color:var(--accent-fill);flex:none}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{
+  outline:3px solid var(--accent);outline-offset:2px;
+}
+label{display:grid;gap:8px;font-size:15px;color:var(--fg-2);margin-bottom:16px}
+label.check{display:flex;gap:10px;align-items:center;margin:0;min-height:var(--touch-min);font-size:16px;color:var(--fg-1)}
+.mono{font-family:var(--font-mono)}
+.kicker{
+  font-family:var(--font-mono);font-size:12px;font-weight:600;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--fg-3);
+}
+.hint{font-size:14px;color:var(--fg-2);margin:10px 0 0;line-height:1.6}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+[hidden]{display:none!important}
+
+/* ===== 布局：手机底部导航 / ≥701px 侧边栏 ===== */
+aside{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;
+  background:var(--bg-deep);border-top:1px solid var(--border);
+}
+.brand,.side-note{display:none}
+nav{display:grid;grid-template-columns:repeat(4,1fr);padding:0 16px}
+nav button{
+  background:transparent;border:0;border-radius:0;color:var(--fg-2);
+  font-size:15px;font-weight:600;min-height:var(--nav-h);padding:10px 4px 8px;
+  display:grid;gap:4px;justify-items:center;align-content:center;position:relative;
+}
+nav button:hover{color:var(--fg-1);background:rgba(255,255,255,.05)}
+nav button[aria-selected=true]{color:var(--accent)}
+nav button[aria-selected=true]::after{
+  content:"";position:absolute;top:0;left:22%;right:22%;height:3px;
+  background:var(--accent);border-radius:0 0 3px 3px;
+}
+nav .nav-ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
+main{padding:16px 18px 8px;max-width:1200px;margin:0 auto;min-width:0}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.brand-inline{display:flex;align-items:center;gap:12px}
+.brand-inline h1{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+.brand-inline .sub{font-size:13px;color:var(--fg-2);margin-top:2px}
+.hex-logo{width:40px;height:40px;flex:none}
+.header-chips{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chip{
+  font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;
+  color:var(--fg-2);background:var(--surface);border:1px solid var(--border);
+  border-radius:999px;padding:7px 12px;min-height:0;
+}
+.chip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--success);margin-right:6px;vertical-align:1px}
+
+@media(min-width:701px){
+  body{padding-bottom:0;padding-left:236px}
+  aside{
+    top:0;bottom:0;right:auto;width:236px;border-top:0;border-right:1px solid var(--border);
+    display:flex;flex-direction:column;
+  }
+  .brand{display:block;padding:22px 20px 6px}
+  .brand .brand-inline h1{font-size:20px}
+  nav{display:flex;flex-direction:column;gap:2px;padding:14px 16px}
+  nav button{
+    grid-template-columns:22px 1fr;justify-items:start;align-items:center;gap:10px;
+    min-height:48px;padding:10px 12px;text-align:left;border-radius:var(--radius-sm);
+  }
+  nav button[aria-selected=true]{background:var(--accent-dim)}
+  nav button[aria-selected=true]::after{top:18%;bottom:18%;left:0;right:auto;width:3px;height:auto;border-radius:0 3px 3px 0}
+  .side-note{display:block;margin-top:auto;padding:18px 20px;font-size:12px;color:var(--fg-3);line-height:1.7;font-family:var(--font-mono);letter-spacing:.04em}
+  main{padding:24px 28px}
+}
+
+/* ===== 面板 / 卡片 ===== */
+article.panel{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px;margin-bottom:16px;min-width:0;position:relative;overflow:hidden;
+}
+.section-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.section-title h2{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.section-title .count{font-family:var(--font-mono);font-size:13px;color:var(--fg-3);letter-spacing:.04em}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.split{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:901px){.split{grid-template-columns:1fr 1fr}}
+.hex-field{position:absolute;inset:0;pointer-events:none;opacity:.9;z-index:0}
+.panel>*:not(.hex-field){position:relative;z-index:1}
+
+/* ===== 设备卡 ===== */
+.fleet{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:701px){.fleet{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}}
+.device-card{
+  display:grid;gap:10px;padding:16px;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--raised);min-width:0;position:relative;overflow:hidden;
+  transition:border-color .15s,box-shadow .15s;
+}
+.device-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent-dim),0 8px 24px rgba(0,0,0,.35)}
+.device-card.connected{border-left:3px solid var(--success)}
+.device-card .row1{display:flex;align-items:center;gap:12px}
+.device-card .row1 label{display:flex;align-items:center;gap:12px;margin:0;cursor:pointer;flex:1;min-width:0}
+.device-card .row1 strong{font-size:17px;color:var(--fg-1);overflow-wrap:anywhere;letter-spacing:.01em}
+.batt-hex{flex:none;display:flex;align-items:center;gap:6px}
+.batt-hex svg{width:26px;height:29px}
+.batt-hex .pct{font-family:var(--font-mono);font-size:13px;color:var(--fg-2);letter-spacing:.02em}
+.dev-status{font-family:var(--font-mono);font-size:13px;color:var(--fg-2);letter-spacing:.03em;line-height:1.6}
+.dev-status .on{color:var(--success)}
+.dev-status .off{color:var(--fg-3)}
+details.dev-more{min-width:0}
+details.dev-more>summary{
+  list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px;
+  font-size:14px;color:var(--fg-2);
+}
+details.dev-more>summary::-webkit-details-marker{display:none}
+details.dev-more>summary::after{content:"▾";margin-left:auto;font-size:12px}
+details.dev-more[open]>summary::after{content:"▴"}
+details.dev-more .more-body{display:grid;gap:6px;padding:8px 0 2px;font-size:13px;color:var(--fg-2)}
+details.dev-more code{font-family:var(--font-mono);font-size:12px;color:var(--fg-3);overflow-wrap:anywhere}
+.dev-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dev-actions button{min-height:var(--touch-min);font-size:15px}
+.dev-actions .connect-btn{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink);font-weight:700}
+.dev-actions .connect-btn:hover{background:#eb8450;color:var(--accent-ink)}
+.dev-actions .disconnect{background:transparent;border-color:rgba(255,255,255,.16);color:var(--fg-1)}
+.fw-note{
+  font-size:13px;color:var(--warning);background:rgba(227,179,65,.1);
+  border:1px solid rgba(227,179,65,.3);border-radius:var(--radius-sm);padding:8px 10px;
+}
+
+/* ===== 页面选择卡 ===== */
+.page-choices{display:grid;grid-template-columns:1fr;gap:10px;border:0}
+@media(min-width:560px){.page-choices{grid-template-columns:1fr 1fr}}
+@media(min-width:901px){.page-choices{grid-template-columns:repeat(3,1fr)}}
+.page-choice{
+  display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--raised);cursor:pointer;transition:border-color .15s;
+}
+.page-choice:hover{border-color:rgba(255,255,255,.28)}
+.page-choice:has(input:checked){border-color:var(--accent);background:linear-gradient(180deg,var(--accent-dim),transparent 60%),var(--raised)}
+.page-choice .pc-head{display:flex;align-items:center;gap:10px}
+.page-choice strong{font-size:15px;color:var(--fg-1)}
+.page-choice .pc-sub{font-size:12.5px;color:var(--fg-2);font-family:var(--font-mono);letter-spacing:.02em}
+/* 电子墨水屏示意（白底点阵） */
+.ink{
+  background:var(--paper);border:1px solid var(--border-solid);border-radius:4px;
+  aspect-ratio:250/122;display:flex;flex-direction:column;justify-content:space-between;
+  padding:8px 10px;font-family:var(--font-mono);color:var(--ink);overflow:hidden;
+}
+.ink .ink-top{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.04em}
+.ink .ink-big{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.ink .ink-red{color:var(--ink-red)}
+.ink .ink-row{display:flex;justify-content:space-between;font-size:12px}
+.ink .ink-bars{display:flex;gap:2px;align-items:flex-end;height:14px}
+.ink .ink-bars i{width:5px;background:var(--ink);border-radius:1px}
+
+/* ===== 底部操作条（我的屏幕） ===== */
+.publish-bar{
+  position:sticky;bottom:var(--nav-h);z-index:40;
+  background:var(--bg-deep);border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px;margin:16px 0;display:grid;gap:10px;
+  box-shadow:0 -8px 24px rgba(0,0,0,.35);
+}
+.publish-bar .pb-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.publish-bar .pb-state{font-family:var(--font-mono);font-size:12.5px;color:var(--fg-2);letter-spacing:.03em;flex:1;min-width:140px}
+.publish-bar .primary{flex:1;min-width:200px}
+@media(min-width:701px){.publish-bar{bottom:12px}}
+
+/* ===== 提醒 ===== */
+.rem-list{display:grid;gap:10px}
+.rem-item{
+  display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;
+  background:var(--raised);border:1px solid var(--border);border-radius:var(--radius);padding:14px;
+}
+.rem-item .rem-when{font-family:var(--font-mono);font-size:13px;color:var(--accent);letter-spacing:.04em}
+.rem-item strong{font-size:16px;display:block;margin:2px 0}
+.rem-item .rem-body{font-size:13.5px;color:var(--fg-2)}
+.rem-item .rem-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--fg-2);
+  border:1px solid var(--border);border-radius:999px;padding:3px 9px;
+}
+.tag.red{color:var(--danger);border-color:rgba(228,105,90,.4)}
+.rem-side{display:grid;gap:8px;justify-items:end}
+.icon-btn{
+  width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;
+  background:transparent;border:1px solid var(--border);color:var(--fg-2);
+}
+.icon-btn:hover{color:var(--danger);border-color:var(--danger)}
+.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7}
+.switch{position:relative;width:52px;height:30px;flex:none}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.switch .track{
+  position:absolute;inset:0;background:var(--border-solid);border-radius:999px;transition:background .15s;
+  border:1px solid var(--border);
+}
+.switch .thumb{
+  position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+  background:var(--fg-2);transition:transform .15s,background .15s;
+}
+.switch input:checked~.track{background:var(--accent-dim);border-color:var(--accent)}
+.switch input:checked~.thumb{transform:translateX(22px);background:var(--accent)}
+.switch input:focus-visible~.track{outline:3px solid var(--accent);outline-offset:2px}
+
+/* ===== 图片 ===== */
+#upload-zone{
+  border:2px dashed rgba(255,255,255,.22);border-radius:var(--radius);
+  background:var(--raised);padding:22px 16px;display:grid;gap:10px;justify-items:center;
+  text-align:center;cursor:pointer;color:var(--fg-2);font-size:15px;min-height:120px;
+  align-content:center;transition:border-color .15s,background .15s;
+}
+#upload-zone:hover,#upload-zone.dragover{border-color:var(--accent);background:var(--accent-dim);color:var(--fg-1)}
+#upload-zone svg{width:30px;height:30px;stroke:var(--accent);fill:none;stroke-width:1.6}
+.image-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(min-width:560px){.image-grid{grid-template-columns:repeat(3,1fr)}}
+.image-choice{
+  display:grid;gap:8px;background:var(--raised);border:1px solid var(--border);
+  border-radius:var(--radius);padding:10px;
+}
+.image-choice .ic-name{font-size:13.5px;color:var(--fg-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.image-choice .tile-actions{display:grid;gap:6px}
+.image-choice .tile-actions button{min-height:40px;font-size:13.5px;padding:6px 8px}
+.image-choice .tile-actions button:first-child{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink);font-weight:700}
+.image-choice .tile-actions button:first-child:hover{background:#eb8450;color:var(--accent-ink)}
+details.advanced{margin:12px 0}
+details.advanced>summary{
+  list-style:none;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;
+  padding:10px 14px;background:var(--raised);border:1px solid var(--border);
+  border-radius:var(--radius-sm);font-size:15px;font-weight:600;color:var(--fg-1);
+}
+details.advanced>summary::-webkit-details-marker{display:none}
+details.advanced>summary::after{content:"▾";margin-left:auto;color:var(--fg-3);font-size:13px}
+details.advanced[open]>summary::after{transform:rotate(180deg)}
+
+/* ===== 记录 ===== */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+th{
+  text-align:left;font-family:var(--font-mono);font-size:11px;font-weight:600;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--fg-3);
+  padding:10px 12px;border-bottom:1px solid var(--border);background:var(--bg-deep);
+}
+td{padding:12px;border-bottom:1px solid var(--border);color:var(--fg-2);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td .job-time{font-family:var(--font-mono);font-size:12.5px;color:var(--fg-3);letter-spacing:.03em;display:block}
+td .job-name{color:var(--fg-1)}
+.status-chip{
+  display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);
+  font-size:12px;letter-spacing:.04em;border-radius:999px;padding:3px 10px;
+}
+.status-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.status-chip.ok{color:var(--success);background:rgba(143,190,126,.12)}
+.status-chip.warn{color:var(--warning);background:rgba(227,179,65,.12)}
+.status-chip.bad{color:var(--danger);background:rgba(228,105,90,.12)}
+.progress-track{width:110px;height:6px;border-radius:3px;background:var(--border-solid);overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);border-radius:3px}
+
+/* ===== 对话框 / 提示条 ===== */
+dialog{
+  background:var(--surface);color:var(--fg-1);border:1px solid rgba(255,255,255,.18);
+  border-radius:16px;padding:22px;max-width:min(420px,calc(100vw - 32px));
+  box-shadow:0 24px 64px rgba(0,0,0,.55);
+}
+dialog::backdrop{background:rgba(10,8,6,.72)}
+dialog h2{font-size:18px;margin-bottom:10px}
+dialog p{font-size:15px;color:var(--fg-2);line-height:1.6}
+dialog .actions{margin-top:18px;display:flex;gap:10px;justify-content:flex-end}
+#toast{
+  position:fixed;top:14px;left:50%;transform:translate(-50%,-160%);z-index:90;
+  background:var(--surface);border:1px solid var(--accent);color:var(--fg-1);
+  border-radius:var(--radius);padding:12px 18px;font-size:15px;max-width:calc(100vw - 28px);
+  box-shadow:0 12px 32px rgba(0,0,0,.5);transition:transform .25s cubic-bezier(.25,.1,.25,1);
+  display:flex;gap:10px;align-items:center;
+}
+#toast.show{transform:translate(-50%,0)}
+#toast .t-ico{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2;flex:none}
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <div class="brand-inline">
+      <svg class="hex-logo" viewBox="0 0 40 44" aria-hidden="true"><path d="M20 1.5 38.5 12.25v21.5L20 44.5 1.5 33.75v-21.5Z" fill="none" stroke="#e8834f" stroke-width="2"/><path d="M11 17h18M11 22h18M11 27h11" stroke="#f0e9de" stroke-width="2" stroke-linecap="round"/></svg>
+      <div><h1>ELINK</h1><div class="sub">屏幕管理 · 重设计原型</div></div>
+    </div>
+  </div>
+  <nav aria-label="主导航">
+    <button type="button" data-tab="screens" aria-selected="true">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      我的屏幕
+    </button>
+    <button type="button" data-tab="reminders" aria-selected="false">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 7h16c0-1-2-2-2-7M10 20a2 2 0 0 0 4 0"/></svg>
+      提醒
+    </button>
+    <button type="button" data-tab="content" aria-selected="false">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>
+      图片
+    </button>
+    <button type="button" data-tab="history" aria-selected="false">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+      记录
+    </button>
+  </nav>
+  <div class="side-note">2.13 寸 · 黑白红<br>250 × 122<br>WEB 1.3.0 · 原型 V1</div>
+</aside>
+
+<main>
+  <header class="top" data-od-id="header">
+    <div class="brand-inline">
+      <svg class="hex-logo" viewBox="0 0 40 44" aria-hidden="true"><path d="M20 1.5 38.5 12.25v21.5L20 44.5 1.5 33.75v-21.5Z" fill="none" stroke="#e8834f" stroke-width="2"/><path d="M11 17h18M11 22h18M11 27h11" stroke="#f0e9de" stroke-width="2" stroke-linecap="round"/></svg>
+      <div>
+        <h1>ELINK 屏幕管理</h1>
+        <div class="sub" id="page-sub">连接你的电子墨水屏，安排画面与提醒</div>
+      </div>
+    </div>
+    <div class="header-chips">
+      <span class="chip"><span class="dot"></span>浏览器本地运行</span>
+      <span class="chip">ZH · 原型演示数据</span>
+    </div>
+  </header>
+
+  <!-- ═══════════ 我的屏幕 ═══════════ -->
+  <section id="tab-screens" aria-labelledby="h-screens">
+    <article class="panel" data-od-id="fleet-panel">
+      <svg class="hex-field" aria-hidden="true" preserveAspectRatio="xMidYMid slice"></svg>
+      <div class="section-title">
+        <div>
+          <div class="kicker">MY SCREENS</div>
+          <h2 id="h-screens">我的屏幕 <span class="count" id="fleet-count">2 台已登记</span></h2>
+        </div>
+        <div class="actions">
+          <button type="button" id="scan" class="primary">搜索并连接屏幕</button>
+          <button type="button" id="select-all">全选</button>
+          <button type="button" id="select-none">取消选择</button>
+        </div>
+      </div>
+      <p class="hint">在蓝牙窗口选中屏幕后，网页会连接并读取状态。长设备号收进「详细信息」，卡片只留常用信息。</p>
+      <div id="fleet" class="fleet" aria-label="选择要管理的屏幕"></div>
+    </article>
+
+    <article class="panel" data-od-id="page-panel">
+      <div class="section-title">
+        <div>
+          <div class="kicker">PICK A PAGE</div>
+          <h2>选择显示页面</h2>
+        </div>
+        <span class="count" id="selection-count">已选择 2 台</span>
+      </div>
+      <fieldset class="page-choices">
+        <legend class="sr-only">显示页面</legend>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="default" checked><strong>默认界面</strong></span>
+          <span class="pc-sub">ELINK · 版本 · MAC · 电量</span>
+          <span class="ink" aria-hidden="true">
+            <span class="ink-top"><span>ELINK V1.5.56</span><span>▮ 95%</span></span>
+            <span class="ink-big">ELINK</span>
+            <span class="ink-row"><span>BWR 8AB234</span><span class="ink-red">250×122</span></span>
+          </span>
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="resume"><strong>时钟界面</strong></span>
+          <span class="pc-sub">AM / PM · 农历 · 节气</span>
+          <span class="ink" aria-hidden="true">
+            <span class="ink-top"><span>12-11 星期五</span><span>❄ 冬</span></span>
+            <span class="ink-big">20:41</span>
+            <span class="ink-row"><span>农历冬月初二</span><span class="ink-red">冬至 11 天后</span></span>
+          </span>
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="calendar"><strong>日历界面</strong></span>
+          <span class="pc-sub">月历 · 大字日历 · 图片日历</span>
+          <span class="ink" aria-hidden="true">
+            <span class="ink-top"><span>12月 第50周</span><span class="ink-red">2026</span></span>
+            <span class="ink-big">11</span>
+            <span class="ink-row"><span>星期五 · 冬月初二</span><span>宜出行</span></span>
+          </span>
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="reminder"><strong>任务提醒</strong></span>
+          <span class="pc-sub">今日汇总 · 离线重复提醒</span>
+          <span class="ink" aria-hidden="true">
+            <span class="ink-top"><span>今日 2 项</span><span>▮ 95%</span></span>
+            <span class="ink-big ink-red">21:30 晚间用药</span>
+            <span class="ink-row"><span>08:00 降压药 ✓</span><span class="ink-red">红底白字</span></span>
+          </span>
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="publish"><strong>图片</strong></span>
+          <span class="pc-sub">自己的图片 · 一键上屏</span>
+          <span class="ink" aria-hidden="true">
+            <span class="ink-top"><span>你的画面</span><span>日出湖景</span></span>
+            <span class="ink-big ink-red">图片</span>
+            <span class="ink-row"><span>黑白红 · 250×122</span><span>一键上屏</span></span>
+          </span>
+        </label>
+        <label class="page-choice">
+          <span class="pc-head"><input type="radio" name="page" value="api"><strong>API</strong></span>
+          <span class="pc-sub">显示接口推送的文字</span>
+          <span class="ink" aria-hidden="true">
+            <span class="ink-top"><span>API PUSH</span><span>JSON</span></span>
+            <span class="ink-big">文字…</span>
+            <span class="ink-row"><span>同步工具 v1.0.1</span><span class="ink-red">自动同步</span></span>
+          </span>
+        </label>
+      </fieldset>
+    </article>
+
+    <div class="publish-bar" data-od-id="publish-bar" role="region" aria-label="发送操作">
+      <div class="pb-row">
+        <span class="pb-state" id="publish-state" role="status" aria-live="polite">默认界面 · 已选 2 台</span>
+        <button type="button" id="read-status">读取所选屏幕状态</button>
+        <button type="button" id="apply-page" class="primary">显示到屏幕</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 提醒 ═══════════ -->
+  <section id="tab-reminders" hidden aria-labelledby="h-reminders">
+    <div class="split">
+      <article class="panel" data-od-id="reminder-form">
+        <div class="section-title">
+          <div>
+            <div class="kicker">NEW REMINDER</div>
+            <h2 id="h-reminders">添加任务提醒</h2>
+          </div>
+          <span class="count">屏幕独立执行</span>
+        </div>
+        <form id="reminder-form">
+          <label>提醒标题
+            <input id="reminder-title" maxlength="80" required placeholder="例如：晚间用药">
+          </label>
+          <label>提醒内容
+            <textarea id="reminder-body" rows="2" maxlength="240" placeholder="例如：饭后服药，记得喝水"></textarea>
+          </label>
+          <label>提醒时间
+            <input id="reminder-due" type="datetime-local" required>
+          </label>
+          <label>重复
+            <select id="reminder-repeat">
+              <option value="once">仅这一次</option>
+              <option value="daily">每天</option>
+              <option value="weekday">工作日 · 周一至周五</option>
+            </select>
+          </label>
+          <details class="advanced">
+            <summary>高级选项</summary>
+            <label>提醒方式
+              <select id="reminder-mode">
+                <option value="red-white">红底白字（推荐）</option>
+                <option value="red-white-led">红底白字 + LED</option>
+                <option value="legacy">旧版大红字</option>
+              </select>
+            </label>
+            <label>提醒画面持续时间
+              <select>
+                <option>5 分钟（默认）</option>
+                <option>15 分钟</option>
+                <option>保留到下次提醒</option>
+              </select>
+            </label>
+          </details>
+          <fieldset style="border:0">
+            <legend style="font-size:15px;color:var(--fg-2);margin-bottom:8px">提醒屏幕（可多选）</legend>
+            <label class="check"><input type="checkbox" checked> 客厅 · ELINK-BWR-8AB234</label>
+            <label class="check"><input type="checkbox"> 卧室 · ELINK-BWR-77E0B4</label>
+          </fieldset>
+          <div class="actions" style="margin-top:14px">
+            <button type="submit" class="primary">添加提醒</button>
+            <button type="reset">清空</button>
+          </div>
+        </form>
+      </article>
+      <article class="panel" data-od-id="reminder-preview">
+        <div class="section-title">
+          <div>
+            <div class="kicker">PREVIEW</div>
+            <h2>提醒画面预览</h2>
+          </div>
+        </div>
+        <div class="ink" style="aspect-ratio:250/122" aria-label="提醒画面点阵预览示意">
+          <span class="ink-top"><span>12-11 星期五 · 今日 2 项</span><span>▮ 95%</span></span>
+          <span class="ink-big ink-red" style="font-size:26px">21:30 晚间用药</span>
+          <span class="ink-row"><span>饭后服药，记得喝水</span><span class="ink-red">LED 15 分钟</span></span>
+        </div>
+        <p class="hint">250 × 122 · 点阵预览。设备离线触发时更新日期和电量；到点显示提醒，持续时间结束后返回今日汇总。</p>
+      </article>
+    </div>
+    <article class="panel" data-od-id="reminder-list">
+      <div class="section-title">
+        <div>
+          <div class="kicker">SCHEDULE</div>
+          <h2>我的日程</h2>
+        </div>
+        <span class="count" id="reminder-count">2 项待办</span>
+      </div>
+      <div id="rem-list" class="rem-list"></div>
+    </article>
+  </section>
+
+  <!-- ═══════════ 图片 ═══════════ -->
+  <section id="tab-content" hidden aria-labelledby="h-content">
+    <div class="split">
+      <article class="panel" data-od-id="upload-panel">
+        <div class="section-title">
+          <div>
+            <div class="kicker">UPLOAD</div>
+            <h2 id="h-content">上传图片</h2>
+          </div>
+          <span class="count">250 × 122 · 黑白红</span>
+        </div>
+        <div id="upload-zone" tabindex="0" role="button" aria-label="点按、拖入或粘贴图片，限 2MB">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 5 5m-5-5L7 9M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <span>点按、拖入或粘贴图片（限 2MB）</span>
+          <input type="file" id="upload" accept="image/png,image/jpeg,image/webp,image/bmp" class="sr-only" tabindex="-1" aria-hidden="true">
+        </div>
+        <label style="margin-top:14px">图片名称
+          <input id="template-name" maxlength="80" value="我的图片">
+        </label>
+        <details class="advanced">
+          <summary>调整位置（可选）</summary>
+          <p class="hint">上传后自动居中裁切并预览；需要微调时在这里拖动、缩放或旋转。原图和裁切位置随模板保存。</p>
+        </details>
+        <div class="actions">
+          <button type="button" id="save-apply" class="primary">保存并显示到屏幕</button>
+          <button type="button" id="save-template">保存图片</button>
+          <button type="button" id="new-template">新建图片</button>
+        </div>
+        <p class="hint">点「保存并显示到屏幕」后自动选中图片并跳到我的屏幕，勾选屏幕确认即可发送。</p>
+      </article>
+      <article class="panel" data-od-id="preview-panel">
+        <div class="section-title">
+          <div>
+            <div class="kicker">PREVIEW</div>
+            <h2>图片预览</h2>
+          </div>
+        </div>
+        <div class="ink" id="draft-shell" style="aspect-ratio:250/122;align-items:center;justify-content:center;text-align:center" aria-label="图片像素预览">
+          <span id="draft-empty" style="font-size:13px;color:var(--fg-3)">上传图片后自动预览</span>
+          <canvas id="draft-canvas" width="250" height="122" hidden style="max-width:100%;image-rendering:pixelated" aria-label="裁切后的画面预览"></canvas>
+        </div>
+        <p class="hint mono" id="draft-info">新建图片 · 未上传</p>
+        <div class="section-title" style="margin-top:18px">
+          <div class="kicker">SAVED · 当前浏览器</div>
+          <h2 style="font-size:16px">已保存图片</h2>
+        </div>
+        <div id="saved-images" class="image-grid"></div>
+        <p class="hint">编辑保存更新同一张图片；新建才增加一项。图片保存在此浏览器；迁移设备前请导出备份。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ═══════════ 记录 ═══════════ -->
+  <section id="tab-history" hidden aria-labelledby="h-history">
+    <article class="panel" data-od-id="history-panel">
+      <div class="section-title">
+        <div>
+          <div class="kicker">JOB LOG</div>
+          <h2 id="h-history">任务记录</h2>
+        </div>
+        <div class="actions">
+          <label class="check"><input id="jobs-live" type="checkbox" checked> 实时更新</label>
+          <button type="button" id="jobs-refresh">刷新记录</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">时间 / 设备</th><th scope="col">操作</th><th scope="col">状态</th><th scope="col">进度</th><th scope="col">结果</th></tr>
+          </thead>
+          <tbody id="jobs"></tbody>
+        </table>
+      </div>
+      <p class="hint">更新进度时保留展开的回执。取消「实时更新」可停留阅读，设备任务仍继续执行。</p>
+    </article>
+  </section>
+</main>
+
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">确认发送</h2>
+  <p id="confirm-text"></p>
+  <div class="actions">
+    <button type="button" id="confirm-cancel">取消</button>
+    <button type="button" id="confirm-ok" class="primary">确认发送</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite">
+  <svg class="t-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg>
+  <span id="toast-text"></span>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const PAGE_NAMES = { default: "默认界面", resume: "时钟界面", calendar: "日历界面", reminder: "任务提醒", publish: "图片", api: "API" };
+
+  /* ===== 演示数据（原型示意，非真实设备记录） ===== */
+  const devices = [
+    { id: "d1", name: "ELINK-BWR-8AB234", webId: "web-4523c192e55961ff138fb24e47c399d9", connected: true, battery: 95, fw: "V1.5.56", board: "OM6626 · ZKC21V", mv: "3.98V", upgradable: false },
+    { id: "d2", name: "ELINK-BWR-77E0B4", webId: "web-9f02ab77c4de41a2b8e5630c1d74f9a3", connected: false, battery: 62, fw: "V1.5.53", board: "DA14585 · ZKC21S", mv: "3.81V", upgradable: true, lastSeen: "昨天 21:02" },
+  ];
+  let reminders = [
+    { id: "r1", time: "每天 08:00", title: "降压药", body: "饭后服药，记得喝水", tags: ["红底白字 + LED", "客厅"], on: true },
+    { id: "r2", time: "12-11 21:30", title: "晚间用药", body: "饭后服药，记得喝水", tags: ["红底白字", "客厅 · 卧室"], on: true },
+  ];
+  let jobs = [
+    { t: "12-11 20:32", dev: "ELINK-BWR-8AB234", op: "显示图片「日出湖景」", st: "ok", stText: "已完成", prog: 100, res: "回执 A1·B2" },
+    { t: "12-11 19:05", dev: "ELINK-BWR-77E0B4", op: "写入提醒「晚间用药」", st: "ok", stText: "已完成", prog: 100, res: "—" },
+    { t: "12-11 18:40", dev: "ELINK-BWR-77E0B4", op: "同步时间", st: "warn", stText: "部分成功", prog: 60, res: "蓝牙中断，已重试" },
+  ];
+  let savedImages = [
+    { id: "i1", name: "日出湖景" },
+    { id: "i2", name: "全家福" },
+    { id: "i3", name: "冬季日历" },
+  ];
+  const selected = new Set(["d1", "d2"]);
+
+  /* ===== 蜂巢图案生成（六边形点阵，暗色描边） ===== */
+  function hexPoints(cx, cy, R) {
+    const w = R * Math.sqrt(3) / 2;
+    return [[cx, cy - R], [cx + w, cy - R / 2], [cx + w, cy + R / 2], [cx, cy + R], [cx - w, cy + R / 2], [cx - w, cy - R / 2]]
+      .map(p => p.map(n => +n.toFixed(1)).join(",")).join(" ");
+  }
+  function drawHexFields() {
+    $$(".hex-field").forEach(svg => {
+      const R = 16, W = R * Math.sqrt(3), vw = 520, vh = 260;
+      svg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
+      let out = "";
+      for (let j = 0; j * R * 1.5 < vh + R; j++) {
+        const cy = 6 + j * R * 1.5;
+        const off = (j % 2) ? 0 : W / 2;
+        for (let x = off - W; x < vw + W; x += W) out += `<polygon points="${hexPoints(x, cy, R)}"/>`;
+      }
+      svg.innerHTML = `<g fill="none" stroke="#33291f" stroke-width="1.4">${out}</g>`;
+    });
+  }
+
+  /* ===== 提示条 ===== */
+  let toastTimer = null;
+  function toast(text) {
+    $("#toast-text").textContent = text;
+    const t = $("#toast");
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
+  }
+
+  /* ===== 确认对话框 ===== */
+  const dialog = $("#confirm-dialog");
+  let confirmCb = null;
+  function askConfirm(text, cb) {
+    $("#confirm-text").textContent = text;
+    confirmCb = cb;
+    dialog.showModal();
+  }
+  $("#confirm-cancel").onclick = () => { confirmCb = null; dialog.close(); };
+  $("#confirm-ok").onclick = () => { const cb = confirmCb; confirmCb = null; dialog.close(); if (cb) cb(); };
+
+  /* ===== 我的屏幕 ===== */
+  function battHex(pct, connected) {
+    const color = connected ? "#8fbe7e" : "#8a7e6e";
+    return `<span class="batt-hex" title="电量约 ${pct}%">
+      <svg viewBox="0 0 26 29" aria-hidden="true">
+        <polygon points="13,1.5 24.5,8.25 24.5,21.75 13,28.5 1.5,21.75 1.5,8.25" fill="none" stroke="${color}" stroke-width="1.6"/>
+        <polygon points="13,${1.5 + (27 * (1 - pct / 100)) * .5 + 1} 24.5,${8.25 + (27 * (1 - pct / 100)) * .5} 24.5,${21.75 - (27 * (1 - pct / 100)) * .25} 13,${28.5 - (27 * (1 - pct / 100)) * .25} 1.5,${21.75 - (27 * (1 - pct / 100)) * .25} 1.5,${8.25 + (27 * (1 - pct / 100)) * .5}" fill="${color}" opacity=".35"/>
+      </svg>
+      <span class="pct">${pct}%</span></span>`;
+  }
+  function renderFleet() {
+    const fleet = $("#fleet");
+    fleet.innerHTML = "";
+    if (!devices.length) {
+      fleet.innerHTML = `<p class="hint">还没有登记的屏幕。点「搜索并连接屏幕」开始。</p>`;
+    }
+    devices.forEach(d => {
+      const card = document.createElement("article");
+      card.className = "device-card" + (selected.has(d.id) ? " selected" : "") + (d.connected ? " connected" : "");
+      card.innerHTML = `
+        <div class="row1">
+          <label><input type="checkbox" data-sel="${d.id}" ${selected.has(d.id) ? "checked" : ""} aria-label="选择 ${d.name}">
+            <strong>${d.name}</strong></label>
+          ${battHex(d.battery, d.connected)}
+        </div>
+        <div class="dev-status">${d.connected
+          ? `<span class="on">已连接</span> · 默认界面 · ${d.fw}`
+          : `<span class="off">未连接</span> · 上次 ${d.lastSeen || "—"}`}</div>
+        ${d.upgradable ? `<div class="fw-note">可升级至固件 1.5.56 · 连接后可用</div>` : ""}
+        <details class="dev-more">
+          <summary>详细信息</summary>
+          <div class="more-body">
+            <code>${d.webId}</code>
+            <span>固件 ${d.fw} · ${d.board}</span>
+            <span>电压 ${d.mv} · 屏幕 250 × 122 黑白红</span>
+          </div>
+        </details>
+        <div class="dev-actions">
+          ${d.connected
+            ? `<button type="button" class="disconnect" data-disc="${d.id}">断开</button>`
+            : `<button type="button" class="connect-btn" data-conn="${d.id}">连接</button>`}
+          <details class="dev-more" style="min-width:0">
+            <summary style="min-height:var(--touch-min);justify-content:center;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px">更多</summary>
+            <div class="more-body">
+              <button type="button" data-inspect="${d.id}" style="min-height:44px;font-size:14px">单台设置</button>
+              <button type="button" data-remove="${d.id}" style="min-height:44px;font-size:14px;color:var(--danger)">取消登记</button>
+            </div>
+          </details>
+        </div>`;
+      fleet.append(card);
+    });
+    updateCounts();
+  }
+  function updateCounts() {
+    const n = selected.size;
+    $("#selection-count").textContent = `已选择 ${n} 台`;
+    $("#fleet-count").textContent = `${devices.length} 台已登记`;
+    const page = PAGE_NAMES[$('input[name="page"]:checked').value];
+    $("#publish-state").textContent = n ? `${page} · 已选 ${n} 台` : `${page} · 先在上方勾选屏幕`;
+    $("#apply-page").disabled = !n;
+    $("#read-status").disabled = !n;
+  }
+  $("#fleet").addEventListener("change", e => {
+    const id = e.target.dataset.sel;
+    if (!id) return;
+    e.target.checked ? selected.add(id) : selected.delete(id);
+    e.target.closest(".device-card").classList.toggle("selected", e.target.checked);
+    updateCounts();
+  });
+  $("#fleet").addEventListener("click", e => {
+    const conn = e.target.dataset.conn, disc = e.target.dataset.disc,
+      rm = e.target.dataset.remove, insp = e.target.dataset.inspect;
+    if (conn) {
+      const d = devices.find(x => x.id === conn);
+      e.target.disabled = true; e.target.textContent = "连接中…";
+      setTimeout(() => { d.connected = true; renderFleet(); toast(`已连接 ${d.name}，状态读取完成`); }, 1100);
+    } else if (disc) {
+      const d = devices.find(x => x.id === disc);
+      d.connected = false; d.lastSeen = "刚刚"; renderFleet(); toast(`已断开 ${d.name}`);
+    } else if (rm) {
+      const d = devices.find(x => x.id === rm);
+      askConfirm(`取消登记 ${d.name}？记录会保留，屏幕上的提醒需手动清除。`, () => {
+        devices.splice(devices.indexOf(d), 1); selected.delete(d.id); renderFleet(); toast(`已取消登记 ${d.name}`);
+      });
+    } else if (insp) {
+      toast("示例原型：真实控制台会打开该屏幕的单独设置");
+    }
+  });
+  $("#select-all").onclick = () => { devices.forEach(d => selected.add(d.id)); renderFleet(); };
+  $("#select-none").onclick = () => { selected.clear(); renderFleet(); };
+  $("#scan").onclick = e => {
+    e.target.disabled = true; e.target.textContent = "搜索中…";
+    setTimeout(() => { e.target.disabled = false; e.target.textContent = "搜索并连接屏幕"; toast("示例原型：真实控制台会打开蓝牙选择窗口"); }, 900);
+  };
+
+  /* ===== 页面选择 / 发送 ===== */
+  $$('input[name="page"]').forEach(r => r.addEventListener("change", updateCounts));
+  let lastSend = null;
+  $("#apply-page").onclick = () => {
+    const page = PAGE_NAMES[$('input[name="page"]:checked').value];
+    askConfirm(`将「${page}」发送到 ${selected.size} 块屏幕？发送期间屏幕保持唤醒。`, () => {
+      $("#publish-state").textContent = "正在发送…";
+      setTimeout(() => {
+        const now = new Date();
+        lastSend = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        jobs.unshift({ t: `12-11 ${lastSend}`, dev: [...selected].map(id => devices.find(d => d.id === id)?.name).filter(Boolean).join("、") || "—", op: `显示「${page}」`, st: "ok", stText: "已完成", prog: 100, res: "回执已生成" });
+        renderJobs(); updateCounts();
+        $("#publish-state").textContent = `最近发送 ${lastSend} · ${selected.size} 台`;
+        toast(`已发送到 ${selected.size} 块屏幕，可在「记录」查看回执`);
+      }, 1200);
+    });
+  };
+  $("#read-status").onclick = () => {
+    $("#publish-state").textContent = "正在读取状态…";
+    setTimeout(() => { updateCounts(); toast(`已读取 ${selected.size} 台屏幕状态`); }, 800);
+  };
+
+  /* ===== 标签页切换 ===== */
+  $$("nav button[data-tab]").forEach(btn => btn.addEventListener("click", () => {
+    $$("nav button[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b === btn)));
+    ["screens", "reminders", "content", "history"].forEach(t => { $("#tab-" + t).hidden = t !== btn.dataset.tab; });
+    const subs = { screens: "连接你的电子墨水屏，安排画面与提醒", reminders: "到点自动亮屏提醒，离线也能执行", content: "上传自己的图片，一键显示到屏幕", history: "每次发送的回执与进度" };
+    $("#page-sub").textContent = subs[btn.dataset.tab];
+    window.scrollTo(0, 0);
+  }));
+
+  /* ===== 提醒 ===== */
+  const REPEAT_TEXT = { once: "仅这一次", daily: "每天", weekday: "工作日" };
+  function renderRem() {
+    const list = $("#rem-list");
+    list.innerHTML = reminders.length ? "" : `<p class="hint">还没有任务提醒。上方表单添加第一条。</p>`;
+    reminders.forEach(r => {
+      const item = document.createElement("article");
+      item.className = "rem-item";
+      item.style.opacity = r.on ? "1" : ".55";
+      item.innerHTML = `
+        <div>
+          <span class="rem-when mono">${r.time}</span>
+          <strong>${r.title}</strong>
+          <span class="rem-body">${r.body || "—"}</span>
+          <div class="rem-tags">${r.tags.map(t => `<span class="tag${t.includes("红底") ? " red" : ""}">${t}</span>`).join("")}${r.on ? "" : `<span class="tag" style="color:var(--warning);border-color:rgba(227,179,65,.4)">已暂停</span>`}</div>
+        </div>
+        <div class="rem-side">
+          <span class="switch">
+            <input type="checkbox" data-rem-toggle="${r.id}" ${r.on ? "checked" : ""} aria-label="${r.on ? "暂停" : "启用"}提醒「${r.title}」">
+            <span class="track"></span><span class="thumb"></span>
+          </span>
+          <button type="button" class="icon-btn" data-rem-del="${r.id}" aria-label="删除提醒「${r.title}」">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0 1 13h8l1-13"/></svg>
+          </button>
+        </div>`;
+      list.append(item);
+    });
+    $("#reminder-count").textContent = `${reminders.filter(r => r.on).length} 项待办`;
+  }
+  $("#rem-list").addEventListener("change", e => {
+    const id = e.target.dataset.remToggle;
+    if (!id) return;
+    const r = reminders.find(x => x.id === id);
+    r.on = e.target.checked; renderRem();
+    toast(r.on ? `已启用「${r.title}」` : `已暂停「${r.title}」`);
+  });
+  $("#rem-list").addEventListener("click", e => {
+    const id = e.target.dataset.remDel;
+    if (!id) return;
+    const r = reminders.find(x => x.id === id);
+    askConfirm(`删除提醒「${r.title}」？已写入屏幕的记录会保留。`, () => {
+      reminders.splice(reminders.indexOf(r), 1); renderRem(); toast(`已删除「${r.title}」`);
+    });
+  });
+  $("#reminder-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const title = $("#reminder-title").value.trim(), due = $("#reminder-due").value;
+    if (!title || !due) { toast("请填写提醒标题和时间"); return; }
+    const dt = new Date(due);
+    const time = `${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")} ${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+    reminders.unshift({
+      id: "r" + Date.now(),
+      time: REPEAT_TEXT[$("#reminder-repeat").value] === "每天" ? `每天 ${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}` : time,
+      title, body: $("#reminder-body").value.trim(),
+      tags: [$("#reminder-mode").selectedOptions[0].textContent, "客厅"], on: true,
+    });
+    e.target.reset(); renderRem(); toast(`已添加提醒「${title}」，到点屏幕会自动亮起`);
+  });
+
+  /* ===== 图片上传 ===== */
+  let draftImage = null;
+  const zone = $("#upload-zone"), fileInput = $("#upload");
+  zone.addEventListener("click", () => fileInput.click());
+  zone.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
+  ["dragover", "dragenter"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add("dragover"); }));
+  ["dragleave", "drop"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove("dragover"); }));
+  zone.addEventListener("drop", e => { const f = e.dataTransfer?.files?.[0]; if (f) acceptImageFile(f); });
+  document.addEventListener("paste", e => {
+    if ($("#tab-content").hidden) return;
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+    if (item) { const f = item.getAsFile(); if (f) acceptImageFile(f); }
+  });
+  fileInput.addEventListener("change", () => { const f = fileInput.files[0]; fileInput.value = ""; if (f) acceptImageFile(f); });
+  function acceptImageFile(f) {
+    if (f.type && !f.type.startsWith("image/")) { toast("请选择 PNG、JPEG、WebP 或 BMP 图片"); return; }
+    if (f.size > 2_000_000) { toast("图片限 2MB"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        draftImage = img;
+        const cv = $("#draft-canvas"), ctx = cv.getContext("2d");
+        const scale = Math.max(cv.width / img.width, cv.height / img.height);
+        const dw = img.width * scale, dh = img.height * scale;
+        ctx.fillStyle = "#f5f1e8"; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
+        cv.hidden = false; $("#draft-empty").hidden = true;
+        const base = f.name.replace(/\.[^.]+$/, "").trim().slice(0, 80);
+        if (base) $("#template-name").value = base;
+        $("#draft-info").textContent = `${img.width}×${img.height} → 250×122 · 自动居中裁切`;
+        toast("图片已载入，点「保存并显示到屏幕」即可发送");
+      };
+      img.onerror = () => toast("读取图片失败");
+      img.src = reader.result;
+    };
+    reader.onerror = () => toast("读取图片失败");
+    reader.readAsDataURL(f);
+  }
+  function renderSaved() {
+    const grid = $("#saved-images");
+    grid.innerHTML = "";
+    savedImages.forEach(t => {
+      const cell = document.createElement("article");
+      cell.className = "image-choice";
+      cell.innerHTML = `
+        <span class="ink" aria-hidden="true" style="font-size:11px">
+          <span class="ink-top"><span>${t.name}</span><span>250×122</span></span>
+          <span class="ink-big ink-red" style="font-size:16px">图片</span>
+        </span>
+        <span class="ic-name">${t.name}</span>
+        <span class="tile-actions">
+          <button type="button" data-pub="${t.id}" aria-label="显示 ${t.name} 到屏幕">显示到屏幕</button>
+          <button type="button" data-edit="${t.id}" aria-label="编辑 ${t.name}">编辑</button>
+        </span>`;
+      grid.append(cell);
+    });
+  }
+  $("#saved-images").addEventListener("click", e => {
+    const pub = e.target.dataset.pub, edit = e.target.dataset.edit;
+    if (pub) {
+      const t = savedImages.find(x => x.id === pub);
+      $('input[name="page"][value="publish"]').checked = true;
+      $('nav button[data-tab="screens"]').click();
+      updateCounts();
+      toast(`已选中「${t.name}」，勾选屏幕后点「显示到屏幕」`);
+    } else if (edit) {
+      const t = savedImages.find(x => x.id === edit);
+      $('nav button[data-tab="content"]').click();
+      $("#template-name").value = t.name;
+      toast(`正在编辑「${t.name}」`);
+    }
+  });
+  $("#save-apply").onclick = () => {
+    if (!draftImage) { toast("先上传图片，或从「已保存图片」选择一张"); return; }
+    const name = $("#template-name").value.trim() || "我的图片";
+    if (!savedImages.some(t => t.name === name)) savedImages.unshift({ id: "i" + Date.now(), name });
+    renderSaved();
+    $('input[name="page"][value="publish"]').checked = true;
+    $('nav button[data-tab="screens"]').click();
+    updateCounts();
+    toast(`「${name}」已保存并选中，去勾选屏幕发送`);
+  };
+  $("#save-template").onclick = () => {
+    const name = $("#template-name").value.trim() || "我的图片";
+    if (!savedImages.some(t => t.name === name)) savedImages.unshift({ id: "i" + Date.now(), name });
+    renderSaved(); toast(`「${name}」已保存`);
+  };
+  $("#new-template").onclick = () => {
+    draftImage = null; $("#draft-canvas").hidden = true; $("#draft-empty").hidden = false;
+    $("#template-name").value = "我的图片"; $("#draft-info").textContent = "新建图片 · 未上传";
+    toast("已新建空白图片");
+  };
+
+  /* ===== 记录 ===== */
+  function renderJobs() {
+    $("#jobs").innerHTML = jobs.map(j => `
+      <tr>
+        <td><span class="job-time">${j.t}</span><span class="job-name mono" style="font-size:13px">${j.dev}</span></td>
+        <td>${j.op}</td>
+        <td><span class="status-chip ${j.st}">${j.stText}</span></td>
+        <td><span class="progress-track" role="img" aria-label="进度 ${j.prog}%"><span class="progress-fill" style="width:${j.prog}%"></span></span></td>
+        <td class="mono" style="font-size:12.5px">${j.res}</td>
+      </tr>`).join("");
+  }
+  $("#jobs-refresh").onclick = () => toast("记录已是最新");
+
+  /* ===== 初始化 ===== */
+  drawHexFields(); renderFleet(); renderRem(); renderSaved(); renderJobs();
+})();
+</script>
+</body>
+</html>

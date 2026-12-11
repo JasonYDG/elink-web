@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-zcode-design>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title></title>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0d1014;
+    --bg-subtle: #12151a;
+    --surface: #191d24;
+    --surface-raised: #20252d;
+    --border: rgba(255,255,255,0.09);
+    --border-hover: rgba(255,255,255,0.16);
+    --accent: #ff7d3f;
+    --accent-dim: rgba(255,125,63,0.14);
+    --hex-stroke: #2b323d;
+    --hex-glow: rgba(255,125,63,0.5);
+    --text: #eceff4;
+    --text-secondary: rgba(236,239,244,0.62);
+    --text-tertiary: rgba(236,239,244,0.4);
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.25);
+    --shadow-lg: 0 12px 40px rgba(0,0,0,0.45), 0 4px 12px rgba(0,0,0,0.3);
+    --shadow-drag: 0 20px 60px rgba(0,0,0,0.5), 0 0 0 1.5px var(--accent);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 20px;
+    --font-sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "SF Mono", "Cascadia Mono", "JetBrains Mono", "PingFang SC", monospace;
+    --note-bg: #191d24;
+    --note-border: rgba(255,125,63,0.25);
+    --transition-fast: 120ms cubic-bezier(0.25, 0.1, 0.25, 1);
+    --transition-normal: 200ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+  /* 蜂巢流光：斜向波动扫过六边形（.hw），电量呼吸（.bp） */
+  @keyframes hexWave { 0%, 100% { stroke: var(--hex-stroke); } 50% { stroke: var(--hex-glow); } }
+  .hw { animation: hexWave 7s ease-in-out infinite; }
+  @keyframes battPulse { 0%, 100% { opacity: .3; } 50% { opacity: .65; } }
+  .bp { animation: battPulse 3s ease-in-out infinite; }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: var(--font-sans);
+    color: var(--text);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* grain overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 512px 512px;
+    mix-blend-mode: overlay;
+  }
+
+  /* ===== canvas viewport ===== */
+  .canvas-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    cursor: grab;
+  }
+  .canvas-viewport.panning { cursor: grabbing; }
+
+  .canvas-world {
+    position: absolute;
+    left: 0; top: 0;
+    width: 20000px; height: 20000px;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  /* ===== dot grid ===== */
+  .canvas-viewport {
+    --grid-color: rgba(232,131,79,0.05);
+  }
+
+  /* ===== draggable elements ===== */
+  .canvas-el {
+    position: absolute;
+    cursor: grab;
+    transition: box-shadow var(--transition-normal), transform var(--transition-fast);
+  }
+  .canvas-el:hover { z-index: 10; }
+  .canvas-el.dragging {
+    cursor: grabbing;
+    z-index: 999;
+    box-shadow: var(--shadow-drag) !important;
+    transform: scale(1.01);
+    transition: none;
+  }
+
+  /* ===== section header ===== */
+  .section-header {
+    position: absolute;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    white-space: nowrap;
+  }
+  .section-header .section-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    opacity: 0.8;
+  }
+  .section-header .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .section-header .section-line {
+    flex: none;
+    width: 48px;
+    height: 1px;
+    background: linear-gradient(90deg, var(--accent) 0%, transparent 100%);
+    opacity: 0.3;
+  }
+
+  /* ===== title ===== */
+  .canvas-title {
+    position: absolute;
+    pointer-events: none;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--text);
+  }
+
+  /* ===== text block ===== */
+  .canvas-text {
+    position: absolute;
+    line-height: 1.7;
+    letter-spacing: 0.005em;
+    color: var(--text-secondary);
+    min-width: 200px;
+    max-width: 560px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* ===== tag ===== */
+  .canvas-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    border-radius: 100px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--text-secondary);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: border-color var(--transition-fast), background var(--transition-fast);
+    white-space: nowrap;
+  }
+  .canvas-tag:hover {
+    border-color: var(--border-hover);
+    background: var(--surface-raised);
+  }
+  .canvas-tag .tag-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* ===== context card ===== */
+  .context-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    min-width: 220px;
+    transition: border-color var(--transition-normal), box-shadow var(--transition-normal);
+  }
+  .context-card:hover {
+    border-color: var(--border-hover);
+    box-shadow: var(--shadow-md);
+  }
+  .context-card .card-head {
+    padding: 16px 20px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .context-card .card-head .head-indicator {
+    width: 3px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+  .context-card .card-head h3 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--text);
+  }
+  .context-card .card-content {
+    padding: 0 20px 20px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+  }
+  .context-card .card-content ul {
+    list-style: none;
+    padding: 0;
+  }
+  .context-card .card-content li {
+    padding: 4px 0;
+    padding-left: 12px;
+    position: relative;
+  }
+  .context-card .card-content li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 11px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--text-tertiary);
+  }
+
+  /* ===== design system card ===== */
+  .ds-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    transition: border-color var(--transition-normal), box-shadow var(--transition-normal);
+  }
+  .ds-card:hover {
+    border-color: var(--border-hover);
+    box-shadow: var(--shadow-md);
+  }
+  .ds-card .ds-head {
+    padding: 16px 20px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .ds-card .ds-body {
+    padding: 0 20px 20px;
+  }
+
+  /* color type */
+  .ds-card .color-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+    gap: 8px;
+  }
+  .ds-card .color-chip {
+    aspect-ratio: 1;
+    border-radius: var(--radius-sm);
+    position: relative;
+    transition: transform var(--transition-fast);
+  }
+  .ds-card .color-chip:hover { transform: scale(1.08); }
+  .ds-card .color-chip .chip-label {
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+  }
+
+  /* typography type */
+  .ds-card .type-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ds-card .type-row {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .ds-card .type-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-tertiary);
+    min-width: 36px;
+    flex-shrink: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .ds-card .type-sample {
+    color: var(--text);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ===== color swatch (standalone) ===== */
+  .color-swatch-group {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 20px;
+  }
+  .swatch-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .swatch-circle {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  }
+  .swatch-circle:hover {
+    transform: scale(1.1);
+    box-shadow: var(--shadow-md);
+  }
+  .swatch-name {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-align: center;
+  }
+  .swatch-hex {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-tertiary);
+    text-align: center;
+  }
+
+  /* ===== type sample (standalone) ===== */
+  .type-sample-group {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 400px;
+  }
+  .type-sample-row {
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+  }
+  .type-sample-meta {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-tertiary);
+    min-width: 48px;
+    flex-shrink: 0;
+    letter-spacing: 0.04em;
+  }
+  .type-sample-text {
+    color: var(--text);
+    line-height: 1.25;
+  }
+
+  /* ===== note (sticky) ===== */
+  .canvas-note {
+    background: var(--note-bg);
+    border: 1px solid var(--note-border);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    min-width: 200px;
+    max-width: 300px;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow var(--transition-normal), transform var(--transition-fast);
+  }
+  .canvas-note:hover {
+    box-shadow: var(--shadow-md);
+  }
+  .canvas-note .note-tag {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    opacity: 0.95;
+    margin-bottom: 8px;
+  }
+  .canvas-note .note-body {
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--text-secondary);
+  }
+
+  /* ===== design page ===== */
+  .design-page {
+    background: #fff;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+    transition: box-shadow var(--transition-normal);
+  }
+  .design-page:hover {
+    box-shadow: 0 16px 56px rgba(0,0,0,0.5), 0 6px 16px rgba(0,0,0,0.35);
+  }
+  .design-page .page-content {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  .page-label {
+    position: absolute;
+    bottom: -32px;
+    left: 0;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .page-label .label-num {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--accent);
+    opacity: 0.6;
+  }
+
+  /* ===== diagram ===== */
+  .canvas-diagram {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .canvas-diagram .diagram-content {
+    width: 100%;
+    height: 100%;
+    padding: 20px;
+  }
+
+  /* ===== zoom controls ===== */
+  .zoom-controls {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    z-index: 100;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+  }
+  .zoom-btn {
+    width: 36px; height: 36px;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 15px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background var(--transition-fast), color var(--transition-fast);
+  }
+  .zoom-btn:hover {
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+  }
+  .zoom-btn:active {
+    background: rgba(255,255,255,0.03);
+  }
+  .zoom-label {
+    min-width: 50px; height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-tertiary);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+
+  /* ===== coord indicator ===== */
+  .coord-indicator {
+    position: fixed;
+    bottom: 28px; left: 24px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    color: var(--text-tertiary);
+    z-index: 100;
+    padding: 4px 10px;
+    background: rgba(17,17,16,0.85);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  /* ===== keyboard hint ===== */
+  .kbd-hint {
+    position: fixed;
+    top: 20px; right: 24px;
+    z-index: 100;
+    font-size: 10px;
+    color: var(--text-tertiary);
+    display: flex;
+    gap: 12px;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+  }
+  .canvas-viewport:hover ~ .kbd-hint { opacity: 1; }
+  .kbd-hint kbd {
+    font-family: var(--font-mono);
+    padding: 2px 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 10px;
+  }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="canvas-viewport" id="viewport">
+  <div class="canvas-world" id="world"></div>
+</div>
+
+<div class="zoom-controls">
+  <button class="zoom-btn" id="zoomOut" aria-label="">&#8722;</button>
+  <div class="zoom-label" id="zoomLabel">100%</div>
+  <button class="zoom-btn" id="zoomIn" aria-label="">+</button>
+  <button class="zoom-btn" id="zoomReset" title="" aria-label="">&#8962;</button>
+</div>
+
+<div class="coord-indicator" id="coordIndicator">0, 0</div>
+
+<div class="kbd-hint" id="kbdHint"></div>
+
+<script>
+(() => {
+  // ═══════════════════════════════════════════════════════════
+  // LOCALIZE: instantiating agent MUST translate every value in
+  // UI_STRINGS to the user's conversation language. Machine fields
+  // (id/class/data-*) remain English.
+  // ═══════════════════════════════════════════════════════════
+  const UI_STRINGS = {
+    projectDescription: '把 Basalt 监控仪表盘的深色科技感带入电子墨水屏控制台：石墨蓝灰底色（冷调深色，不是全黑）、信号橙强调色、带流光波动的蜂巢六边形母题。四个页面的功能结构与操作路径全部保留。',
+    tags: ['深色仪表盘', '蜂巢流光', '非全黑底色', '4 个界面', '移动端优先'],
+    contextCards: {
+      redesign: { title: '改版要点', items: ['底色：米白 #fffdf8 → 石墨蓝灰 #12151a', '强调色：棕红 → 信号橙 #ff7d3f', '蜂巢六边形纹理 + 斜向流光波动', '编号、状态与数字改用等宽字体'] },
+      keep: { title: '保留不变', items: ['四个标签页的信息架构', '设备卡：名字 + 连接状态 + 电量', '一键上屏：保存并显示到屏幕', '48px 触控目标 · 中英双语'] },
+      source: { title: '视觉来源', items: ['用户提供的 Basalt 仪表盘截图', '蜂巢图案：用户点名保留', '底色避开全黑：用户明确要求'] },
+    },
+    flow: { title: '核心操作链路', steps: ['蓝牙连接', '勾选屏幕', '选画面 / 图片', '显示到屏幕', '记录确认'] },
+    notes: {
+      philosophy: { tag: '设计哲学', body: '深色但冷冽：石墨蓝灰底；橙色克制使用，每屏不超过两处大面积强调。' },
+      hexMotif: { tag: '蜂巢母题', body: '六边形只作背景纹理与电量徽章；底线 #2b323d 低对比，波动扫过时点亮信号橙微光，尊重 prefers-reduced-motion。' },
+      openQuestions: { tag: '待确认', body: '是否需要亮色模式切换；蜂巢纹理密度是否合适（当前半径 16px）。' },
+    },
+    docTitle: 'ELINK 控制台 · 无限画布',
+    zoom: { zoomIn: '放大', zoomOut: '缩小', reset: '重置视图' },
+    kbdHints: [['滚动', '平移'], ['Ctrl / ⌘ + 滚动', '缩放'], ['Ctrl / ⌘ + Z', '撤销布局改动']],
+    sections: { context: '01 项目背景', designSystem: '02 设计系统', deliverables: '03 设计交付' },
+    demoTitle: 'ELINK 控制台',
+    demoSubtitle: 'Basalt 风格改版 · V2',
+    designSystemCards: {
+      colorTitle: '色板',
+      typographyTitle: '字体',
+      componentsTitle: '组件',
+      hexTitle: '蜂巢母题',
+      swatches: [
+        { name: '底色', hex: '#12151a' },
+        { name: '深底', hex: '#0d1014' },
+        { name: '面板', hex: '#191d24' },
+        { name: '浮起', hex: '#20252d' },
+        { name: '主文字', hex: '#eceff4' },
+        { name: '次文字', hex: '#a6afbd' },
+        { name: '强调', hex: '#ff7d3f' },
+        { name: '成功', hex: '#57c785' },
+        { name: '警告', hex: '#e3b341' },
+        { name: '危险', hex: '#f4776b' },
+        { name: '蜂巢线', hex: '#2b323d' },
+        { name: '墨水纸', hex: '#f4f2ec' },
+      ],
+      typeSamples: {
+        pageTitle: '我的屏幕',
+        cardTitle: 'ELINK-BWR-8AB234',
+        body: '在蓝牙窗口选中屏幕后，网页会连接并读取状态。',
+        monoLabel: 'MY SCREENS · 已选 2 台',
+        inkNum: '12-11 星期五',
+      },
+      componentSamples: {
+        primary: '显示到屏幕',
+        secondary: '全选',
+        inputPlaceholder: '例如：晚间用药',
+        chipOk: '已连接',
+        chipWarn: '可升级',
+        chipBad: '连接失败',
+      },
+      hexUsage: ['面板背景纹理（线色 #2b323d）', '流光波动：斜向扫过信号橙，7s 循环', '电量徽章呼吸闪烁（跟随状态色）'],
+    },
+    pages: {
+      screens: { label: '我的屏幕', sub: '连接你的电子墨水屏，安排画面与提醒' },
+      reminders: { label: '添加提醒', sub: '到点自动亮屏提醒，离线也能执行' },
+      upload: { label: '上传图片', sub: '上传自己的图片，一键显示到屏幕' },
+      history: { label: '任务记录', sub: '每次发送的回执与进度' },
+    },
+    hello: '你好',
+  };
+
+  // Chrome strings live in UI_STRINGS too — applied here so the static HTML
+  // above carries no visible copy at all (machine-checkable invariant).
+  document.title = UI_STRINGS.docTitle;
+  document.getElementById('zoomIn').setAttribute('aria-label', UI_STRINGS.zoom.zoomIn);
+  document.getElementById('zoomOut').setAttribute('aria-label', UI_STRINGS.zoom.zoomOut);
+  document.getElementById('zoomReset').setAttribute('aria-label', UI_STRINGS.zoom.reset);
+  document.getElementById('kbdHint').innerHTML = UI_STRINGS.kbdHints
+    .map(([keys, action]) => `<span><kbd>${keys}</kbd> ${action}</span>`)
+    .join('');
+
+  const viewport = document.getElementById('viewport');
+  const world = document.getElementById('world');
+  const zoomLabel = document.getElementById('zoomLabel');
+  const coordIndicator = document.getElementById('coordIndicator');
+
+  /* ===== canvas state ===== */
+  let panX = 0, panY = 0, zoom = 1;
+  const MIN_ZOOM = 0.05, MAX_ZOOM = 8;
+
+  function updateTransform() {
+    world.style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`;
+    zoomLabel.textContent = Math.round(zoom * 100) + '%';
+    updateGrid();
+  }
+
+  /* ===== dot grid ===== */
+  function updateGrid() {
+    const g = 40 * zoom;
+    const ox = panX % g, oy = panY % g;
+    viewport.style.backgroundImage = `radial-gradient(circle, var(--grid-color) 0.8px, transparent 0.8px)`;
+    viewport.style.backgroundSize = `${g}px ${g}px`;
+    viewport.style.backgroundPosition = `${ox}px ${oy}px`;
+  }
+
+  /* ===== panning ===== */
+  let isPanning = false, panSX, panSY;
+
+  viewport.addEventListener('pointerdown', (e) => {
+    if (e.target === viewport || e.target === world) {
+      isPanning = true;
+      panSX = e.clientX - panX;
+      panSY = e.clientY - panY;
+      viewport.classList.add('panning');
+      viewport.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    }
+  });
+  viewport.addEventListener('pointermove', (e) => {
+    if (!isPanning) return;
+    panX = e.clientX - panSX;
+    panY = e.clientY - panSY;
+    updateTransform();
+  });
+  viewport.addEventListener('pointerup', () => {
+    isPanning = false;
+    viewport.classList.remove('panning');
+  });
+
+  /* ===== wheel: trackpad scroll = pan, pinch/ctrl+scroll = zoom ===== */
+  viewport.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = viewport.getBoundingClientRect();
+
+    if (e.ctrlKey || e.metaKey) {
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const wx = (mx - panX) / zoom, wy = (my - panY) / zoom;
+      const factor = e.deltaY > 0 ? 0.95 : 1.05;
+      zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
+      panX = mx - wx * zoom;
+      panY = my - wy * zoom;
+    } else {
+      const hasX = Math.abs(e.deltaX) > 0.5;
+      if (hasX || Math.abs(e.deltaX) > Math.abs(e.deltaY) * 0.3) {
+        panX -= e.deltaX;
+        panY -= e.deltaY;
+      } else {
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        const wx = (mx - panX) / zoom, wy = (my - panY) / zoom;
+        const factor = e.deltaY > 0 ? 0.95 : 1.05;
+        zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
+        panX = mx - wx * zoom;
+        panY = my - wy * zoom;
+      }
+    }
+    updateTransform();
+  }, { passive: false });
+
+  /* ===== zoom buttons ===== */
+  function zoomAt(factor) {
+    const r = viewport.getBoundingClientRect();
+    const cx = r.width / 2, cy = r.height / 2;
+    const wx = (cx - panX) / zoom, wy = (cy - panY) / zoom;
+    zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
+    panX = cx - wx * zoom;
+    panY = cy - wy * zoom;
+    updateTransform();
+  }
+  document.getElementById('zoomIn').onclick = () => zoomAt(1.25);
+  document.getElementById('zoomOut').onclick = () => zoomAt(0.8);
+  document.getElementById('zoomReset').onclick = () => { zoom = 1; panX = 0; panY = 0; updateTransform(); };
+  document.getElementById('zoomReset').title = UI_STRINGS.zoom.reset;
+
+  /* ===== coord indicator ===== */
+  viewport.addEventListener('pointermove', (e) => {
+    if (isPanning) return;
+    const r = viewport.getBoundingClientRect();
+    coordIndicator.textContent = `${Math.round((e.clientX - r.left - panX) / zoom)}, ${Math.round((e.clientY - r.top - panY) / zoom)}`;
+  });
+
+  /* ===== touch gestures ===== */
+  let lastPinchDist = null, lastPinchCenter = null;
+
+  viewport.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      const t0 = e.touches[0], t1 = e.touches[1];
+      lastPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      lastPinchCenter = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  viewport.addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 2) return;
+    e.preventDefault();
+    const t0 = e.touches[0], t1 = e.touches[1];
+    const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+    const center = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
+    if (lastPinchDist > 0) {
+      const r = viewport.getBoundingClientRect();
+      const mx = center.x - r.left, my = center.y - r.top;
+      const wx = (mx - panX) / zoom, wy = (my - panY) / zoom;
+      zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.pow(dist / lastPinchDist, 0.6)));
+      panX = mx - wx * zoom;
+      panY = my - wy * zoom;
+    }
+    if (lastPinchCenter) {
+      panX += center.x - lastPinchCenter.x;
+      panY += center.y - lastPinchCenter.y;
+    }
+    lastPinchDist = dist;
+    lastPinchCenter = center;
+    updateTransform();
+  }, { passive: false });
+
+  viewport.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) { lastPinchDist = null; lastPinchCenter = null; }
+  });
+
+  /* ===== undo ===== */
+  const undoStack = [];
+  function saveUndo() {
+    const s = [];
+    world.querySelectorAll('.canvas-el').forEach(el => {
+      s.push({ id: el.id, left: el.style.left, top: el.style.top });
+    });
+    undoStack.push({ panX, panY, zoom, assets: s });
+    if (undoStack.length > 60) undoStack.shift();
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    const st = undoStack.pop();
+    panX = st.panX; panY = st.panY; zoom = st.zoom;
+    st.assets.forEach(a => {
+      const el = document.getElementById(a.id);
+      if (el) { el.style.left = a.left; el.style.top = a.top; }
+    });
+    updateTransform();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
+  });
+
+  /* ===== draggable ===== */
+  function makeDraggable(el) {
+    let dragging = false, sx, sy, ox, oy;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button, a, input, textarea, select, [contenteditable]'))) return;
+      dragging = true;
+      el.classList.add('dragging');
+      saveUndo();
+      sx = e.clientX; sy = e.clientY;
+      ox = parseFloat(el.style.left); oy = parseFloat(el.style.top);
+      el.setPointerCapture(e.pointerId);
+      e.stopPropagation();
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      el.style.left = (ox + (e.clientX - sx) / zoom) + 'px';
+      el.style.top = (oy + (e.clientY - sy) / zoom) + 'px';
+    });
+    el.addEventListener('pointerup', () => {
+      if (dragging) { dragging = false; el.classList.remove('dragging'); }
+    });
+  }
+
+  /* ===== unique id ===== */
+  let _id = 0;
+  function uid(prefix) { return (prefix || 'el') + '-' + (++_id); }
+
+  /* ===== API: addSection ===== */
+  function addSection(rowY, label) {
+    const parts = label.split(' ');
+    const num = parts[0] || '';
+    const rest = parts.slice(1).join(' ');
+    const el = document.createElement('div');
+    el.className = 'section-header';
+    el.style.left = '60px';
+    el.style.top = rowY + 'px';
+    el.innerHTML = `<span class="section-line"></span><span class="section-num">${num}</span><span class="section-label">${rest}</span>`;
+    world.appendChild(el);
+    return rowY;
+  }
+
+  /* ===== API: addTitle ===== */
+  function addTitle(x, y, text, options = {}) {
+    const el = document.createElement('div');
+    el.className = 'canvas-title';
+    el.id = uid('title');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.fontSize = (options.fontSize || 48) + 'px';
+    if (options.fontWeight) el.style.fontWeight = options.fontWeight;
+    if (options.color) el.style.color = options.color;
+    if (options.maxWidth) el.style.maxWidth = options.maxWidth + 'px';
+    el.textContent = text;
+    world.appendChild(el);
+    return el;
+  }
+
+  /* ===== API: addText ===== */
+  function addText(x, y, text, options = {}) {
+    const el = document.createElement('div');
+    el.className = 'canvas-text canvas-el';
+    el.id = uid('text');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.fontSize = (options.fontSize || 14) + 'px';
+    if (options.color) el.style.color = options.color;
+    if (options.maxWidth) el.style.maxWidth = options.maxWidth + 'px';
+    el.textContent = text;
+    world.appendChild(el);
+    makeDraggable(el);
+    return el;
+  }
+
+  /* ===== API: addTag ===== */
+  function addTag(x, y, label, options = {}) {
+    const el = document.createElement('div');
+    el.className = 'canvas-el';
+    el.id = uid('tag');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    const dotColor = options.color || 'var(--accent)';
+    el.innerHTML = `<div class="canvas-tag"><span class="tag-dot" style="background:${dotColor}"></span>${label}</div>`;
+    world.appendChild(el);
+    makeDraggable(el);
+    return el;
+  }
+
+  /* ===== API: addContextCard ===== */
+  function addContextCard(x, y, w, h, title, content) {
+    const el = document.createElement('div');
+    el.className = 'canvas-el';
+    el.id = uid('ctx');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.width = w + 'px';
+    if (h) el.style.height = h + 'px';
+    el.innerHTML = `<div class="context-card" style="width:100%;${h ? 'height:100%' : ''}">
+      <div class="card-head"><div class="head-indicator"></div><h3>${title}</h3></div>
+      <div class="card-content">${content}</div>
+    </div>`;
+    world.appendChild(el);
+    makeDraggable(el);
+    return el;
+  }
+
+  /* ===== API: addDesignSystemCard ===== */
+  function addDesignSystemCard(x, y, w, h, type, data) {
+    const el = document.createElement('div');
+    el.className = 'canvas-el';
+    el.id = uid('ds');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.width = w + 'px';
+    if (h) el.style.height = h + 'px';
+
+    let body = '';
+    if (type === 'color' && Array.isArray(data.colors)) {
+      body = `<div class="color-grid">${data.colors.map(c =>
+        `<div class="color-chip" style="background:${c.hex}"><span class="chip-label">${c.name || c.hex}</span></div>`
+      ).join('')}</div>`;
+    } else if (type === 'typography' && Array.isArray(data.samples)) {
+      body = `<div class="type-stack">${data.samples.map(s =>
+        `<div class="type-row"><span class="type-label">${s.label}</span><span class="type-sample" style="font-size:${s.size}px;font-weight:${s.weight || 400}">${s.text || 'Aa'}</span></div>`
+      ).join('')}</div>`;
+    } else if (typeof data.html === 'string') {
+      body = data.html;
+    }
+
+    el.innerHTML = `<div class="ds-card" style="width:100%;${h ? 'height:100%' : ''}">
+      <div class="ds-head">${data.title || type}</div>
+      <div class="ds-body">${body}</div>
+    </div>`;
+    world.appendChild(el);
+    makeDraggable(el);
+    return el;
+  }
+
+  /* ===== API: addColorSwatch ===== */
+  function addColorSwatch(x, y, colors) {
+    const el = document.createElement('div');
+    el.className = 'canvas-el';
+    el.id = uid('swatch');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.innerHTML = `<div class="color-swatch-group">${colors.map(c =>
+      `<div class="swatch-item">
+        <div class="swatch-circle" style="background:${c.hex}"></div>
+        <div class="swatch-name">${c.name || ''}</div>
+        <div class="swatch-hex">${c.hex}</div>
+      </div>`
+    ).join('')}</div>`;
+    world.appendChild(el);
+    makeDraggable(el);
+    return el;
+  }
+
+  /* ===== API: addTypeSample ===== */
+  function addTypeSample(x, y, samples) {
+    const el = document.createElement('div');
+    el.className = 'canvas-el';
+    el.id = uid('typesample');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.innerHTML = `<div class="type-sample-group">${samples.map(s =>
+      `<div class="type-sample-row">
+        <span class="type-sample-meta">${s.label}<br>${s.size}px</span>
+        <span class="type-sample-text" style="font-size:${s.size}px;font-weight:${s.weight || 400};${s.font ? 'font-family:' + s.font : ''}">${s.text || 'The quick brown fox'}</span>
+      </div>`
+    ).join('')}</div>`;
+    world.appendChild(el);
+    makeDraggable(el);
+    return el;
+  }
+
+  /* ===== API: addPage ===== */
+  let _pageNum = 0;
+  function addPage(x, y, w, h, label, htmlContent) {
+    _pageNum++;
+    const el = document.createElement('div');
+    el.className = 'canvas-el';
+    el.id = uid('page');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.width = w + 'px';
+    el.style.height = (h + 40) + 'px';
+    el.innerHTML = `<div class="design-page" style="width:${w}px;height:${h}px;">
+      <div class="page-content">${htmlContent}</div>
+    </div>
+    <div class="page-label"><span class="label-num">${String(_pageNum).padStart(2,'0')}</span>${label}</div>`;
+    world.appendChild(el);
+    makeDraggable(el);
+    return el;
+  }
+
+  /* ===== API: addNote ===== */
+  function addNote(x, y, tag, text) {
+    const el = document.createElement('div');
+    el.className = 'canvas-el';
+    el.id = uid('note');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.innerHTML = `<div class="canvas-note">
+      <div class="note-tag">${tag}</div>
+      <div class="note-body">${text}</div>
+    </div>`;
+    world.appendChild(el);
+    makeDraggable(el);
+    return el;
+  }
+
+  /* ===== API: addDiagram ===== */
+  function addDiagram(x, y, w, h, htmlContent) {
+    const el = document.createElement('div');
+    el.className = 'canvas-el';
+    el.id = uid('diagram');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
+    el.innerHTML = `<div class="canvas-diagram" style="width:100%;height:100%;">
+      <div class="diagram-content">${htmlContent}</div>
+    </div>`;
+    world.appendChild(el);
+    makeDraggable(el);
+    return el;
+  }
+
+  /* ===== Layout helpers (overlap prevention) ===== */
+  function below(el, gap) { if (gap === undefined) gap = 20; return parseFloat(el.style.top) + el.offsetHeight + gap; }
+  function rightOf(el, gap) { if (gap === undefined) gap = 20; return parseFloat(el.style.left) + el.offsetWidth + gap; }
+  function maxY(els, gap) { if (gap === undefined) gap = 20; return Math.max(...els.map(e => parseFloat(e.style.top) + e.offsetHeight)) + gap; }
+  function maxX(els, gap) { if (gap === undefined) gap = 20; return Math.max(...els.map(e => parseFloat(e.style.left) + e.offsetWidth)) + gap; }
+
+  /* ===== expose API ===== */
+  window.canvas = { addSection, addTitle, addText, addTag, addContextCard, addDesignSystemCard, addColorSwatch, addTypeSample, addPage, addNote, addDiagram, below, rightOf, maxY, maxX };
+
+  /* ===== ELINK 控制台 · Basalt 风格改版内容 ===== */
+  function initContent() {
+    const S = UI_STRINGS;
+
+    /* ── 蜂巢母题：与原型一致的尖顶六边形，R=16 ── */
+    function hexPoints(cx, cy, R) {
+      let p = '';
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 180) * (60 * i - 30);
+        p += (cx + R * Math.cos(a)).toFixed(1) + ',' + (cy + R * Math.sin(a)).toFixed(1) + ' ';
+      }
+      return p.trim();
+    }
+    function hexGrid(w, h, R, stroke, opacity) {
+      const dx = R * Math.sqrt(3), dy = R * 1.5;
+      let polys = '';
+      for (let row = 0; row * dy < h + R; row++) {
+        for (let col = 0; col * dx < w + dx; col++) {
+          const cx = col * dx + (row % 2 ? dx / 2 : 0) + dx / 2;
+          const cy = row * dy + dy / 2;
+          const delay = -(((cx / w) + (cy / h)) / 2 * 7).toFixed(2);
+          polys += '<polygon class="hw" points="' + hexPoints(cx, cy, R) + '" fill="none" stroke="' + stroke + '" stroke-width="1" style="animation-delay:' + delay + 's"/>';
+        }
+      }
+      return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;opacity:' + (opacity || 0.9) + ';" aria-hidden="true">' + polys + '</svg>';
+    }
+
+    /* ── 页面外壳：品牌栏 + 内容 + 底部导航 ── */
+    const ICONS = {
+      screens: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+      reminders: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+      content: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
+      history: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+    };
+    function logoSvg(size, stroke) {
+      return '<svg width="' + size + '" height="' + Math.round(size * 1.15) + '" viewBox="0 0 28 32" fill="none" aria-hidden="true"><polygon points="' + hexPoints(14, 16, 13) + '" stroke="' + stroke + '" stroke-width="2"/><path d="M8 12h12M8 16h12M8 20h8" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+    function brandBar(sub) {
+      return '<div style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:#0d1014;border-bottom:1px solid rgba(255,255,255,.08);">' +
+        logoSvg(26, '#ff7d3f') +
+        '<div><div style="font-size:16px;font-weight:700;letter-spacing:.01em;">ELINK 屏幕管理</div>' +
+        '<div style="font-size:11.5px;color:#a6afbd;margin-top:2px;">' + sub + '</div></div></div>';
+    }
+    function navBar(active) {
+      const items = [['screens', '我的屏幕'], ['reminders', '提醒'], ['content', '图片'], ['history', '记录']];
+      return '<div style="display:flex;background:#0d1014;border-top:1px solid rgba(255,255,255,.08);height:62px;flex:none;">' +
+        items.map(function (it) {
+          const on = it[0] === active;
+          const c = on ? '#ff7d3f' : '#8791a0';
+          return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:' + c + ';position:relative;">' +
+            (on ? '<span style="position:absolute;top:0;left:25%;right:25%;height:3px;border-radius:0 0 3px 3px;background:#ff7d3f;"></span>' : '') +
+            ICONS[it[0]] + '<span style="font-size:11px;">' + it[1] + '</span></div>';
+        }).join('') + '</div>';
+    }
+    function pageShell(sub, active, inner) {
+      return '<div style="width:100%;height:100%;display:flex;flex-direction:column;background:#12151a;color:#eceff4;font-family:var(--font-sans);">' +
+        brandBar(sub) +
+        '<div style="flex:1;min-height:0;padding:16px 14px 10px;display:flex;flex-direction:column;gap:12px;overflow:hidden;">' + inner + '</div>' +
+        navBar(active) + '</div>';
+    }
+
+    /* ── 页面原子组件 ── */
+    function kicker(text, right) {
+      return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;color:#8791a0;">' + text + '</span>' +
+        (right ? '<span style="font-family:var(--font-mono);font-size:11px;color:#8791a0;">' + right + '</span>' : '') + '</div>';
+    }
+    function btn(label, kind) {
+      const base = 'display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;font-size:14px;box-sizing:border-box;';
+      if (kind === 'primary') return '<span style="' + base + 'background:#f97026;color:#1c0e04;font-weight:700;">' + label + '</span>';
+      if (kind === 'primary-full') return '<span style="' + base + 'width:100%;background:#f97026;color:#1c0e04;font-weight:700;">' + label + '</span>';
+      return '<span style="' + base + 'border:1px solid rgba(255,255,255,.16);color:#eceff4;">' + label + '</span>';
+    }
+    function checkbox(checked) {
+      return checked
+        ? '<span style="width:18px;height:18px;border-radius:4px;background:#f97026;display:inline-flex;align-items:center;justify-content:center;flex:none;"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#1c0e04" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5"/></svg></span>'
+        : '<span style="width:18px;height:18px;border-radius:4px;border:1.5px solid rgba(255,255,255,.3);display:inline-block;flex:none;box-sizing:border-box;"></span>';
+    }
+    function battHex(pct, color) {
+      return '<svg width="20" height="23" viewBox="0 0 20 23" aria-hidden="true">' +
+        '<polygon points="' + hexPoints(10, 11.5, 9.5) + '" fill="none" stroke="' + color + '" stroke-width="1.6"/>' +
+        '<polygon class="bp" points="' + hexPoints(10, 11.5, 9.5 * pct / 100) + '" fill="' + color + '" opacity=".55"/></svg>';
+    }
+    function inputBox(value, placeholder) {
+      return '<div style="padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.10);background:#12151a;font-size:13.5px;color:' + (value ? '#eceff4' : 'rgba(240,233,222,.38)') + ';">' + (value || placeholder || '') + '</div>';
+    }
+    function field(label, control) {
+      return '<div style="display:flex;flex-direction:column;gap:6px;"><span style="font-size:13px;color:#a6afbd;">' + label + '</span>' + control + '</div>';
+    }
+    function chip(text, color) {
+      return '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:100px;font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;color:' + color + ';background:' + color + '22;border:1px solid ' + color + '55;">' + text + '</span>';
+    }
+    function inkCard(inner) {
+      return '<div style="background:#f4f2ec;border:1px solid #333a45;border-radius:4px;aspect-ratio:250/122;padding:10px 12px;font-family:var(--font-mono);color:#191b1e;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;box-sizing:border-box;">' + inner + '</div>';
+    }
+
+    /* ── Row 1：项目背景 ── */
+    addSection(40, S.sections.context);
+    const r1Title = addTitle(100, 90, S.demoTitle, { fontSize: 52, fontWeight: 700 });
+    const r1Sub = addText(100, below(r1Title, 10), S.demoSubtitle, { fontSize: 15, color: 'var(--accent)' });
+    const r1Desc = addText(100, below(r1Sub, 10), S.projectDescription, { fontSize: 15, maxWidth: 460 });
+
+    const tagsY = below(r1Desc, 18);
+    let tagPrev = null;
+    S.tags.forEach(function (t) {
+      tagPrev = addTag(tagPrev ? rightOf(tagPrev, 8) : 100, tagsY, t);
+    });
+
+    const cardsY = below(tagPrev, 28);
+    const card1 = addContextCard(100, cardsY, 300, null, S.contextCards.redesign.title, '<ul><li>' + S.contextCards.redesign.items.join('</li><li>') + '</li></ul>');
+    const card2 = addContextCard(420, cardsY, 300, null, S.contextCards.keep.title, '<ul><li>' + S.contextCards.keep.items.join('</li><li>') + '</li></ul>');
+    const card3 = addContextCard(740, cardsY, 280, null, S.contextCards.source.title, '<ul><li>' + S.contextCards.source.items.join('</li><li>') + '</li></ul>');
+
+    const flowHtml = '<div style="display:flex;flex-direction:column;justify-content:center;height:100%;">' +
+      '<div style="font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;color:var(--text-secondary);margin-bottom:14px;">' + S.flow.title + '</div>' +
+      S.flow.steps.map(function (s, i) {
+        const hot = i === 3;
+        return '<div style="display:flex;align-items:center;gap:10px;padding:8px 14px;border:1px solid ' + (hot ? 'var(--accent)' : 'rgba(255,255,255,.14)') + ';border-radius:8px;background:var(--surface-raised);font-size:13px;font-family:var(--font-mono);letter-spacing:.03em;' + (hot ? 'color:var(--accent);' : '') + '">' +
+          '<span style="font-size:10px;color:var(--text-secondary);">0' + (i + 1) + '</span>' + s + '</div>' +
+          (i < S.flow.steps.length - 1 ? '<div style="padding:2px 0 2px 20px;color:var(--accent);font-size:13px;">↓</div>' : '');
+      }).join('') + '</div>';
+    const diag = addDiagram(rightOf(card3, 40), cardsY, 340, 320, flowHtml);
+
+    const notesY = maxY([card1, card2, card3, diag], 30);
+    const note1 = addNote(100, notesY, S.notes.philosophy.tag, S.notes.philosophy.body);
+    const note2 = addNote(rightOf(note1, 20), notesY, S.notes.hexMotif.tag, S.notes.hexMotif.body);
+    const note3 = addNote(rightOf(note2, 20), notesY, S.notes.openQuestions.tag, S.notes.openQuestions.body);
+
+    /* ── Row 2：设计系统 ── */
+    const r2Start = maxY([card1, card2, card3, diag, note1, note2, note3], 80);
+    addSection(r2Start, S.sections.designSystem);
+    const dsY = r2Start + 60;
+
+    const colorCard = addDesignSystemCard(100, dsY, 560, null, 'color', {
+      title: S.designSystemCards.colorTitle,
+      html: '<div class="color-swatch-group" style="flex-wrap:wrap;gap:16px;">' +
+        S.designSystemCards.swatches.map(function (c) {
+          return '<div class="swatch-item"><div class="swatch-circle" style="background:' + c.hex + ';"></div><div class="swatch-name">' + c.name + '</div><div class="swatch-hex">' + c.hex + '</div></div>';
+        }).join('') + '</div>',
+    });
+
+    const typeCard = addDesignSystemCard(680, dsY, 460, null, 'typography', {
+      title: S.designSystemCards.typographyTitle,
+      html: '<div class="type-sample-group">' +
+        '<div class="type-sample-row"><span class="type-sample-meta">页面标题<br>19px / 700</span><span class="type-sample-text" style="font-size:19px;font-weight:700;letter-spacing:-.01em;">' + S.designSystemCards.typeSamples.pageTitle + '</span></div>' +
+        '<div class="type-sample-row"><span class="type-sample-meta">卡片标题<br>17px / 700</span><span class="type-sample-text" style="font-size:17px;font-weight:700;">' + S.designSystemCards.typeSamples.cardTitle + '</span></div>' +
+        '<div class="type-sample-row"><span class="type-sample-meta">正文<br>14px / 400</span><span class="type-sample-text" style="font-size:14px;">' + S.designSystemCards.typeSamples.body + '</span></div>' +
+        '<div class="type-sample-row"><span class="type-sample-meta">等宽标签<br>12px / 500</span><span class="type-sample-text" style="font-size:12px;font-weight:500;font-family:var(--font-mono);letter-spacing:.12em;text-transform:uppercase;">' + S.designSystemCards.typeSamples.monoLabel + '</span></div>' +
+        '<div class="type-sample-row"><span class="type-sample-meta">墨水数字<br>22px / 700</span><span class="type-sample-text" style="font-size:22px;font-weight:700;font-family:var(--font-mono);">' + S.designSystemCards.typeSamples.inkNum + '</span></div>' +
+        '</div>',
+    });
+
+    const compCard = addDesignSystemCard(1160, dsY, 300, null, 'components', {
+      title: S.designSystemCards.componentsTitle,
+      html: '<div style="display:flex;flex-direction:column;gap:12px;">' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' + btn('显示到屏幕', 'primary') + btn('全选') + '</div>' +
+        inputBox('', S.designSystemCards.componentSamples.inputPlaceholder) +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' + chip('已连接', '#57c785') + chip('可升级', '#e3b341') + chip('连接失败', '#f4776b') + '</div>' +
+        '<div style="display:flex;align-items:center;gap:8px;">' + battHex(95, '#57c785') + '<span style="font-family:var(--font-mono);font-size:12px;color:#a6afbd;">95%</span>' + battHex(62, '#a6afbd') + '<span style="font-family:var(--font-mono);font-size:12px;color:#a6afbd;">62%</span></div>' +
+        '</div>',
+    });
+
+    const hexCard = addDesignSystemCard(1480, dsY, 320, null, 'custom', {
+      title: S.designSystemCards.hexTitle,
+      html: '<div style="display:flex;flex-direction:column;gap:14px;">' +
+        '<div style="height:110px;border-radius:8px;background:#191d24;border:1px solid rgba(255,255,255,.08);position:relative;overflow:hidden;">' +
+          hexGrid(320, 110, 16, '#2b323d', 1) +
+          '<div style="position:relative;padding:10px 12px;font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;color:#8791a0;">PANEL TEXTURE</div>' +
+        '</div>' +
+        '<ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--text-secondary);">' +
+          S.designSystemCards.hexUsage.map(function (u) {
+            return '<li style="padding-left:12px;position:relative;"><span style="position:absolute;left:0;top:8px;width:4px;height:4px;border-radius:50%;background:var(--accent);"></span>' + u + '</li>';
+          }).join('') +
+        '</ul>' +
+        '</div>',
+    });
+
+    /* ── Row 3：设计交付（4 屏，按操作链路排列） ── */
+    const r3Start = maxY([colorCard, typeCard, compCard, hexCard], 80);
+    addSection(r3Start, S.sections.deliverables);
+    const pagesY = r3Start + 60;
+
+    /* 屏 1：我的屏幕 */
+    const devCard1 =
+      '<div style="background:#20252d;border:1px solid #ff7d3f;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:9px;box-shadow:0 0 0 1px rgba(255,125,63,.14);">' +
+        '<div style="display:flex;align-items:center;gap:10px;">' + checkbox(true) +
+          '<strong style="font-size:15px;letter-spacing:.01em;">ELINK-BWR-8AB234</strong>' +
+          '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;">' + battHex(95, '#57c785') + '<span style="font-family:var(--font-mono);font-size:12px;color:#a6afbd;">95%</span></span></div>' +
+        '<div style="font-family:var(--font-mono);font-size:12px;letter-spacing:.02em;"><span style="color:#57c785;">已连接</span><span style="color:#8791a0;"> · 默认界面 · V1.5.56</span></div>' +
+        '<div style="display:flex;align-items:center;font-size:13px;color:#a6afbd;min-height:24px;">详细信息<span style="margin-left:auto;font-size:11px;">▾</span></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' + btn('断开') + btn('更多 ▾') + '</div>' +
+      '</div>';
+    const devCard2 =
+      '<div style="background:#20252d;border:1px solid #ff7d3f;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:9px;box-shadow:0 0 0 1px rgba(255,125,63,.14);">' +
+        '<div style="display:flex;align-items:center;gap:10px;">' + checkbox(true) +
+          '<strong style="font-size:15px;letter-spacing:.01em;">ELINK-BWR-77E0B4</strong>' +
+          '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;">' + battHex(62, '#a6afbd') + '<span style="font-family:var(--font-mono);font-size:12px;color:#a6afbd;">62%</span></span></div>' +
+        '<div style="font-family:var(--font-mono);font-size:12px;letter-spacing:.02em;color:#8791a0;">未连接 · 上次 昨天 21:02</div>' +
+        '<div style="font-size:12.5px;color:#e3b341;background:rgba(227,179,65,.1);border:1px solid rgba(227,179,65,.3);border-radius:8px;padding:8px 10px;">可升级至固件 1.5.56 · 连接后可用</div>' +
+        '<div style="display:flex;align-items:center;font-size:13px;color:#a6afbd;min-height:24px;">详细信息<span style="margin-left:auto;font-size:11px;">▾</span></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' + btn('连接', 'primary') + btn('更多 ▾') + '</div>' +
+      '</div>';
+    const pageScreens = pageShell(S.pages.screens.sub, 'screens',
+      '<div style="position:relative;background:#191d24;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px;overflow:hidden;flex:none;">' +
+        hexGrid(380, 340, 16, '#2b323d', 0.9) +
+        '<div style="position:relative;display:flex;flex-direction:column;gap:12px;">' +
+          '<div>' + kicker('MY SCREENS') +
+            '<div style="display:flex;align-items:baseline;gap:8px;margin-top:4px;"><span style="font-size:19px;font-weight:700;">我的屏幕</span><span style="font-family:var(--font-mono);font-size:12px;color:#8791a0;">2 台已登记</span></div></div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + btn('搜索并连接屏幕', 'primary') + btn('全选') + btn('取消选择') + '</div>' +
+          '<div style="font-size:12px;color:#8791a0;line-height:1.6;">在蓝牙窗口选中屏幕后，网页会连接并读取状态。长设备号收进「详细信息」，卡片只留常用信息。</div>' +
+          devCard1 + devCard2 +
+        '</div>' +
+      '</div>' +
+      '<div style="background:#0d1014;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-top:auto;">' +
+        '<span style="font-family:var(--font-mono);font-size:12px;color:#a6afbd;">默认界面 · 已选 2 台</span>' +
+        '<div style="display:flex;gap:8px;">' + btn('读取所选屏幕状态') + '<span style="flex:1;display:flex;">' + btn('显示到屏幕', 'primary-full') + '</span></div>' +
+      '</div>');
+
+    /* 屏 2：添加提醒 */
+    const pageReminders = pageShell(S.pages.reminders.sub, 'reminders',
+      '<div style="position:relative;background:#191d24;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px;overflow:hidden;">' +
+        hexGrid(380, 240, 16, '#2b323d', 0.7) +
+        '<div style="position:relative;display:flex;flex-direction:column;gap:12px;">' +
+          kicker('NEW REMINDER', '屏幕独立执行') +
+          '<div style="font-size:19px;font-weight:700;">添加任务提醒</div>' +
+          field('提醒标题', inputBox('', '例如：晚间用药')) +
+          field('提醒内容', '<div style="padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.10);background:#12151a;font-size:13.5px;min-height:56px;color:#eceff4;">饭后服药，记得喝水</div>') +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+            field('提醒时间', inputBox('2026-12-12 20:00')) +
+            field('重复', '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.10);background:#12151a;font-size:13.5px;">仅这一次<span style="font-size:11px;color:#8791a0;">▾</span></div>') +
+          '</div>' +
+          '<div style="display:flex;align-items:center;font-size:13px;color:#a6afbd;">高级选项<span style="margin-left:auto;font-size:11px;">▾</span></div>' +
+          '<div style="font-size:13px;color:#a6afbd;">提醒屏幕（可多选）</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;">' +
+            '<div style="display:flex;align-items:center;gap:10px;font-size:14px;">' + checkbox(true) + '客厅 · ELINK-BWR-8AB234</div>' +
+            '<div style="display:flex;align-items:center;gap:10px;font-size:14px;">' + checkbox(false) + '卧室 · ELINK-BWR-77E0B4</div>' +
+          '</div>' +
+          btn('添加提醒', 'primary-full') +
+        '</div>' +
+      '</div>' +
+      '<div style="background:#191d24;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+        kicker('PREVIEW') +
+        '<div style="font-size:15px;font-weight:700;">屏幕预览</div>' +
+        inkCard('<div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.04em;"><span>2026-12-12 周六</span><span>20:00</span></div>' +
+          '<div style="font-size:20px;font-weight:700;letter-spacing:-.01em;">晚间用药</div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:10px;"><span style="color:#c0442c;">客厅</span><span>ELINK-BWR-8AB234</span></div>') +
+      '</div>');
+
+    /* 屏 3：上传图片 */
+    const pageUpload = pageShell(S.pages.upload.sub, 'content',
+      '<div style="position:relative;background:#191d24;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px;overflow:hidden;">' +
+        hexGrid(380, 200, 16, '#2b323d', 0.7) +
+        '<div style="position:relative;display:flex;flex-direction:column;gap:12px;">' +
+          kicker('UPLOAD', '250 × 122 · 黑白红') +
+          '<div style="font-size:19px;font-weight:700;">上传图片</div>' +
+          '<div style="border:1.5px dashed rgba(255,125,63,.45);border-radius:12px;padding:26px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;background:rgba(255,125,63,.05);">' +
+            '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ff7d3f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>' +
+            '<span style="font-size:13px;color:#a6afbd;">点按、拖入或粘贴图片（限 2MB）</span>' +
+          '</div>' +
+          field('图片名称', inputBox('我的图片')) +
+          '<div style="display:flex;align-items:center;font-size:13px;color:#a6afbd;">调整位置（可选）<span style="margin-left:auto;font-size:11px;">▾</span></div>' +
+          btn('保存并显示到屏幕', 'primary-full') +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' + btn('保存图片') + btn('新建图片') + '</div>' +
+          '<div style="font-size:12px;color:#8791a0;line-height:1.6;">点「保存并显示到屏幕」后自动选中图片并跳到我的屏幕，勾选屏幕确认即可发送。</div>' +
+        '</div>' +
+      '</div>' +
+      '<div style="background:#191d24;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+        kicker('PREVIEW') +
+        '<div style="font-size:15px;font-weight:700;">图片预览</div>' +
+        inkCard('<svg viewBox="0 0 226 78" style="width:100%;height:100%;" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+          '<circle cx="168" cy="26" r="12" fill="none" stroke="#c0442c" stroke-width="2"/>' +
+          '<path d="M8 66 L62 30 L96 54 L140 22 L182 52 L218 34" fill="none" stroke="#191b1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<path d="M8 70 H218" stroke="#191b1e" stroke-width="1.5"/>' +
+        '</svg>') +
+        '<div style="display:flex;gap:8px;">' +
+          '<span style="flex:1;height:34px;border-radius:4px;background:#f4f2ec;border:1px solid #333a45;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:10px;color:#191b1e;">日出湖景</span>' +
+          '<span style="flex:1;height:34px;border-radius:4px;background:#f4f2ec;border:1px solid #333a45;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:10px;color:#191b1e;">晚樱</span>' +
+          '<span style="flex:1;height:34px;border-radius:4px;background:#f4f2ec;border:1px solid #333a45;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:10px;color:#191b1e;">书桌</span>' +
+        '</div>' +
+      '</div>');
+
+    /* 屏 4：任务记录 */
+    function jobRow(time, device, action, chipHtml) {
+      return '<div style="display:grid;grid-template-columns:1.2fr 1fr auto;gap:10px;align-items:center;padding:11px 2px;border-top:1px solid rgba(255,255,255,.06);">' +
+        '<div><div style="font-family:var(--font-mono);font-size:12px;color:#eceff4;">' + time + '</div><div style="font-family:var(--font-mono);font-size:10.5px;color:#8791a0;margin-top:2px;">' + device + '</div></div>' +
+        '<div style="font-size:13px;color:#a6afbd;">' + action + '</div>' +
+        '<div>' + chipHtml + '</div>' +
+      '</div>';
+    }
+    const pageHistory = pageShell(S.pages.history.sub, 'history',
+      '<div style="position:relative;background:#191d24;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px;overflow:hidden;">' +
+        hexGrid(380, 260, 16, '#2b323d', 0.5) +
+        '<div style="position:relative;display:flex;flex-direction:column;gap:10px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' + kicker('JOB LOG') +
+            '<div style="display:flex;gap:8px;align-items:center;">' +
+              '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#a6afbd;">' + checkbox(true) + '实时更新</span>' +
+              btn('刷新记录') +
+            '</div></div>' +
+          '<div style="font-size:19px;font-weight:700;">任务记录</div>' +
+          '<div style="display:grid;grid-template-columns:1.2fr 1fr auto;gap:10px;padding:0 2px 8px;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:#8791a0;">' +
+            '<span>时间 / 设备</span><span>操作</span><span>状态</span></div>' +
+          jobRow('12-11 20:32', 'ELINK-BWR-8AB234', '显示图片「日出湖景」', chip('成功', '#57c785')) +
+          jobRow('12-11 19:05', 'ELINK-BWR-77E0B4', '写入提醒「晚间用药」', chip('成功', '#57c785')) +
+          jobRow('12-11 18:40', 'ELINK-BWR-77E0B4', '同步时间', chip('等待中', '#e3b341')) +
+          '<div style="font-size:12px;color:#8791a0;line-height:1.6;margin-top:4px;">更新进度时保留展开的回执。取消「实时更新」可停留阅读，设备任务仍会继续执行。</div>' +
+        '</div>' +
+      '</div>');
+
+    addPage(100, pagesY, 390, 844, S.pages.screens.label, pageScreens);
+    addPage(540, pagesY, 390, 844, S.pages.reminders.label, pageReminders);
+    addPage(980, pagesY, 390, 844, S.pages.upload.label, pageUpload);
+    addPage(1420, pagesY, 390, 844, S.pages.history.label, pageHistory);
+  }
+
+  initContent();
+
+  const r = viewport.getBoundingClientRect();
+  panX = r.width * 0.04;
+  panY = r.height * 0.04;
+  updateTransform();
+})();
+</script>
+</body>
+</html>
