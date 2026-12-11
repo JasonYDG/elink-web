@@ -190,13 +190,16 @@ function fleet(){
             buttons.className="actions";buttons.append(connect,disconnect,inspect,remove);card.append(label,mac,figure,status,info,firmwareNotice,note,identity,buttons);card.view={check,name,mac,status,info,firmwareNotice,note,seen,connect,disconnect,inspect,remove,image,caption,figure,metrics};host.append(card);
         }
         const v=card.view,s=d.state||{};v.check.checked=targets.has(d.address);v.name.textContent=d.name;v.mac.textContent=d.address;
-        v.status.textContent=(typeof portable!=="undefined"&&portable.address===d.address&&portable.device?.gatt.connected?ui("已连接 · "):ui("未连接 · "))+(pending(d.address)?ui("处理中 · "):"")+modeLabel(s);
-        v.note.textContent=pageIssue(d,action);v.note.hidden=s.protocol!==1||!v.note.textContent;
+        const attempt=typeof portable!=="undefined"&&portable.attempt?.address===d.address?portable.attempt:null;
+        const connected=typeof portable!=="undefined"&&portable.address===d.address&&!!portable.session&&!!portable.device?.gatt.connected;
+        v.status.textContent=(connected?ui("已连接 · "):attempt?.pending?ui("连接中 · "):ui("未连接 · "))+(pending(d.address)?ui("处理中 · "):"")+modeLabel(s);
+        v.note.textContent=attempt?.error&&!connected?ui("连接失败：{0}",ELinkI18n.diagnostic(attempt.error)):s.protocol===1?pageIssue(d,action):"";
+        v.note.hidden=!v.note.textContent;
         const currentVersion=firmwareVersions[s.firmware_id], branch=ELinkProtocol.hardwareBranch(s,firmwareVersions);
         v.info.textContent=(currentVersion?"V"+currentVersion:s.protocol===1?ui("版本待识别"):ui("状态待读取"))+(branch?" · "+branch.label:"")+(Number.isFinite(s.battery_percent)?ui(" · 电量约{0}%", s.battery_percent):"");v.metrics.textContent=(s.protocol===1?ui("显示序号：{0}", s.display_generation):ui("状态待读取"))+(Number.isFinite(s.battery_mv)?ui("\n电压：{0}V", (s.battery_mv/1000).toFixed(3)):"")+(s.preview_error?ui("\n读图：{0}", s.preview_error):"");
         v.firmwareNotice.hidden=!(ELinkProtocol.otaBoard(s,firmwareVersions)&&currentVersion&&onlinePackage&&onlineVersion&&currentVersion.localeCompare(onlineVersion,"en",{numeric:true})<0);
         if(!v.firmwareNotice.hidden)v.firmwareNotice.textContent=ui("可升级至固件 {0}",onlineVersion);
-        v.seen.textContent=ui("{0} · 最近记录：{1}", typeof portable!=="undefined"&&portable.address===d.address&&portable.device?.gatt.connected?ui("此设备蓝牙 · 已连接"):ui("未连接 · 操作时先重连"), new Date(d.updated*1000).toLocaleString(ELinkI18n.language));
+        v.seen.textContent=ui("{0} · 最近记录：{1}", connected?ui("此设备蓝牙 · 已连接"):ui("未连接 · 操作时先重连"), new Date(d.updated*1000).toLocaleString(ELinkI18n.language));
         const preview=d.preview;v.figure.classList.toggle("is-empty",!preview);v.image.hidden=!preview;v.caption.textContent=preview?.label||(s.preview_error?ui("画面未读到，请重试"):ui("暂无画面，读取状态后显示"));
         if(preview&&v.previewUrl!==preview.url){v.image.src=resource(preview.url);v.previewUrl=preview.url;}
         v.remove.disabled=batching||state.jobs.some(j=>j.address===d.address&&["running","awaiting_display"].includes(j.status));
@@ -254,7 +257,10 @@ function clockReadback(s){
     line.textContent=(en?"Last clock update: ":"上次时钟刷新 · ")+(modes[s.last_clock_wave]||"—")+
         (en?" · Consecutive partials: ":" · 连续局刷 ")+s.clock_partial_count;
 }
-function displayDevice(){const d=selected(),s=d?.state||{};clockReadback(s);const single=targets.size===1,pending=state.jobs.some(j=>j.address===d?.address&&["queued","waiting","running","awaiting_display"].includes(j.status));for(const b of document.querySelectorAll("[data-elk]"))b.disabled=!(single&&d&&s.protocol===1)||pending;const full=$("refresh-mode").querySelector('[value="0"]');full.hidden=full.disabled=!(s.zkc21v||s.four_color);$("refresh-mode").querySelector('[value="1"]').disabled=!s.global_clock_refresh;$("refresh-mode").querySelector('[value="2"]').disabled=!s.minute_region_refresh;for(const id of ["sync","probe"])$(id).disabled=!single||!d||pending;const otaBoard=ELinkProtocol.otaBoard(s,firmwareVersions),wrongBoard=otaBoard&&otaPackage&&(otaPackage.board?otaPackage.board!==otaBoard:!otaPackage.images?.some(i=>i.board===otaBoard));$("ota-install").disabled=!(single&&d&&otaBoard&&otaPackage)||!!wrongBoard||pending;$("ota-target").textContent=single&&wrongBoard?ui("升级包与屏幕硬件不匹配"):single&&s.protocol===1&&!ELinkProtocol.otaBoard(s,firmwareVersions)?ui("此硬件分支尚无可用 OTA"):ui("升级对象：{0}", single&&d?d.address:ui("请只选择一台屏幕"));$("settings-note").textContent=single&&d?ui("设置对象：{0}", d.address):ui("单台设置请只选择一台屏幕");fleet();}
+function otaLinkReady(d){
+    return !!(d&&typeof portable!=="undefined"&&portable.address===d.address&&portable.session&&portable.device?.gatt.connected&&!d.state?.capabilities_stale);
+}
+function displayDevice(){const d=selected(),s=d?.state||{};clockReadback(s);const single=targets.size===1,pending=state.jobs.some(j=>j.address===d?.address&&["queued","waiting","running","awaiting_display"].includes(j.status));for(const b of document.querySelectorAll("[data-elk]"))b.disabled=!(single&&d&&s.protocol===1)||pending;const full=$("refresh-mode").querySelector('[value="0"]');full.hidden=full.disabled=!(s.zkc21v||s.four_color);$("refresh-mode").querySelector('[value="1"]').disabled=!s.global_clock_refresh;$("refresh-mode").querySelector('[value="2"]').disabled=!s.minute_region_refresh;for(const id of ["sync","probe"])$(id).disabled=!single||!d||pending;const otaBoard=ELinkProtocol.otaBoard(s,firmwareVersions),wrongBoard=otaBoard&&otaPackage&&(otaPackage.board?otaPackage.board!==otaBoard:!otaPackage.images?.some(i=>i.board===otaBoard));$("ota-install").disabled=!(single&&otaLinkReady(d)&&otaBoard&&otaPackage)||!!wrongBoard||pending;$("ota-target").textContent=single&&d&&!otaLinkReady(d)?ui("升级前请连接 {0} 并读取状态",d.name||d.address):single&&wrongBoard?ui("升级包与屏幕硬件不匹配"):single&&s.protocol===1&&!ELinkProtocol.otaBoard(s,firmwareVersions)?ui("此硬件分支尚无可用 OTA"):ui("升级对象：{0}", single&&d?d.address:ui("请只选择一台屏幕"));$("settings-note").textContent=single&&d?ui("设置对象：{0}", d.address):ui("单台设置请只选择一台屏幕");fleet();}
 function loadSettings(){const d=selected();if(!d)return;const s=d.state||{},c=d.settings||{};const mode=s.four_color?0:s.zkc21v?(s.minute_region_refresh&&(s.mode??c.mode??2)!==0?2:0):(c.mode??s.mode)===1?1:2;$("refresh-mode").value=mode;$("full-every").value=Math.max(1,Math.min(60,c.full_every??s.full_every??10));const minutes=c.refresh_minutes??s.clock_refresh_minutes??5;const options=$("refresh-minutes");if(![...options.options].some(o=>Number(o.value)===minutes))options.add(new Option(ui("已保存：每 {0} 分钟", minutes),minutes));options.value=minutes;const zone=c.clock_timezone??s.clock_timezone??"local",menu=$("clock-timezone");if(menu.options&&![...menu.options].some(o=>o.value===zone))menu.add(new Option(zone,zone));menu.value=zone;updateClockPreview();minuteWarning();$("advertise-minutes").value=c.advertise_minutes??s.advertise_every_minutes??1;const window=c.window_seconds??s.advertise_window_seconds??0;$("connection-mode").value=window===0?"continuous":"window";$("window-seconds").value=window||60;connectionMode();showSaved();}
 function showSaved(){renderSelection();}
 function jobsTable(force=false){
@@ -439,7 +445,7 @@ $("ota-online").onclick=()=>{
     if(!path)return;
     return perform(button,()=>loadOTAPackage(async()=>{const r=await fetch(new URL(path,location.href).href,{cache:"no-store"});if(!r.ok)throw Error(ui("在线固件加载失败（HTTP {0}），请稍后重试或选择本地升级包",r.status));return r.blob();}));
 };
-$("ota-install").onclick=()=>perform($("ota-install"),async()=>{const candidate=otaPackage;if(!candidate)throw Error(ui("请先选择并验证 .elink-update.json 升级包"));const d=singleDevice();if(!await confirmAction(ui("将为 {0}（{1}）安装固件 {2}。请保持屏幕供电、网页前台，并关闭其他蓝牙控制端。", d.name||d.address, d.address, candidate.version),"UPDATE"))return;if(singleDevice().address!==d.address||otaPackage!==candidate)throw Error(ui("升级对象或升级包已变化，请重新确认"));await queue("ota",{package:candidate});});
+$("ota-install").onclick=()=>perform($("ota-install"),async()=>{const candidate=otaPackage;if(!candidate)throw Error(ui("请先选择并验证 .elink-update.json 升级包"));const d=singleDevice();if(!otaLinkReady(d))throw Error(ui("升级前请连接 {0} 并读取状态",d.name||d.address));if(!await confirmAction(ui("将为 {0}（{1}）安装固件 {2}。请保持屏幕供电、网页前台，并关闭其他蓝牙控制端。", d.name||d.address, d.address, candidate.version),"UPDATE"))return;if(singleDevice().address!==d.address||otaPackage!==candidate)throw Error(ui("升级对象或升级包已变化，请重新确认"));if(!otaLinkReady(singleDevice()))throw Error(ui("升级前请连接 {0} 并读取状态",d.name||d.address));await queue("ota",{package:candidate});});
 let cropImage=null,cropOriginal=null,cropLoad=0,drag=null;
 function cropValues(){return {rotation:Number($("crop-rotation").value),mode:$("crop-fit").value,zoom:Number($("crop-scale").value)/100,x:Number($("crop-x").value)/100,y:Number($("crop-y").value)/100};}
 function cropGeometry(){const c=cropValues(),scale=(c.mode==="cover"?Math.max:Math.min)(250/cropImage.width,122/cropImage.height)*c.zoom,w=cropImage.width*scale,h=cropImage.height*scale;return {w,h,rx:Math.max(0,(w-250)/2),ry:Math.max(0,(h-122)/2)};}
@@ -521,7 +527,7 @@ $("console-language").onchange=async event=>{
     $("save-reminder").textContent=editingReminder?ui("保存修改"):ui("添加提醒");
     $("reminder-zone").textContent=ui("按本机时区：{0}",Intl.DateTimeFormat().resolvedOptions().timeZone);
     $("portable-status").textContent=portable.device?.gatt?.connected
-        ?ui("已连接 {0} · 本机蓝牙",portable.device.name):ui("先搜索附近屏幕，再在对应卡片连接");
+        ?ui("已连接 {0} · 本机蓝牙",portable.device.name):ui("在列表中连接已登记屏幕，或搜索并连接附近屏幕");
     try{
         const path=art?.path;
         if(path && path!==originalPath){

@@ -141,15 +141,35 @@ test("migration rejects a different screen or declined association",async()=>{
     await assert.rejects(vm.runInContext('ELinkBLE.connect(oldAddress,{allowChooser:true})',declined.context),/不是当前屏幕/);
 });
 
-test("search registers a new screen without connecting, then its card switches away from the selected old screen",async()=>{
+test("choosing a screen switches to it and reads its status without another picker or card click",async()=>{
     const h=await harness(),old=vm.runInContext('portable.address',h.context),registered=[];
     const other={id:"second-screen",name:"ELINK-BWR-EE0002",gatt:{connected:false,disconnect(){this.connected=false;},async connect(){this.connected=true;return this;},getPrimaryService:h.device.gatt.getPrimaryService}};
-    h.context.navigator.bluetooth={requestDevice:async()=>other};h.context.targets.add(old);h.context.perform=async(button,fn)=>fn();
+    let prompts=0;h.context.navigator.bluetooth={requestDevice:async()=>{prompts++;return other;}};h.context.targets.add(old);h.context.perform=async(button,fn)=>fn();
+    h.store.summary=()=>({jobs:[],devices:registered});
     h.store.api=async(path,b)=>{registered.push({path,...b});return {address:b.address};};let selected;h.context.selectDevice=a=>selected=a;
     await vm.runInContext('$("scan").onclick()',h.context);const next=selected;
-    assert.notEqual(next,old);assert.equal(registered.length,1);assert.equal(registered[0].address,next);assert.equal(h.device.gatt.connected,true);assert.equal(other.gatt.connected,false);assert.equal(h.commands.length,0);assert.equal(h.jobs.length,0);assert.equal(vm.runInContext('portable.address',h.context),old);
-    vm.runInContext('$("portable-address").value="AA:BB:CC:EE:00:01"',h.context);h.context.nextAddress=next;
-    assert.equal(await vm.runInContext('ELinkBLE.connect(nextAddress)',h.context),next);assert.equal(h.device.gatt.connected,false);assert.equal(other.gatt.connected,true);assert.equal(vm.runInContext('portable.address',h.context),next);assert.equal(h.commands.length,0);
+    assert.notEqual(next,old);assert.equal(registered.length,1);assert.equal(registered[0].address,next);
+    assert.equal(prompts,1);assert.equal(h.device.gatt.connected,false);assert.equal(other.gatt.connected,true);
+    assert.equal(vm.runInContext('portable.address',h.context),next);assert.equal(h.values.get(next).protocol,1);
+    assert.ok(h.commands.some(b=>b[0]===0x93));assert.equal(h.jobs.length,0);
+});
+
+test("a failed picker connection exposes the service error on the selected card and allows retry",async()=>{
+    const h=await harness({freshTab:true}),c=h.context;
+    let prompts=0,selected;
+    c.navigator.bluetooth={requestDevice:async()=>{prompts++;return h.device;}};
+    c.perform=async(button,fn)=>fn();c.selectDevice=address=>selected=address;
+    const service=h.device.gatt.getPrimaryService;
+    h.device.gatt.getPrimaryService=async()=>{throw Error("service unavailable");};
+    await assert.rejects(vm.runInContext('$("scan").onclick()',c),/service unavailable/);
+    assert.equal(selected,h.actualAddress);
+    assert.equal(vm.runInContext('portable.attempt.address',c),selected);
+    assert.equal(vm.runInContext('portable.attempt.error',c),"service unavailable");
+    assert.equal(h.device.gatt.connected,false);
+    h.device.gatt.getPrimaryService=service;c.addr=selected;
+    await vm.runInContext('connectScreen(addr)',c);
+    assert.equal(prompts,1);assert.equal(vm.runInContext('portable.attempt.error',c),"");
+    assert.equal(h.device.gatt.connected,true);
 });
 
 test("cancelled or busy search and a mismatched card preserve the current connection",async()=>{

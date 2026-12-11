@@ -1,6 +1,8 @@
-# ELINK Web 1.1.66
+# ELINK Web 1.1.67
      
 [Firmware 1.5.55 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+Choosing a nearby screen connects to its GATT service and reads its status in one step. The card shows connection errors and the OTA button requires a live link to the selected screen.
 
 Screen commands reuse the selected Bluetooth device. If the browser needs permission, choose Connect on its card. A restored connection selects its screen when the selection is empty.
 

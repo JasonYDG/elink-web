@@ -8,9 +8,26 @@ function harness(fetcher=async()=>new Response(raw),online=true){
     elements["ota-file"].files=[];elements["ota-online"].dataset=online?{package:packagePath}:{};elements["ota-online"].disabled=!online;
     const calls=[],requests=[],messages=[],queued=[],confirmations=[],c={ELinkProtocol:P,$:id=>elements[id],URL,location:{href:"https://example.test/elink-web/"},currentAddress:"AA:BB:CC:DD:EE:01",singleDevice:()=>({address:c.currentAddress,name:"Test screen"}),confirmAction:async(text,phrase)=>{confirmations.push({text,phrase});return false;},queue:async(action,payload)=>queued.push({action,payload}),fetch:async(...args)=>{requests.push(args);return fetcher(...args);},api:async(url,body)=>{calls.push(url);assert.equal(url,"/api/ota/validate");const {raw,...meta}=await OTA.validate(body.package);return meta;},message:(...args)=>messages.push(args),editLabel(){},operationLocks(){}};
     require("./locale-context.cjs")(c);c.displayDevice=()=>{elements["ota-install"].disabled=!vm.runInContext("otaPackage",c);};
-    vm.runInContext('let otaPackage=null;\n'+source.split(/\r?\n/).find(line=>line.startsWith("async function perform("))+"\n"+source.slice(source.indexOf("async function loadOTAPackage("),source.indexOf('let cropImage=')),c);
+    c.portable={address:c.currentAddress,device:{gatt:{connected:true}},session:"test-device"};
+    vm.runInContext('let otaPackage=null;\n'+source.slice(source.indexOf("function otaLinkReady("),source.indexOf("function displayDevice("))+source.split(/\r?\n/).find(line=>line.startsWith("async function perform("))+"\n"+source.slice(source.indexOf("async function loadOTAPackage("),source.indexOf('let cropImage=')),c);
     return {c,elements,calls,requests,messages,queued,confirmations,selected:()=>vm.runInContext("otaPackage",c)};
 }
+
+test("loading an OTA package cannot start an update on a disconnected or stale screen",async()=>{
+    const h=harness(),link=h.c.portable;
+    await h.elements["ota-online"].onclick();
+    link.device.gatt.connected=false;
+    await h.elements["ota-install"].onclick();
+    assert.equal(h.confirmations.length,0);assert.match(h.messages.at(-1)[0],/升级前请连接/);
+    link.device.gatt.connected=true;
+    h.c.singleDevice=()=>({address:h.c.currentAddress,state:{capabilities_stale:true}});
+    await h.elements["ota-install"].onclick();
+    assert.equal(h.confirmations.length,0);
+    h.c.singleDevice=()=>({address:h.c.currentAddress,state:{protocol:1}});
+    h.c.confirmAction=async()=>{link.device.gatt.connected=false;return true;};
+    await h.elements["ota-install"].onclick();
+    assert.equal(h.queued.length,0);assert.match(h.messages.at(-1)[0],/升级前请连接/);
+});
 
 test("same-chip screens reject swapped identity tags and older paired packages remain selectable",async()=>{
     const legacy=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.51.ota.json")));
@@ -110,6 +127,7 @@ test("OTA requires target/version confirmation and rejects a changed target or p
     const h=harness();await h.elements["ota-online"].onclick();await h.elements["ota-install"].onclick();
     assert.equal(h.confirmations[0].phrase,"UPDATE");assert.match(h.confirmations[0].text,/AA:BB:CC:DD:EE:01.*1\.5\.55/);assert.equal(h.queued.length,0);
     h.c.confirmAction=async()=>{h.c.currentAddress="AA:BB:CC:DD:EE:02";return true;};await h.elements["ota-install"].onclick();assert.equal(h.queued.length,0);assert.match(h.messages.at(-1)[0],/已变化/);
+    h.c.currentAddress=h.c.portable.address;
     h.c.confirmAction=async()=>{vm.runInContext("otaPackage=null",h.c);return true;};await h.elements["ota-install"].onclick();assert.equal(h.queued.length,0);
     await h.elements["ota-online"].onclick();h.c.confirmAction=async()=>true;await h.elements["ota-install"].onclick();
     assert.equal(h.queued.length,1);assert.equal(h.queued[0].action,"ota");assert.deepEqual(Array.from(h.queued[0].payload.package.images,i=>i.firmware_id),["57c12956","5e03e1f4","8ae9c3bb"]);
