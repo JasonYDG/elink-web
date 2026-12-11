@@ -31,17 +31,24 @@ button.primary:hover:not(:disabled){background:var(--accent-2);border-color:var(
 </div>
 <div id="state">尚未连接。</div>
 <pre id="log"></pre>
+<!-- browser-ble.js expects these console elements; they stay hidden on this single-purpose page. -->
+<input id="portable-address" type="hidden">
+<span id="portable-status" hidden></span>
+<button id="scan" type="button" hidden></button>
 </main>
 <script src="messages-en.js?v=1.4.2"></script>
 <script src="i18n.js?v=1.4.2"></script>
 <script src="protocol.js?v=1.4.2"></script>
 <script src="ota.js?v=1.4.2"></script>
+<script src="render.js?v=1.4.2"></script>
 <script>
 "use strict";
 // Minimal local-store shim: the upgrade path only needs job/state bookkeeping.
 window.ELinkLocal = new Proxy({
     ready: Promise.resolve(),
     async tick(){},
+    async withOwner(action){return action();},
+    isOwner: () => true,
     device: () => ({settings: window.ELinkProtocol.settings()}),
     job: () => null,
     summary: () => ({jobs: [], reminders: [], devices: []}),
@@ -65,42 +72,44 @@ window.message = (text, isError) => log(text, isError ? "[error]" : "");
     log("config " + cfg.version + " · firmware map " + Object.keys(window.firmwareVersions).length + " 条");
 })().catch(e => log(e.message, "[error]"));
 let address = "", jobSeq = 0, pkg = null;
+// browser-ble.js reads the app.js-shaped global `state` from its visibilitychange recovery path.
+let state = {devices: [], templates: [], jobs: [], plans: [], reminders: []};
 const $ = id => document.getElementById(id);
 function log(text, tag){
     $("log").textContent += (tag ? tag + " " : "") + text + "\n";
     $("log").scrollTop = $("log").scrollHeight;
 }
 function mkJob(action, payload){return {id: String(jobSeq++), address, action, payload, status: "running", committed: false};}
-function state(text){$("state").textContent = text;}
+function setStatus(text){$("state").textContent = text;}
 $("connect").onclick = () => { $("connect").disabled = true; ELinkBLE.connect("", {allowChooser: true}).then(async addr => {
     address = addr;
-    state("已连接：" + addr);
+    setStatus("已连接：" + addr);
     log("已连接 " + addr);
     $("read").disabled = false;
     try { await readState(); } catch(e){ log(e.message, "[error]"); }
-}).catch(e => { $("connect").disabled = false; state("连接失败：" + e.message); log(e.message, "[error]"); }); };
+}).catch(e => { $("connect").disabled = false; setStatus("连接失败：" + e.message); log(e.message, "[error]"); }); };
 let lastState = null;
 async function readState(){
-    state("读取状态…");
+    setStatus("读取状态…");
     const s = await ELinkBLE.execute(mkJob("probe", {}));
     lastState = s;
     const version = window.firmwareVersions[s.firmware_id] || s.firmware_id;
     log("状态：固件 " + version + "（" + s.firmware_id + "）模式 " + s.display_mode + " 电压 " + (s.battery_mv ?? "?") + "mV 四色：" + (s.four_color ? "是" : "否"));
     if(!s.four_color){
-        state("读到的不是四色硬件（固件 " + version + "），此页仅用于四色机升级，不开放升级。");
+        setStatus("读到的不是四色硬件（固件 " + version + "），此页仅用于四色机升级，不开放升级。");
         $("upgrade").disabled = true;
     } else if(version.localeCompare("1.5.56","en",{numeric:true}) >= 0){
-        state("固件已是 " + version + "，无需升级。");
+        setStatus("固件已是 " + version + "，无需升级。");
         $("upgrade").disabled = true;
     } else {
-        state("四色硬件 · 固件 " + version + " · 电压 " + (s.battery_mv ?? "?") + "mV · 可以升级到 1.5.56");
+        setStatus("四色硬件 · 固件 " + version + " · 电压 " + (s.battery_mv ?? "?") + "mV · 可以升级到 1.5.56");
         $("upgrade").disabled = false;
     }
     return s;
 }
 $("read").onclick = () => { $("read").disabled = true; readState().then(() => { $("read").disabled = false; }).catch(e => { $("read").disabled = false; log(e.message, "[error]"); }); };
 $("upgrade").onclick = async () => {
-    if(!lastState || !lastState.four_color){ state("仅四色硬件可用此页升级。"); return; }
+    if(!lastState || !lastState.four_color){ setStatus("仅四色硬件可用此页升级。"); return; }
     if(!pkg){
         $("upgrade").disabled = true;
         log("加载升级包 firmware/ELink-1.5.56.ota.json…");
@@ -109,14 +118,14 @@ $("upgrade").onclick = async () => {
     }
     if(!confirm("把固件升级到 1.5.56？升级期间不要断电或离开蓝牙范围。")) return;
     $("upgrade").disabled = true;
-    state("正在升级固件，请勿断电…");
+    setStatus("正在升级固件，请勿断电…");
     try {
         const receipt = await ELinkBLE.execute(mkJob("ota", {package: pkg}));
-        state("升级完成：" + (receipt.result || "ok") + "\n" + JSON.stringify(receipt, null, 1));
+        setStatus("升级完成：" + (receipt.result || "ok") + "\n" + JSON.stringify(receipt, null, 1));
         log("升级回执：" + receipt.result, "[done]");
         try { await readState(); $("upgrade").disabled = true; } catch(e){ log(e.message, "[error]"); }
     } catch(e){
-        state("升级失败：" + e.message);
+        setStatus("升级失败：" + e.message);
         log(e.message, "[error]");
         $("upgrade").disabled = false;
     }
