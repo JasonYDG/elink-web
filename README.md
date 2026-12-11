@@ -1,6 +1,8 @@
-# ELINK Web 1.1.68
+# ELINK Web 1.1.69
      
 [Firmware 1.5.55 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+Manual reconnects now retry for about seven seconds instead of three, so a Windows Bluetooth stack that tears down a stale link a little slower no longer ends in an error. When the GATT link is established but drops during the first status read, the console keeps the record, shows “screen lost · waiting for auto-reconnect”, and reconnects on its own without asking for the Bluetooth picker again. A failed manual attempt keeps its error message on the card next to the **Find and reconnect** hint.
 
 The console retries transient Bluetooth errors during connection and service discovery. If the link still fails, choose **Find and reconnect** on the screen's card and select the screen by name. The console keeps its saved settings.
 

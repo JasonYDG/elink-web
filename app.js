@@ -196,8 +196,9 @@ function fleet(){
         v.connect.textContent=rescan?ui("重新搜索并连接"):ui("连接");
         v.connect.setAttribute("aria-label",rescan?ui("重新搜索并连接 {0}",d.name):ui("连接屏幕 {0}",d.address));
         v.status.textContent=(connected?ui("已连接 · "):attempt?.pending?ui("连接中 · "):ui("未连接 · "))+(pending(d.address)?ui("处理中 · "):"")+modeLabel(s);
-        v.note.textContent=attempt?.error&&!connected?ui("连接失败：{0}",ELinkI18n.diagnostic(attempt.error)):s.protocol===1?pageIssue(d,action):"";
-        if(rescan&&!attempt?.pending)v.note.textContent=ui("请点“重新搜索并连接”，在蓝牙列表中选择 {0}。",d.name);
+        const failed=attempt?.error&&!connected;
+        v.note.textContent=failed?ui("连接失败：{0}",ELinkI18n.diagnostic(attempt.error)):s.protocol===1?pageIssue(d,action):"";
+        if(rescan&&!attempt?.pending)v.note.textContent=failed?ui("连接失败：{0} · 请点“重新搜索并连接”，在蓝牙列表中选择 {1}。",ELinkI18n.diagnostic(attempt.error),d.name):ui("请点“重新搜索并连接”，在蓝牙列表中选择 {0}。",d.name);
         v.note.title=attempt?.error&&!connected?ELinkI18n.diagnostic(attempt.error):"";
         v.note.hidden=!v.note.textContent;
         const currentVersion=firmwareVersions[s.firmware_id], branch=ELinkProtocol.hardwareBranch(s,firmwareVersions);

@@ -74,7 +74,7 @@ async function harness(options={}){
     const elements=new Map(),storage=new Map(),intervals=[],context=localeContext({ELinkProtocol:P,ELinkLocal:store,ELinkRenderer:{metadata:async(title,options)=>{const b=new Uint8Array(options.led_blink?157:156);b.set([166,127,1,5]);if(options.led_blink)b[156]=165;P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;},png:()=>"preview",noticeBattery:async()=>{throw Error("unexpected notice render");}},console,crypto,Uint8Array,Uint16Array,Uint32Array,DataView,Date:options.clock?class extends Date{static now(){return options.clock();}}:Date,Math,Set,Map,TextEncoder,Promise,Error,Number,Array,String,Object,location:{reload(){}},document:{visibilityState:"visible"},window:{isSecureContext:true,addEventListener(){}},navigator:{bluetooth:{requestDevice:async()=>device,getDevices:async()=>[device]},userActivation:{isActive:true}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setInterval(fn){intervals.push(fn);},setTimeout(fn,ms){if(ms<=1000)queueMicrotask(fn);return 0;},clearTimeout(){},pending:()=>false,refresh:async()=>{},selectDevice(){},message(){},confirmAction:async()=>options.confirmRebind!==false,state:{jobs:[]},targets:new Set(),$:id=>{if(!elements.has(id))elements.set(id,{value:"",disabled:false,textContent:""});return elements.get(id);}});
     if(options.fireConnectTimeout)context.setTimeout=(fn,ms)=>{if(ms<=1000||ms===20000)queueMicrotask(fn);return 0;};
     const pendingTimers=new Map(),timers=context.setTimeout;let timerId=0;
-    context.setTimeout=(fn,ms)=>ms===2000?(queueMicrotask(fn),0):ms>2000&&!options.fireConnectTimeout?(pendingTimers.set(++timerId,{fn,ms}),timerId):timers(fn,ms);
+    context.setTimeout=(fn,ms)=>(ms===2000||ms===4000)?(queueMicrotask(fn),0):ms>2000&&!options.fireConnectTimeout?(pendingTimers.set(++timerId,{fn,ms}),timerId):timers(fn,ms);
     context.clearTimeout=id=>pendingTimers.delete(id);
     vm.runInContext(fs.readFileSync(path.join(root,"ota.js"),"utf8"),context);vm.runInContext(fs.readFileSync(path.join(root,"browser-ble.js"),"utf8"),context);
     const actualAddress=options.freshTab?"web-"+(await P.sha256(new TextEncoder().encode(device.id))).slice(0,32):await vm.runInContext('ELinkBLE.connect("",{allowChooser:true})',context);
@@ -272,16 +272,38 @@ test("card rescans the same screen after repeated Windows connection errors and 
     };
     const run=()=>vm.runInContext("connectScreen(addr)",c);
     await assert.rejects(run(),/Connection attempt failed/);
-    assert.equal(calls,3);
+    assert.equal(calls,4);
     assert.equal(pickers,0);
     await assert.rejects(run(),/cancelled/);
     assert.equal(h.storage.get("elink-device-"+c.addr),stale.id);
     await run();
-    assert.equal(calls,3);
+    assert.equal(calls,4);
     assert.equal(pickers,2);
     assert.equal(vm.runInContext("portable.device",c),nearby);
     assert.equal(vm.runInContext("portable.address",c),c.addr);
     assert.equal(h.values.get(c.addr).protocol,1);
+});
+
+test("a link lost during the first status read keeps auto-reconnect instead of the picker dead end",async()=>{
+    let dropped=false,pickers=0;
+    const h=await harness({freshTab:true,om:true,beforeRead:()=>{
+        if(!dropped){dropped=true;h.device.gatt.connected=false;h.device.ongattserverdisconnected?.();throw new DOMException("GATT Server is disconnected.","NetworkError");}
+    }}),c=h.context;
+    c.addr=h.actualAddress;
+    h.store.device=()=>({name:h.device.name,settings:P.settings()});
+    c.navigator.bluetooth.requestDevice=()=>{pickers++;throw Error("unexpected chooser");};
+    await vm.runInContext("connectScreen(addr)",c);
+    assert.equal(dropped,true);
+    assert.equal(pickers,0);
+    assert.equal(vm.runInContext("ELinkBLE.needsRescan(addr)",c),false);
+    assert.equal(vm.runInContext("portable.reconnect",c),true);
+    assert.equal(vm.runInContext("portable.session",c),"");
+    assert.match(c.$("portable-status").textContent,/屏幕失联 · 等待自动重连/);
+    await vm.runInContext("portableRecover()",c);
+    assert.equal(pickers,0);
+    assert.equal(h.device.gatt.connected,true);
+    assert.equal(vm.runInContext("portable.session",c),h.device.id);
+    assert.match(c.$("portable-status").textContent,/已连接/);
 });
 
 test("a late timed-out connect cannot disconnect a second attempt that is discovering services",async()=>{
