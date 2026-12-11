@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELINK 固件升级工具 · ZKC21B</title>
+<link rel="stylesheet" href="assets/tokens.css?v=1.4.2">
+<style>
+body{margin:0;background:var(--bg-2);color:var(--fg-1);font:16px/1.6 var(--font-sans);padding:24px 16px}
+main{max-width:640px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:22px;margin:0}
+p{margin:0;color:var(--fg-2);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+button{background:white;border:1px solid var(--border);border-radius:8px;min-height:52px;padding:12px 18px;font:16px/1.4 var(--font-sans);font-weight:var(--weight-strong);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent-1);color:var(--accent-1)}
+button:disabled{opacity:.42;cursor:default}
+button.primary{background:var(--accent-1);border-color:var(--accent-1);color:white}
+button.primary:hover:not(:disabled){background:var(--accent-2);border-color:var(--accent-2);color:white}
+#state{background:var(--bg-1);border:1px solid var(--border);border-radius:8px;padding:12px 14px;white-space:pre-wrap;font-size:14px;min-height:44px}
+#log{background:white;border:1px solid var(--border);border-radius:8px;padding:12px 14px;white-space:pre-wrap;font:13px/1.7 var(--font-mono);max-height:40dvh;overflow:auto;margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>固件升级工具</h1>
+<p>仅做三件事：连接屏幕、读取状态、把固件升到 1.5.56。升级期间请保持屏幕在蓝牙范围内并不要断电；完成后屏幕会自动刷新。</p>
+<div class="row">
+<button id="connect" class="primary">连接屏幕</button>
+<button id="read" disabled>读取状态</button>
+<button id="upgrade" disabled>升级到 1.5.56</button>
+</div>
+<div id="state">尚未连接。</div>
+<pre id="log"></pre>
+</main>
+<script src="messages-en.js?v=1.4.2"></script>
+<script src="i18n.js?v=1.4.2"></script>
+<script src="protocol.js?v=1.4.2"></script>
+<script src="ota.js?v=1.4.2"></script>
+<script>
+"use strict";
+// Minimal local-store shim: the upgrade path only needs job/state bookkeeping.
+window.ELinkLocal = new Proxy({
+    ready: Promise.resolve(),
+    async tick(){},
+    device: () => ({settings: window.ELinkProtocol.settings()}),
+    job: () => null,
+    summary: () => ({jobs: [], reminders: [], devices: []}),
+    albumMatches: () => [],
+    albumFrame: () => null,
+    async restoreAlbum(a){return {...a, items: []};},
+    async api(){return {address: "AA:BB:CC:DD:EE:01"};},
+    async updateState(){},
+    async saveSettings(){},
+    async persist(){},
+    async reconcile(){},
+    stopPlans(){},
+    updateJob(j, change){Object.assign(j, change); if(change.phase||change.progress!==undefined) log((change.phase||"")+" "+(change.progress??""), change.committed?"[committed]":"");}
+}, {
+    get(target, prop){return prop in target ? target[prop] : async () => undefined;}
+});
+window.message = (text, isError) => log(text, isError ? "[error]" : "");
+(async () => {
+    const cfg = await fetch("config.json").then(r => r.json());
+    window.firmwareVersions = cfg.firmware_versions || {};
+    log("config " + cfg.version + " · firmware map " + Object.keys(window.firmwareVersions).length + " 条");
+})().catch(e => log(e.message, "[error]"));
+let address = "", jobSeq = 0, pkg = null;
+const $ = id => document.getElementById(id);
+function log(text, tag){
+    $("log").textContent += (tag ? tag + " " : "") + text + "\n";
+    $("log").scrollTop = $("log").scrollHeight;
+}
+function mkJob(action, payload){return {id: String(jobSeq++), address, action, payload, status: "running", committed: false};}
+function state(text){$("state").textContent = text;}
+$("connect").onclick = () => { $("connect").disabled = true; ELinkBLE.connect("", {allowChooser: true}).then(async addr => {
+    address = addr;
+    state("已连接：" + addr);
+    log("已连接 " + addr);
+    $("read").disabled = false;
+    try { await readState(); } catch(e){ log(e.message, "[error]"); }
+}).catch(e => { $("connect").disabled = false; state("连接失败：" + e.message); log(e.message, "[error]"); }); };
+async function readState(){
+    state("读取状态…");
+    const s = await ELinkBLE.execute(mkJob("probe", {}));
+    const version = window.firmwareVersions[s.firmware_id] || s.firmware_id;
+    state("固件 " + version + " · 界面模式 " + s.display_mode + " · 电压 " + (s.battery_mv ?? "?") + "mV · 四色硬件：" + (s.four_color ? "是" : "否"));
+    log("状态：固件 " + version + "（" + s.firmware_id + "）模式 " + s.display_mode + " 电压 " + (s.battery_mv ?? "?") + "mV");
+    return s;
+}
+$("read").onclick = () => { $("read").disabled = true; readState().then(() => { $("read").disabled = false; $("upgrade").disabled = false; }).catch(e => { $("read").disabled = false; log(e.message, "[error]"); }); };
+$("upgrade").onclick = async () => {
+    if(!pkg){
+        $("upgrade").disabled = true;
+        log("加载升级包 firmware/ELink-1.5.56.ota.json…");
+        try { pkg = await fetch("firmware/ELink-1.5.56.ota.json").then(r => r.json()); }
+        catch(e){ $("upgrade").disabled = false; log(e.message, "[error]"); return; }
+    }
+    if(!confirm("把固件升级到 1.5.56？升级期间不要断电或离开蓝牙范围。")) return;
+    $("upgrade").disabled = true;
+    state("正在升级固件，请勿断电…");
+    try {
+        const receipt = await ELinkBLE.execute(mkJob("ota", {package: pkg}));
+        state("升级完成：" + (receipt.result || "ok") + "\n" + JSON.stringify(receipt, null, 1));
+        log("升级回执：" + receipt.result, "[done]");
+        try { await readState(); $("upgrade").disabled = true; } catch(e){ log(e.message, "[error]"); }
+    } catch(e){
+        state("升级失败：" + e.message);
+        log(e.message, "[error]");
+        $("upgrade").disabled = false;
+    }
+};
+</script>
+<script src="browser-ble.js?v=1.4.2"></script>
+</body>
+</html>
