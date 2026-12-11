@@ -255,6 +255,99 @@ test("connection timeout stops retries and disconnects a late completion",async(
     h.device.gatt.connected=true;finish(h.device.gatt);await Promise.resolve();assert.equal(h.device.gatt.connected,false);
 });
 
+test("card rescans the same screen after repeated Windows connection errors and keeps the record on cancellation",async()=>{
+    const h=await harness({freshTab:true,om:true}),c=h.context;
+    c.addr=h.actualAddress;
+    h.store.device=()=>({name:h.device.name,settings:P.settings()});
+    const failure=new DOMException("Connection Error: Connection attempt failed.","NetworkError");
+    const stale=h.device;
+    const nearby={id:stale.id,name:stale.name,gatt:{...stale.gatt}};
+    let calls=0,pickers=0;
+    stale.gatt.connect=async()=>{calls++;throw failure;};
+    c.navigator.bluetooth.requestDevice=async options=>{
+        pickers++;
+        assert.deepEqual(Array.from(options.filters,f=>f.name),[stale.name]);
+        if(pickers===1)throw new DOMException("User cancelled","NotFoundError");
+        return nearby;
+    };
+    const run=()=>vm.runInContext("connectScreen(addr)",c);
+    await assert.rejects(run(),/Connection attempt failed/);
+    assert.equal(calls,3);
+    assert.equal(pickers,0);
+    await assert.rejects(run(),/cancelled/);
+    assert.equal(h.storage.get("elink-device-"+c.addr),stale.id);
+    await run();
+    assert.equal(calls,3);
+    assert.equal(pickers,2);
+    assert.equal(vm.runInContext("portable.device",c),nearby);
+    assert.equal(vm.runInContext("portable.address",c),c.addr);
+    assert.equal(h.values.get(c.addr).protocol,1);
+});
+
+test("a late timed-out connect cannot disconnect a second attempt that is discovering services",async()=>{
+    const h=await harness({freshTab:true}),c=h.context;
+    c.addr=h.actualAddress;
+    let finishOld,started,discovering,releaseService;
+    const oldStarted=new Promise(resolve=>started=resolve);
+    const newDiscovery=new Promise(resolve=>discovering=resolve);
+    const gatt=h.device.gatt,service=gatt.getPrimaryService;
+    gatt.connect=()=>new Promise(resolve=>{finishOld=resolve;started();});
+    const first=vm.runInContext("connectScreen(addr)",c);
+    await oldStarted;
+    h.expire(20000);
+    await assert.rejects(first,/超时/);
+    gatt.connect=async()=>{gatt.connected=true;return gatt;};
+    gatt.getPrimaryService=async id=>{
+        await new Promise(resolve=>{releaseService=resolve;discovering();});
+        return service(id);
+    };
+    const second=vm.runInContext("connectScreen(addr)",c);
+    await newDiscovery;
+    finishOld(gatt);
+    await new Promise(setImmediate);
+    assert.equal(gatt.connected,true);
+    releaseService();
+    await second;
+    assert.equal(vm.runInContext("portable.session",c),h.device.id);
+});
+
+test("a dropped link during service discovery is retried before reading the card status",async()=>{
+    const h=await harness({freshTab:true,om:true}),c=h.context;
+    c.addr=h.actualAddress;
+    const service=h.device.gatt.getPrimaryService;
+    let calls=0,disconnects=0;
+    h.device.gatt.disconnect=function(){disconnects++;this.connected=false;};
+    h.device.gatt.getPrimaryService=async id=>{
+        if(++calls===1)throw new DOMException("GATT Server is disconnected.","NetworkError");
+        return service(id);
+    };
+    c.navigator.bluetooth.requestDevice=()=>assert.fail("unexpected chooser");
+    await vm.runInContext("connectScreen(addr)",c);
+    assert.equal(calls,2);
+    assert.equal(disconnects,1);
+    assert.equal(h.values.get(c.addr).protocol,1);
+});
+
+test("a background GATT failure never opens a picker and a permission denial is not retried",async()=>{
+    const h=await harness({freshTab:true}),c=h.context;
+    c.addr=h.actualAddress;
+    c.navigator.bluetooth.requestDevice=()=>assert.fail("unexpected chooser");
+    const locks=[];
+    c.operationLocks=()=>locks.push(vm.runInContext("!!portable.connecting",c));
+    let calls=0;
+    h.device.gatt.connect=async()=>{calls++;throw new DOMException("Connection attempt failed","NetworkError");};
+    await assert.rejects(vm.runInContext("ensurePortable(addr,{restore:true})",c),/Connection attempt failed/);
+    await assert.rejects(vm.runInContext("ensurePortable(addr,{restore:true})",c),/Connection attempt failed/);
+    assert.equal(calls,2);
+    assert.deepEqual(locks,[true,false,true,false]);
+    const fresh=await harness({freshTab:true});
+    fresh.context.addr=fresh.actualAddress;
+    let denied=0;
+    fresh.device.gatt.connect=async()=>{denied++;throw new DOMException("Access denied","SecurityError");};
+    await assert.rejects(vm.runInContext("connectScreen(addr)",fresh.context),/Access denied/);
+    assert.equal(denied,1);
+});
+
 test("an unexpected loss reconnects the foreground tab without a probe or chooser",async()=>{
     const h=await harness();let connects=0;const before=h.commands.length;
     h.device.gatt.connect=async()=>{connects++;h.device.gatt.connected=true;return h.device.gatt;};

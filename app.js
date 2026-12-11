@@ -192,8 +192,13 @@ function fleet(){
         const v=card.view,s=d.state||{};v.check.checked=targets.has(d.address);v.name.textContent=d.name;v.mac.textContent=d.address;
         const attempt=typeof portable!=="undefined"&&portable.attempt?.address===d.address?portable.attempt:null;
         const connected=typeof portable!=="undefined"&&portable.address===d.address&&!!portable.session&&!!portable.device?.gatt.connected;
+        const rescan=!connected&&typeof ELinkBLE!=="undefined"&&ELinkBLE.needsRescan(d.address);
+        v.connect.textContent=rescan?ui("重新搜索并连接"):ui("连接");
+        v.connect.setAttribute("aria-label",rescan?ui("重新搜索并连接 {0}",d.name):ui("连接屏幕 {0}",d.address));
         v.status.textContent=(connected?ui("已连接 · "):attempt?.pending?ui("连接中 · "):ui("未连接 · "))+(pending(d.address)?ui("处理中 · "):"")+modeLabel(s);
         v.note.textContent=attempt?.error&&!connected?ui("连接失败：{0}",ELinkI18n.diagnostic(attempt.error)):s.protocol===1?pageIssue(d,action):"";
+        if(rescan&&!attempt?.pending)v.note.textContent=ui("请点“重新搜索并连接”，在蓝牙列表中选择 {0}。",d.name);
+        v.note.title=attempt?.error&&!connected?ELinkI18n.diagnostic(attempt.error):"";
         v.note.hidden=!v.note.textContent;
         const currentVersion=firmwareVersions[s.firmware_id], branch=ELinkProtocol.hardwareBranch(s,firmwareVersions);
         v.info.textContent=(currentVersion?"V"+currentVersion:s.protocol===1?ui("版本待识别"):ui("状态待读取"))+(branch?" · "+branch.label:"")+(Number.isFinite(s.battery_percent)?ui(" · 电量约{0}%", s.battery_percent):"");v.metrics.textContent=(s.protocol===1?ui("显示序号：{0}", s.display_generation):ui("状态待读取"))+(Number.isFinite(s.battery_mv)?ui("\n电压：{0}V", (s.battery_mv/1000).toFixed(3)):"")+(s.preview_error?ui("\n读图：{0}", s.preview_error):"");

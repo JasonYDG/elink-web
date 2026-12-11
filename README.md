@@ -1,6 +1,8 @@
-# ELINK Web 1.1.67
+# ELINK Web 1.1.68
      
 [Firmware 1.5.55 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+The console retries transient Bluetooth errors during connection and service discovery. If the link still fails, choose **Find and reconnect** on the screen's card and select the screen by name. The console keeps its saved settings.
 
 Choosing a nearby screen connects to its GATT service and reads its status in one step. The card shows connection errors and the OTA button requires a live link to the selected screen.
 
