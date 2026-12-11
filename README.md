@@ -1,6 +1,8 @@
-# ELINK Web 1.4.0
+# ELINK Web 1.4.1
 
 [Firmware 1.5.56 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+The design system's icon language now ships with the console. The four navigation tabs carry line icons from the V7 prototype — monitor, bell, photo and clock — above their labels on phones and beside them in the sidebar; the active tab keeps the prototype's indicator (a 3px bar over the tab on phones, a left rail on desktop) instead of a tinted fill. The sidebar brand gains its monitor mark and the upload dropzone its arrow icon. Layout, type scale and touch targets are unchanged.
 
 The console now wears the approved design system: an ink-paper background (#f4f2ec) with warm-white cards and ink-black text, and a single rust-orange accent (#c2410c) reserved for primary actions, links and selected states. The dark-green sidebar and bottom bar become light paper surfaces with orange-tinted active tabs; the firmware-upgrade button takes the warning ochre, and success, danger and warning states follow the design-system green, red and ochre. Layout, type scale and touch targets are unchanged.
 
