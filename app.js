@@ -169,7 +169,7 @@ function fleet(){
         let card=cards.get(d.address);
         if(!card){
             card=document.createElement("div");card.className="device-card";card.dataset.address=d.address;
-            const label=document.createElement("label"),check=document.createElement("input"),name=document.createElement("strong"),mac=document.createElement("code"),status=document.createElement("span"),note=document.createElement("small"),info=document.createElement("small"),seen=document.createElement("small"),inspect=document.createElement("button"),connect=document.createElement("button"),disconnect=document.createElement("button"),remove=document.createElement("button"),buttons=document.createElement("div"),identity=document.createElement("details"),identTitle=document.createElement("summary"),metrics=document.createElement("small"),figure=document.createElement("figure"),image=document.createElement("img"),caption=document.createElement("figcaption");
+            const label=document.createElement("label"),check=document.createElement("input"),name=document.createElement("strong"),mac=document.createElement("code"),status=document.createElement("span"),note=document.createElement("small"),info=document.createElement("small"),seen=document.createElement("small"),inspect=document.createElement("button"),connect=document.createElement("button"),disconnect=document.createElement("button"),remove=document.createElement("button"),buttons=document.createElement("div"),identity=document.createElement("details"),identTitle=document.createElement("summary"),metrics=document.createElement("small"),figure=document.createElement("figure"),image=document.createElement("img"),caption=document.createElement("figcaption"),more=document.createElement("details"),moreTitle=document.createElement("summary"),moreActions=document.createElement("div");
             const firmwareNotice=document.createElement("button");
             firmwareNotice.type="button";
             firmwareNotice.onclick=()=>{
@@ -180,7 +180,7 @@ function fleet(){
                 panel.scrollIntoView({block:"start"});
             };
             check.type="checkbox";check.setAttribute("aria-label",ui("选择屏幕 {0}", d.address));label.append(check,name);
-            identTitle.textContent=ui("详细信息");identity.append(identTitle,metrics,seen);figure.className="device-thumbnail";image.alt="";figure.append(image,caption);
+            identTitle.textContent=ui("详细信息");identity.append(identTitle,mac,info,metrics,seen);figure.className="device-thumbnail";image.alt="";figure.append(image,caption);
             check.onchange=()=>{if(check.checked)targets.add(d.address);else targets.delete(d.address);selectionChanged();};
             inspect.textContent=ui("单台设置");inspect.setAttribute("aria-label",ui("设置 {0}", d.address));
             inspect.onclick=()=>{selectDevice(d.address);const mode=selected()?.state?.display_mode,layout=ELinkProtocol.largeDateMode(mode),page=layout?"calendar":{0:"resume",2:"publish",3:"calendar",4:"default",5:"reminder",6:"calendar",7:"publish",8:"calendar",17:"calendar",18:"calendar",19:"calendar",33:"api",34:"api"}[mode];if(page){if(page==="calendar"){setCalendarLanguage(layout?.theme||([6,8,18,19].includes(mode)?"photo_calendar":"calendar"));$("date-color").value=layout?.red?"red":"black";}document.querySelector('[name="page"][value="'+page+'"]').checked=true;fleet();}$("page-readiness").scrollIntoView({behavior:"smooth",block:"center"});};
@@ -188,7 +188,7 @@ function fleet(){
             connect.onclick=()=>perform(connect,()=>connectScreen(d.address));disconnect.onclick=()=>perform(disconnect,()=>disconnectScreen(d.address));
             remove.textContent=ui("取消登记");remove.setAttribute("aria-label",ui("取消登记 {0}", d.address));
             remove.onclick=()=>perform(remove,async()=>{const stuck=(state.reminders||[]).filter(r=>r.address===d.address&&!["completed","cancelled"].includes(r.status)).length;if(!await confirmAction(stuck?ui("取消登记 {0}？该屏幕还有 {1} 项未完成提醒；未连接时无法把取消指令写入屏幕。确认后这些提醒会标记为已取消，等待任务和自动更新计划会停止，历史记录保留；屏幕日后重新连接时，已写入的提醒仍需手动清除。",d.address,stuck):ui("取消登记 {0}？该设备的等待任务和自动更新计划会停止，历史记录保留。",d.address)))return;await api("/api/unregister",{address:d.address,force:stuck>0||undefined});await refresh();message(ui("已取消登记。历史记录已保留；需要时可重新扫描或登记。"));});
-            buttons.className="actions";buttons.append(connect,disconnect,inspect,remove);card.append(label,mac,figure,status,info,firmwareNotice,note,identity,buttons);card.view={check,name,mac,status,info,firmwareNotice,note,seen,connect,disconnect,inspect,remove,image,caption,figure,metrics};host.append(card);
+            buttons.className="actions";more.className="card-more";moreTitle.textContent=ui("更多");moreActions.className="actions";moreActions.append(inspect,remove);more.append(moreTitle,moreActions);buttons.append(connect,disconnect,more);card.append(label,status,figure,firmwareNotice,note,identity,buttons);card.view={check,name,mac,status,info,firmwareNotice,note,seen,connect,disconnect,inspect,remove,image,caption,figure,metrics};host.append(card);
         }
         const v=card.view,s=d.state||{};v.check.checked=targets.has(d.address);v.name.textContent=d.name;v.mac.textContent=d.address;
         const attempt=typeof portable!=="undefined"&&portable.attempt?.address===d.address?portable.attempt:null;
@@ -196,18 +196,18 @@ function fleet(){
         const rescan=!connected&&typeof ELinkBLE!=="undefined"&&ELinkBLE.needsRescan(d.address);
         v.connect.textContent=rescan?ui("重新搜索并连接"):ui("连接");
         v.connect.setAttribute("aria-label",rescan?ui("重新搜索并连接 {0}",d.name):ui("连接屏幕 {0}",d.address));
-        v.status.textContent=(connected?ui("已连接 · "):attempt?.pending?ui("连接中 · "):ui("未连接 · "))+(pending(d.address)?ui("处理中 · "):"")+modeLabel(s);
+        v.status.textContent=(connected?ui("已连接 · "):attempt?.pending?ui("连接中 · "):ui("未连接 · "))+(pending(d.address)?ui("处理中 · "):"")+modeLabel(s)+(Number.isFinite(s.battery_percent)?ui(" · 电量约{0}%", s.battery_percent):"");
         const failed=attempt?.error&&!connected;
         v.note.textContent=failed?ui("连接失败：{0}",ELinkI18n.diagnostic(attempt.error)):s.protocol===1?pageIssue(d,action):"";
         if(rescan&&!attempt?.pending)v.note.textContent=failed?ui("连接失败：{0} · 请点“重新搜索并连接”，在蓝牙列表中选择 {1}。",ELinkI18n.diagnostic(attempt.error),d.name):ui("请点“重新搜索并连接”，在蓝牙列表中选择 {0}。",d.name);
         v.note.title=attempt?.error&&!connected?ELinkI18n.diagnostic(attempt.error):"";
         v.note.hidden=!v.note.textContent;
         const currentVersion=firmwareVersions[s.firmware_id], branch=ELinkProtocol.hardwareBranch(s,firmwareVersions);
-        v.info.textContent=(currentVersion?"V"+currentVersion:s.protocol===1?ui("版本待识别"):ui("状态待读取"))+(branch?" · "+branch.label:"")+(Number.isFinite(s.battery_percent)?ui(" · 电量约{0}%", s.battery_percent):"");v.metrics.textContent=(s.protocol===1?ui("显示序号：{0}", s.display_generation):ui("状态待读取"))+(Number.isFinite(s.battery_mv)?ui("\n电压：{0}V", (s.battery_mv/1000).toFixed(3)):"")+(s.preview_error?ui("\n读图：{0}", s.preview_error):"");
+        v.info.textContent=(currentVersion?"V"+currentVersion:s.protocol===1?ui("版本待识别"):ui("状态待读取"))+(branch?" · "+branch.label:"");const metricParts=[];if(s.protocol===1&&Number.isFinite(s.display_generation))metricParts.push(ui("显示序号：{0}", s.display_generation));if(Number.isFinite(s.battery_mv))metricParts.push(ui("电压：{0}V", (s.battery_mv/1000).toFixed(3)));if(s.preview_error)metricParts.push(ui("读图：{0}", s.preview_error));v.metrics.textContent=metricParts.join("\n");v.metrics.hidden=!metricParts.length;
         v.firmwareNotice.hidden=!(ELinkProtocol.otaBoard(s,firmwareVersions)&&currentVersion&&onlinePackage&&onlineVersion&&currentVersion.localeCompare(onlineVersion,"en",{numeric:true})<0);
         if(!v.firmwareNotice.hidden)v.firmwareNotice.textContent=ui("可升级至固件 {0}",onlineVersion);
         v.seen.textContent=ui("{0} · 最近记录：{1}", connected?ui("此设备蓝牙 · 已连接"):ui("未连接 · 操作时先重连"), new Date(d.updated*1000).toLocaleString(ELinkI18n.language));
-        const preview=d.preview;v.figure.classList.toggle("is-empty",!preview);v.image.hidden=!preview;v.caption.textContent=preview?.label||(s.preview_error?ui("画面未读到，请重试"):ui("暂无画面，读取状态后显示"));
+        const preview=d.preview;v.figure.hidden=!preview;if(preview)v.caption.textContent=preview.label;
         if(preview&&v.previewUrl!==preview.url){v.image.src=resource(preview.url);v.previewUrl=preview.url;}
         v.remove.disabled=batching||state.jobs.some(j=>j.address===d.address&&["running","awaiting_display"].includes(j.status));
         card.classList.toggle("selected",v.check.checked);card.classList.toggle("focused",d.address===$("device").value);
@@ -465,17 +465,35 @@ $("crop-reset").onclick=()=>{$("crop-scale").value=100;$("crop-x").value=0;$("cr
 $("crop-canvas").onpointerdown=e=>{if(!cropImage||$("crop-fit").value==="stretch")return;const c=cropValues();drag={id:e.pointerId,x:e.clientX,y:e.clientY,c};e.currentTarget.setPointerCapture(e.pointerId);};
 $("crop-canvas").onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const g=cropGeometry(),r=e.currentTarget.getBoundingClientRect();$("crop-x").value=100*Math.max(-1,Math.min(1,drag.c.x+(g.rx?(e.clientX-drag.x)*250/r.width/g.rx:0)));$("crop-y").value=100*Math.max(-1,Math.min(1,drag.c.y+(g.ry?(e.clientY-drag.y)*122/r.height/g.ry:0)));drawCrop();clearDraft();};
 $("crop-canvas").onpointerup=$("crop-canvas").onpointercancel=()=>{drag=null;};
-$("upload").onchange=()=>perform($("upload"),async()=>{upload="";cropImage=null;drawCrop();const f=$("upload").files[0];if(!f)return;if(f.size>2_000_000)throw Error(ui("图片限 2MB"));const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error(ui("读取图片失败")));reader.readAsDataURL(f);});await loadImage(encoded);clearDraft();message(ui("图片已载入，可拖动、缩放并生成像素预览。"));});
-$("preview").onclick=()=>perform($("preview"),async()=>{++previewSequence;clearTimeout(previewTimer);await draftPreview();});
+async function acceptImageFile(f){
+    if(!f)return;
+    if(f.type&&!f.type.startsWith("image/"))throw Error(ui("请选择 PNG、JPEG、WebP 或 BMP 图片"));
+    if(f.size>2_000_000)throw Error(ui("图片限 2MB"));
+    upload="";cropImage=null;drawCrop();
+    const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error(ui("读取图片失败")));reader.readAsDataURL(f);});
+    await loadImage(encoded);
+    if(!editingTemplate){const base=f.name.replace(/\.[^.]+$/,"").trim().slice(0,80);if(base)$("template-name").value=base;}
+    clearDraft();
+    message(ui("图片已载入。点“保存并显示到屏幕”即可发送；需要微调时展开“调整位置”。"));
+}
+$("upload").onchange=()=>{const f=$("upload").files[0];$("upload").value="";perform($("upload"),()=>acceptImageFile(f));};
+const uploadZone=$("upload-label");
+uploadZone.addEventListener("dragover",e=>{e.preventDefault();uploadZone.classList.add("dragover");});
+uploadZone.addEventListener("dragleave",()=>uploadZone.classList.remove("dragover"));
+uploadZone.addEventListener("drop",e=>{e.preventDefault();uploadZone.classList.remove("dragover");const f=e.dataTransfer?.files?.[0];perform($("upload"),()=>acceptImageFile(f));});
+document.addEventListener("paste",e=>{if($("content").hidden)return;const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith("image/"));if(!item)return;const f=item.getAsFile();if(f)perform($("upload"),()=>acceptImageFile(f));});
 $("save-template").onclick=()=>perform($("save-template"),async()=>{const r=await api("/api/templates",{...(editingTemplate?{id:editingTemplate}:{}),title:$("template-name").value,spec:spec()});editingTemplate=r.id;await refresh();$("publish-template").value=r.id;$("edit-template").value=r.id;showSaved();editLabel();pageControls();message(ui("图片已保存。已排队任务保留原画面，新的发送使用更新图片。"));});
+$("save-apply").onclick=()=>perform($("save-apply"),async()=>{const r=await api("/api/templates",{...(editingTemplate?{id:editingTemplate}:{}),title:$("template-name").value,spec:spec()});editingTemplate=r.id;await refresh();$("publish-template").value=r.id;$("edit-template").value=r.id;showSaved();editLabel();document.querySelector('[name="page"][value="publish"]').checked=true;openTab("screens");pageControls();try{localStorage.setItem("elink-last-publish-template",r.id);}catch(_){}if(targets.size&&!$("apply-page").disabled){$("apply-page").click();}else message(ui("图片已保存并选中。勾选要发送的屏幕后，点“显示到屏幕”。"));});
 async function loadTemplate(id){const chosen=state.templates.find(t=>t.id===id);if(!chosen)throw Error(ui("请选择图片"));const t=await api("/api/templates/"+chosen.id);++previewSequence;clearTimeout(previewTimer);const s=JSON.parse(t.spec);if(s.kind!=="image")throw Error(ui("此处只编辑图片"));if(s.builtin||s.native_frame){$("publish-template").value=t.id;showSaved();message(ui("此图已是原生像素，直接应用到屏幕即可。"));openTab("screens");document.querySelector('[name="page"][value="'+(s.builtin_layout==="calendar"?"calendar":"publish")+'"]').checked=true;if(s.builtin_layout==="calendar")$("calendar-theme").value="photo_calendar";pageControls();return;}editingTemplate=t.id;$("edit-template").value=t.id;$("template-name").value=t.title;await loadImage(s.image,s.crop||{mode:"stretch",zoom:1,x:0,y:0});editLabel();await draftPreview();}
 $("load-template").onclick=()=>perform($("load-template"),()=>loadTemplate($("edit-template").value));
 let savedImageSignature="",selectingBuiltin=false;
+async function publishTemplate(id){const t=state.templates.find(x=>x.id===id),s=t?JSON.parse(t.spec||"{}"):{};if(s.builtin||s.native_frame||s.builtin_layout==="calendar"){await loadTemplate(id);return;}$("publish-template").value=id;try{localStorage.setItem("elink-last-publish-template",id);}catch(_){}showSaved();document.querySelector('[name="page"][value="publish"]').checked=true;openTab("screens");pageControls();message(ui("已选中图片。点“显示到屏幕”发送到勾选的屏幕。"));}
+function restorePublishChoice(){try{const last=localStorage.getItem("elink-last-publish-template");if(last&&[...$("publish-template").options].some(o=>o.value===last)){$("publish-template").value=last;showSaved();pageControls();}}catch(_){}}
 function savedImages(images){
     const signature=JSON.stringify(images.map(t=>[t.id,t.title,t.sha256]));if(signature===savedImageSignature)return;savedImageSignature=signature;
     const host=$("saved-images");host.replaceChildren();
     if(!images.length){const p=document.createElement("p");p.className="hint";p.textContent=ui("还没有保存图片，上传或选用内置图后会显示在这里。");host.append(p);return;}
-    for(const t of images){const button=document.createElement("button"),image=document.createElement("img"),title=document.createElement("span");button.type="button";button.className="image-choice";button.setAttribute("aria-label",ui("编辑 {0}", t.choice_title||t.title));image.src=resource("/api/templates/"+t.id+"/preview.png?v="+t.sha256);image.alt=t.title;image.width=250;image.height=122;image.loading="lazy";title.textContent=t.choice_title||t.title;button.append(image,title);button.onclick=()=>perform(button,()=>loadTemplate(t.id));host.append(button);}
+    for(const t of images){const tile=document.createElement("div"),image=document.createElement("img"),title=document.createElement("span"),actions=document.createElement("div"),apply=document.createElement("button"),edit=document.createElement("button");tile.className="image-choice";image.src=resource("/api/templates/"+t.id+"/preview.png?v="+t.sha256);image.alt=t.title;image.width=250;image.height=122;image.loading="lazy";title.textContent=t.choice_title||t.title;actions.className="tile-actions";apply.type=edit.type="button";apply.textContent=ui("显示到屏幕");edit.textContent=ui("编辑");apply.setAttribute("aria-label",ui("显示 {0} 到屏幕", t.choice_title||t.title));edit.setAttribute("aria-label",ui("编辑 {0}", t.choice_title||t.title));apply.onclick=()=>perform(apply,()=>publishTemplate(t.id));edit.onclick=()=>perform(edit,()=>loadTemplate(t.id));actions.append(apply,edit);tile.append(image,title,actions);host.append(tile);}
 }
 $("new-template").onclick=()=>{editingTemplate="";$("edit-template").value="";$("template-name").value=ui("我的图片");upload="";cropImage=null;cropOriginal=null;++cropLoad;$("upload").value="";kindControls();editLabel();};
 $("edit-template").onchange=editLabel;
@@ -485,7 +503,7 @@ $("previous-backup").onclick=()=>perform($("previous-backup"),()=>ELinkLocal.pre
 $("restore-file").onchange=()=>perform($("restore-file"),async()=>{const file=$("restore-file").files[0];if(!file)return;if(file.size>150000000)throw Error(ui("备份过大"));const value=JSON.parse(await file.text());await ELinkLocal.validateImport(structuredClone(value));if(!await confirmAction(ui("将恢复此备份到当前浏览器，原数据会自动备份。旧队列和更新计划不会自动执行，请连接设备核对提醒。")))return;await ELinkLocal.importBackup(value);targets.clear();$("previous-backup").hidden=false;await refresh();message(ui("备份已导入；请连接屏幕并读取状态。旧队列已停止。"));});
 $("jobs-live").onchange=()=>jobsTable();
 $("jobs-refresh").onclick=()=>perform($("jobs-refresh"),async()=>{await refresh();jobsTable(true);});
-(async()=>{try{if(document.readyState==="loading")await new Promise(resolve=>document.addEventListener("DOMContentLoaded",resolve,{once:true}));const c=await api("/api/config");token=c.token;firmwareVersions=c.firmware_versions||{};initGallery(c.gallery||[]);initOperationDialog();$("previous-backup").hidden=!c.has_previous_backup;$("version").textContent="Web "+c.version;await refresh();editLabel();kindControls();resetReminder();if(typeof portableRestore==="function")await portableRestore();}catch(e){$("health").textContent=ui("本地工作区不可用");message(e.message,true);}})();
+(async()=>{try{if(document.readyState==="loading")await new Promise(resolve=>document.addEventListener("DOMContentLoaded",resolve,{once:true}));const c=await api("/api/config");token=c.token;firmwareVersions=c.firmware_versions||{};initGallery(c.gallery||[]);initOperationDialog();$("previous-backup").hidden=!c.has_previous_backup;$("version").textContent="Web "+c.version;await refresh();restorePublishChoice();editLabel();kindControls();resetReminder();if(typeof portableRestore==="function")await portableRestore();}catch(e){$("health").textContent=ui("本地工作区不可用");message(e.message,true);}})();
 setInterval(()=>refresh().catch(e=>{$("health").textContent=ui("管理端不可用");message(e.message,true);}),2500);
 
 function connectionMode(){ $("receive-window").hidden=$("connection-mode").value!=="window"; }
