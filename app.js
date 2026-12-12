@@ -5,6 +5,7 @@ const resource=path=>ELinkLocal.resource(path);
 let firmwareVersions={};
 let token="", state={devices:[],templates:[],jobs:[],plans:[],reminders:[]}, upload="", previewSequence=0, otaPackage=null, editingTemplate="", previewTimer=null,editingReminder="",reminderPreviewSequence=0;
 const targets=new Set();let batching=false,noticeJobIds=[],settingsJob="",batchResults=[];
+const visiblePagePreviews=new Set();
 const renderStaticLanguage=ELinkI18n.bindPage();
 let labels,actions;
 function translateActionLabels(){
@@ -48,7 +49,8 @@ function initCalendarZones(){
 function updateClockPreview(){
     const zone=$("clock-timezone").value||"local",english=ELinkProtocol.englishClock(zone,ELinkI18n.language);
     $("clock-page-summary").textContent=ui(english?"AM / PM · 星期 · 西方节日":"AM / PM · 农历 · 节气");
-    ELinkPanelPreview.show($("clock-page-preview"),0,zone,english,selected()?.state?.battery_mv,undefined,usesYellowPaper(selected()?.state));
+    const image=$("clock-page-preview");
+    if(visiblePagePreviews.has(image))ELinkPanelPreview.show(image,0,zone,english,selected()?.state?.battery_mv,undefined,usesYellowPaper(selected()?.state));
     const hint=$("clock-zone-hint");
     hint.hidden=!english;
     hint.textContent=ui("英文时钟在节日当天显示 TODAY，平日显示下一个节日的日期和名称。");
@@ -108,15 +110,15 @@ function largeDatePreview(){
     const s=selected()?.state;
     const reminderPreview=$("reminder-page-preview");
     const reminderImage=usesYellowPaper(s)?"assets/ZKC21B-reminders-1.5.54.png":usesInsetStatus(s)?"page-reminders-1.5.48.png":usesLargePanelText(s)?"page-reminders-1.5.46.png":usesNewPanelFonts(s)?"page-reminders-1.5.45.png":firmwareVersions[s?.firmware_id]==="1.5.44"?"page-reminders-1.5.44.png":"page-reminders.png";
-    if(reminderPreview&&reminderPreview.getAttribute("src")!==reminderImage)reminderPreview.src=reminderImage;
+    if(visiblePagePreviews.has(reminderPreview)&&reminderPreview.getAttribute("src")!==reminderImage)reminderPreview.src=reminderImage;
     const thumb=document.querySelector('.page-choices input[value="calendar"] ~ img');
     let zone;
     try {zone=calendarDisplayZone();} catch {zone=null;}
     const english=ELinkI18n.language==="en", calendarMode=english?17:3, instant=new Date();
-    if(zone) ELinkPanelPreview.show(thumb,calendarMode,zone,english,s?.battery_mv,instant,usesYellowPaper(s));
-    else { ELinkPanelPreview.cancel(thumb); thumb.removeAttribute("src"); }
+    if(!zone){ELinkPanelPreview.cancel(thumb);thumb.removeAttribute("src");}
+    else if(visiblePagePreviews.has(thumb))ELinkPanelPreview.show(thumb,calendarMode,zone,english,s?.battery_mv,instant,usesYellowPaper(s));
     const boot=$("default-page-preview");
-    if(boot){
+    if(visiblePagePreviews.has(boot)){
         const version=firmwareVersions[s?.firmware_id], paired=ELinkProtocol.hardwareBranch(s,firmwareVersions);
         const bootImage=version&&version.localeCompare("1.5.49","en",{numeric:true})>=0&&paired&&(s.hardware_code===1||s.hardware_code===3||s.hardware_code===5)
             ? "assets/"+paired.label.replace(" / ","-")+"-"+version+".png" : usesInsetStatus(s)?"page-default-1.5.48.png":s?.firmware_id==="4e0b27e3"?"page-default-1.5.47.png":usesLargePanelText(s)?"page-default-1.5.46.png":"page-default.png";
@@ -124,8 +126,8 @@ function largeDatePreview(){
     }
     if(month||choice) {
         image.alt=month?ui("设备月历"):ui("大字日历 {0}",ELinkI18n.diagnostic(choice.title));
-        if(zone) ELinkPanelPreview.show(image,month?calendarMode:choice.mode,zone,english,s?.battery_mv,instant,usesYellowPaper(s));
-        else {ELinkPanelPreview.cancel(image);image.removeAttribute("src");}
+        if(!zone){ELinkPanelPreview.cancel(image);image.removeAttribute("src");}
+        else if(visiblePagePreviews.has(image))ELinkPanelPreview.show(image,month?calendarMode:choice.mode,zone,english,s?.battery_mv,instant,usesYellowPaper(s));
     } else {
         // The photo canvas already draws the selected picture and a live date column.
         ELinkPanelPreview.cancel(image);
@@ -153,7 +155,7 @@ function pageControls(){
     else if(photo)apply.textContent=ui("启用图片日历");
     else if(image)apply.textContent=ui("显示当前图片");
     else apply.textContent=action==="reminder"?ui("显示今日任务汇总"):ui("显示到屏幕");
-    apply.disabled=batching||galleryPending>0||(!choosePhoto&&(!ready||(image&&!$("publish-template").value)));
+    apply.disabled=batching||(image&&galleryPending>0)||(!choosePhoto&&(!ready||(image&&!$("publish-template").value)));
     $("probe-selected").disabled=batching||!devices.some(d=>!pending(d.address));
     for(const id of ["select-all","select-none"])$(id).disabled=batching;
     for(const input of document.querySelectorAll('[name="page"],.fleet input'))input.disabled=batching;
@@ -181,7 +183,7 @@ function fleet(){
                 panel.scrollIntoView({block:"start"});
             };
             check.type="checkbox";check.setAttribute("aria-label",ui("选择屏幕 {0}", d.address));label.append(check,name);
-            identTitle.textContent=ui("详细信息");identity.append(identTitle,mac,info,metrics,seen);figure.className="device-thumbnail";image.alt="";figure.append(image,caption);
+            identTitle.textContent=ui("详细信息");identity.append(identTitle,mac,info,metrics,seen);figure.className="device-thumbnail";image.alt="";image.loading="lazy";image.decoding="async";figure.append(image,caption);
             check.onchange=()=>{if(check.checked)targets.add(d.address);else targets.delete(d.address);selectionChanged();};
             inspect.textContent=ui("单台设置");inspect.setAttribute("aria-label",ui("设置 {0}", d.address));
             inspect.onclick=()=>{selectDevice(d.address);const mode=selected()?.state?.display_mode,layout=ELinkProtocol.largeDateMode(mode),page=layout?"calendar":{0:"resume",2:"publish",3:"calendar",4:"default",5:"reminder",6:"calendar",7:"publish",8:"calendar",17:"calendar",18:"calendar",19:"calendar",33:"api",34:"api"}[mode];if(page){if(page==="calendar"){setCalendarLanguage(layout?.theme||([6,8,18,19].includes(mode)?"photo_calendar":"calendar"));$("date-color").value=layout?.red?"red":"black";}document.querySelector('[name="page"][value="'+page+'"]').checked=true;fleet();}$("page-readiness").scrollIntoView({behavior:"smooth",block:"center"});};
@@ -373,7 +375,17 @@ async function updateState(){
 async function perform(button,fn){button.disabled=true;try{await fn();}catch(e){message(e.message,true);if(button.id==="settings")$("settings-result").textContent=ui("未下发：{0}", ELinkI18n.diagnostic(e.message));}finally{button.disabled=false;displayDevice();editLabel();operationLocks();}}
 function spec(){if(!upload||!cropImage)throw Error(ui("请先载入图片"));return {kind:"image",image:upload,crop:cropValues()};}
 async function queue(action,payload={}){const d=singleDevice();const result=await api("/api/jobs",{address:d.address,action,payload});message(ui("{0}：任务已加入队列，{1}。请在任务记录查看结果。", d.address, actions[action]||action),false,[result.id]);await refresh();return result;}
-function openTab(id){for(const tab of document.querySelectorAll(".tab"))tab.hidden=tab.id!==id;for(const nav of document.querySelectorAll("[data-tab]"))nav.classList.toggle("active",nav.dataset.tab===id);$("page-title").textContent=document.querySelector('[data-tab="'+id+'"]').textContent;if(id==="reminders"){if(!editingReminder&&targets.size)for(const input of document.querySelectorAll('[name="reminder-device"]'))input.checked=targets.has(input.value);reminderPreview().catch(e=>message(e.message,true));}}
+function openTab(id){
+    for(const tab of document.querySelectorAll(".tab"))tab.hidden=tab.id!==id;
+    for(const nav of document.querySelectorAll("[data-tab]"))nav.classList.toggle("active",nav.dataset.tab===id);
+    $("page-title").textContent=document.querySelector('[data-tab="'+id+'"]').textContent;
+    if(id==="screens")pageControls();
+    if(id==="content"){kindControls();savedImages();}
+    if(id==="reminders"){
+        if(!editingReminder&&targets.size)for(const input of document.querySelectorAll('[name="reminder-device"]'))input.checked=targets.has(input.value);
+        reminderPreview().catch(e=>message(e.message,true));
+    }
+}
 for(const b of document.querySelectorAll("[data-tab]"))b.onclick=()=>openTab(b.dataset.tab);
 $("device").onchange=()=>selectDevice($("device").value);$("publish-template").onchange=()=>{showSaved();pageControls();};
 $("register").onclick=()=>perform($("register"),async()=>{const r=await api("/api/register",{address:$("manual-address").value.trim()});await refresh();selectDevice(r.address);$("manual-address").value="";message(r.created?ui("已新增登记，请读取设备状态；扫描到标签时会同步蓝牙名称。"):ui("此地址已登记，保留原名称、设置和历史记录。"));});
@@ -400,6 +412,7 @@ function settingsProgress(){if(!settingsJob)return;const j=state.jobs.find(j=>j.
 function reminderChoices(){const host=$("reminder-devices"),choices=new Map([...host.children].map(el=>[el.querySelector("input").value,el]));for(const [address,label] of choices)if(!state.devices.some(d=>d.address===address))label.remove();for(const d of state.devices){let label=choices.get(d.address);if(!label){label=document.createElement("label");label.className="check";const input=document.createElement("input"),text=document.createElement("span");input.type="checkbox";input.name="reminder-device";input.value=d.address;label.append(input,text);host.append(label);}label.querySelector("span").textContent=d.name+" · "+d.address+(d.state?.reminder_summary?"":ui(" · 需 V1.5.0"));label.querySelector("input").disabled=!!editingReminder;}}
 function resetReminder(){editingReminder="";$("reminder-form").reset();$("reminder-due").value=localDateTime(Date.now()/1000+3600);repeatFields();$("reminder-form-title").textContent=ui("添加任务提醒");$("save-reminder").textContent=ui("添加提醒");$("reminder-zone").textContent=ui("按本机时区：{0}", Intl.DateTimeFormat().resolvedOptions().timeZone);reminderChoices();for(const input of document.querySelectorAll('[name="reminder-device"]'))input.checked=targets.has(input.value);reminderPreview().catch(e=>message(e.message,true));}
 async function reminderPreview(){
+    if($("reminders").hidden)return;
     const mode=$("reminder-mode").value,large=["red","both"].includes(mode),led=mode==="full-led";
     $("reminder-preview").hidden=true;$("reminder-preview-empty").hidden=false;
     $("reminder-body").maxLength=large?13:240;
@@ -431,8 +444,24 @@ for(const id of ["reminder-title","reminder-body","reminder-due","reminder-mode"
 $("new-reminder").onclick=resetReminder;
 $("reminder-form").onsubmit=e=>{e.preventDefault();perform($("save-reminder"),async()=>{const addresses=[...document.querySelectorAll('[name="reminder-device"]:checked')].map(input=>input.value);if(!addresses.length)throw Error(ui("请选择提醒屏幕"));const due=new Date($("reminder-due").value).getTime()/1000;if(!Number.isFinite(due)||due<=Date.now()/1000)throw Error(ui("请选择将来的提醒时间"));const r=await api("/api/reminders",{...(editingReminder?{id:editingReminder}:{}),addresses,title:$("reminder-title").value,body:$("reminder-body").value,due,options:reminderOptions(due)});await refresh();resetReminder();message(ui("已保存 {0} 台屏幕的日程；写入后切换今日任务汇总，确认完成后可关闭电脑。", r.ids.length));});};
 function editLabel(){const t=state.templates.find(t=>t.id===editingTemplate);$("editing-label").textContent=t?ui("正在编辑：{0} · 保存将更新此图片", t.title):ui("新建图片");$("save-template").textContent=t?ui("保存修改"):ui("保存到浏览器");$("delete-template").disabled=!$("edit-template").value;}
-function clearDraft(){const seq=++previewSequence;clearTimeout(previewTimer);$("draft-hash").textContent=ui("正在更新像素预览…");previewTimer=setTimeout(()=>draftPreview().catch(e=>{if(seq!==previewSequence)return;$("draft-preview").hidden=true;$("draft-empty").hidden=false;$("draft-empty").textContent=ELinkI18n.diagnostic(e.message);$("draft-hash").textContent=ui("请完善内容后预览");}),250);}
-async function draftPreview(){const seq=previewSequence,example=$("kind").value==="image"&&(!upload||!cropImage),draft=example?{kind:"notice",title:ui("图片布局"),body:ui("上传你的图片"),footer:ui("支持裁切、缩放与旋转"),red:true}:spec();const r=await api("/api/preview",{spec:draft,four_color:!!usesYellowPaper(selected()?.state)});if(seq!==previewSequence)return;$("draft-preview").src="data:image/png;base64,"+r.png;$("draft-preview").hidden=false;$("draft-empty").hidden=true;$("draft-hash").textContent=example?ui("布局示意 · 上传图片后显示实际裁切效果"):ui("像素 SHA256：{0}", r.sha256);return r;}
+function clearDraft(){
+    const seq=++previewSequence;clearTimeout(previewTimer);
+    if($("content").hidden)return;
+    if(!upload||!cropImage){
+        $("draft-preview").hidden=true;$("draft-preview").removeAttribute("src");
+        $("draft-empty").hidden=false;$("draft-empty").textContent=ui("上传图片后自动预览");$("draft-hash").textContent=ui("上传后自动预览");
+        return;
+    }
+    $("draft-hash").textContent=ui("正在更新像素预览…");
+    previewTimer=setTimeout(()=>draftPreview().catch(e=>{if(seq!==previewSequence)return;$("draft-preview").hidden=true;$("draft-empty").hidden=false;$("draft-empty").textContent=ELinkI18n.diagnostic(e.message);$("draft-hash").textContent=ui("请完善内容后预览");}),250);
+}
+async function draftPreview(){
+    if($("content").hidden||!upload||!cropImage)return;
+    const seq=previewSequence,r=await api("/api/preview",{spec:spec(),four_color:!!usesYellowPaper(selected()?.state)});
+    if(seq!==previewSequence)return;
+    $("draft-preview").src="data:image/png;base64,"+r.png;$("draft-preview").hidden=false;$("draft-empty").hidden=true;
+    $("draft-hash").textContent=ui("像素 SHA256：{0}",r.sha256);return r;
+}
 function kindControls(){drawCrop();clearDraft();}
 $("upload").addEventListener("change",clearDraft);
 async function loadOTAPackage(read){
@@ -487,15 +516,27 @@ $("save-template").onclick=()=>perform($("save-template"),async()=>{const r=awai
 $("save-apply").onclick=()=>perform($("save-apply"),async()=>{const r=await api("/api/templates",{...(editingTemplate?{id:editingTemplate}:{}),title:$("template-name").value,spec:spec()});editingTemplate=r.id;await refresh();$("publish-template").value=r.id;$("edit-template").value=r.id;showSaved();editLabel();document.querySelector('[name="page"][value="publish"]').checked=true;openTab("screens");pageControls();try{localStorage.setItem("elink-last-publish-template",r.id);}catch(_){}if(targets.size&&!$("apply-page").disabled){$("apply-page").click();}else message(ui("图片已保存并选中。勾选要发送的屏幕后，点“显示到屏幕”。"));});
 async function loadTemplate(id){const chosen=state.templates.find(t=>t.id===id);if(!chosen)throw Error(ui("请选择图片"));const t=await api("/api/templates/"+chosen.id);++previewSequence;clearTimeout(previewTimer);const s=JSON.parse(t.spec);if(s.kind!=="image")throw Error(ui("此处只编辑图片"));if(s.builtin||s.native_frame){$("publish-template").value=t.id;showSaved();message(ui("此图已是原生像素，直接应用到屏幕即可。"));openTab("screens");document.querySelector('[name="page"][value="'+(s.builtin_layout==="calendar"?"calendar":"publish")+'"]').checked=true;if(s.builtin_layout==="calendar")$("calendar-theme").value="photo_calendar";pageControls();return;}editingTemplate=t.id;$("edit-template").value=t.id;$("template-name").value=t.title;await loadImage(s.image,s.crop||{mode:"stretch",zoom:1,x:0,y:0});editLabel();await draftPreview();}
 $("load-template").onclick=()=>perform($("load-template"),()=>loadTemplate($("edit-template").value));
-let savedImageSignature="",selectingBuiltin=false;
+let savedImageSignature="",savedImageOptions=[];
 async function publishTemplate(id){const t=state.templates.find(x=>x.id===id),s=t?JSON.parse(t.spec||"{}"):{};if(s.builtin||s.native_frame||s.builtin_layout==="calendar"){await loadTemplate(id);return;}$("publish-template").value=id;try{localStorage.setItem("elink-last-publish-template",id);}catch(_){}showSaved();document.querySelector('[name="page"][value="publish"]').checked=true;openTab("screens");pageControls();message(ui("已选中图片。点“显示到屏幕”发送到勾选的屏幕。"));}
 function restorePublishChoice(){try{const last=localStorage.getItem("elink-last-publish-template");if(last&&[...$("publish-template").options].some(o=>o.value===last)){$("publish-template").value=last;showSaved();pageControls();}}catch(_){}}
-function savedImages(images){
+function savedImages(images=savedImageOptions){
+    savedImageOptions=images;
+    if($("content").hidden||!$("saved-gallery").open)return;
     const signature=JSON.stringify(images.map(t=>[t.id,t.title,t.sha256]));if(signature===savedImageSignature)return;savedImageSignature=signature;
     const host=$("saved-images");host.replaceChildren();
-    if(!images.length){const p=document.createElement("p");p.className="hint";p.textContent=ui("还没有保存图片，上传或选用内置图后会显示在这里。");host.append(p);return;}
-    for(const t of images){const tile=document.createElement("div"),image=document.createElement("img"),title=document.createElement("span"),actions=document.createElement("div"),apply=document.createElement("button"),edit=document.createElement("button");tile.className="image-choice";image.src=resource("/api/templates/"+t.id+"/preview.png?v="+t.sha256);image.alt=t.title;image.width=250;image.height=122;image.loading="lazy";title.textContent=t.choice_title||t.title;actions.className="tile-actions";apply.type=edit.type="button";apply.textContent=ui("显示到屏幕");edit.textContent=ui("编辑");apply.setAttribute("aria-label",ui("显示 {0} 到屏幕", t.choice_title||t.title));edit.setAttribute("aria-label",ui("编辑 {0}", t.choice_title||t.title));apply.onclick=()=>perform(apply,()=>publishTemplate(t.id));edit.onclick=()=>perform(edit,()=>loadTemplate(t.id));actions.append(apply,edit);tile.append(image,title,actions);host.append(tile);}
+    if(!images.length){const p=document.createElement("p");p.className="hint";p.textContent=ui("还没有保存图片，上传或选用内置图后会显示在这里。");host.append(p);}
+    for(const t of images){
+        const tile=document.createElement("div"),image=document.createElement("img"),title=document.createElement("span"),actions=document.createElement("div"),apply=document.createElement("button"),edit=document.createElement("button");
+        tile.className="image-choice";image.width=250;image.height=122;image.loading="lazy";image.decoding="async";image.fetchPriority="low";
+        image.dataset.path="/api/templates/"+t.id+"/preview.png?v="+t.sha256;image.alt=t.title;title.textContent=t.choice_title||t.title;
+        actions.className="tile-actions";apply.type=edit.type="button";apply.textContent=ui("显示到屏幕");edit.textContent=ui("编辑");
+        apply.setAttribute("aria-label",ui("显示 {0} 到屏幕",t.choice_title||t.title));edit.setAttribute("aria-label",ui("编辑 {0}",t.choice_title||t.title));
+        apply.onclick=()=>perform(apply,()=>publishTemplate(t.id));edit.onclick=()=>perform(edit,()=>loadTemplate(t.id));
+        actions.append(apply,edit);tile.append(image,title,actions);host.append(tile);
+    }
+    loadVisibleThumbnails(host);
 }
+$("saved-gallery").ontoggle=()=>savedImages();
 $("new-template").onclick=()=>{editingTemplate="";$("edit-template").value="";$("template-name").value=ui("我的图片");upload="";cropImage=null;cropOriginal=null;++cropLoad;$("upload").value="";kindControls();editLabel();};
 $("edit-template").onchange=editLabel;
 $("delete-template").onclick=()=>perform($("delete-template"),async()=>{const id=$("edit-template").value,t=state.templates.find(t=>t.id===id);if(!t)throw Error(ui("请选择要删除的模板"));if(!await confirmAction(ui("删除“{0}”？引用它的自动更新计划会停止，已排队任务和历史画面保留。", t.title)))return;const r=await api("/api/templates/delete",{id});if(editingTemplate===id)$("new-template").onclick();await refresh();editLabel();message(ui("模板已删除{0}。历史任务保留。", r.stopped_plans?ui("，已停止 {0} 项关联计划", r.stopped_plans):""));});
@@ -504,8 +545,20 @@ $("previous-backup").onclick=()=>perform($("previous-backup"),()=>ELinkLocal.pre
 $("restore-file").onchange=()=>perform($("restore-file"),async()=>{const file=$("restore-file").files[0];if(!file)return;if(file.size>150000000)throw Error(ui("备份过大"));const value=JSON.parse(await file.text());await ELinkLocal.validateImport(structuredClone(value));if(!await confirmAction(ui("将恢复此备份到当前浏览器，原数据会自动备份。旧队列和更新计划不会自动执行，请连接设备核对提醒。")))return;await ELinkLocal.importBackup(value);targets.clear();$("previous-backup").hidden=false;await refresh();message(ui("备份已导入；请连接屏幕并读取状态。旧队列已停止。"));});
 $("jobs-live").onchange=()=>jobsTable();
 $("jobs-refresh").onclick=()=>perform($("jobs-refresh"),async()=>{await refresh();jobsTable(true);});
-(async()=>{try{if(document.readyState==="loading")await new Promise(resolve=>document.addEventListener("DOMContentLoaded",resolve,{once:true}));const c=await api("/api/config");token=c.token;firmwareVersions=c.firmware_versions||{};initGallery(c.gallery||[]);initOperationDialog();$("previous-backup").hidden=!c.has_previous_backup;$("version").textContent="Web "+c.version;await refresh();restorePublishChoice();editLabel();kindControls();resetReminder();if(typeof portableRestore==="function")await portableRestore();}catch(e){$("health").textContent=ui("本地工作区不可用");message(e.message,true);}})();
-setInterval(()=>refresh().catch(e=>{$("health").textContent=ui("管理端不可用");message(e.message,true);}),2500);
+document.addEventListener("DOMContentLoaded",async()=>{
+    try{
+        const c=await api("/api/config");
+        token=c.token;firmwareVersions=c.firmware_versions||{};
+        initGallery(c.gallery||[]);initOperationDialog();
+        $("previous-backup").hidden=!c.has_previous_backup;$("version").textContent="Web "+c.version;
+        await refresh();
+        restorePublishChoice();editLabel();resetReminder();
+        observePagePreviews();
+        nextPreviewMinute();
+        setInterval(()=>refresh().catch(e=>{$("health").textContent=ui("管理端不可用");message(e.message,true);}),2500);
+        await portableRestore();
+    }catch(e){$("health").textContent=ui("本地工作区不可用");message(e.message,true);}
+},{once:true});
 
 function connectionMode(){ $("receive-window").hidden=$("connection-mode").value!=="window"; }
 $("connection-mode").onchange=connectionMode;
@@ -572,11 +625,25 @@ $("console-language").onchange=async event=>{
     finally{selector.disabled=false;}
 };
 
-function refreshTimePreviews(){updateClockPreview();largeDatePreview();}
+function refreshTimePreviews(){if(!$("screens").hidden){updateClockPreview();largeDatePreview();}}
+function observePagePreviews(){
+    const images=document.querySelectorAll(".page-choices img, #large-date-preview");
+    if(typeof IntersectionObserver==="undefined"){
+        for(const image of images)visiblePagePreviews.add(image);
+        refreshTimePreviews();
+        return;
+    }
+    const observer=new IntersectionObserver(entries=>{
+        for(const {target,isIntersecting} of entries){
+            if(isIntersecting)visiblePagePreviews.add(target);
+            else visiblePagePreviews.delete(target);
+        }
+        refreshTimePreviews();
+    });
+    for(const image of images)observer.observe(image);
+}
 function nextPreviewMinute(){setTimeout(()=>{if(!document.hidden)refreshTimePreviews();nextPreviewMinute();},60000-Date.now()%60000+20);}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshTimePreviews();});
-refreshTimePreviews();
-nextPreviewMinute();
 
 // Remember which collapsed advanced sections this browser opened; the ids are stable across releases.
 function initAdvancedMemory(){
