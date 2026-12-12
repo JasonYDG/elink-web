@@ -1,6 +1,8 @@
-# ELINK Web 1.4.3
+# ELINK Web 1.4.4
 
 [Firmware 1.5.56 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+The home page enables Bluetooth controls as soon as the local workspace is ready. It loads visible page previews, opens artwork on demand and fetches thumbnails as they scroll into view. Reminder fonts load when the reminder preview is opened. A screen can connect, read its state or change pages while gallery downloads are still in progress.
 
 Backup moves out of the header menu into a navigation tab of its own: a fifth tab beside My screens, Reminders, Images and History — the bottom bar on phones, the sidebar on desktop — holds export, import and the pre-import backup download. The header keeps only the connection status and the language switch; the home-manager self-link is gone, since the console is already the home page. The API data-sync download is no longer a banner above the screen list — inside the API page it waits behind a labelled disclosure. Selecting a four-colour screen adds a standing advisory to the clock card: four-colour panels do not suit the clock face, so the device info, image and calendar pages are suggested instead. First-visit language detection now honours any Chinese tag in the browser's language list, not just the primary one; the header's manual switch still has the final word.
 

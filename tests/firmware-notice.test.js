@@ -69,13 +69,15 @@ test("calendar selector previews all four firmware layouts through the normal pa
     const protocol=require("../protocol.js"),theme=node(),color=node(),image=node(),field=node();
     const elements={"calendar-theme":theme,"date-color":color,"date-color-field":field,"large-date-preview":image};
     const thumb=node(), state={}, draws=new Map();
-    const c={ELinkProtocol:protocol,$:id=>elements[id],firmwareVersions:config.firmware_versions,
+    const c={ELinkProtocol:protocol,$:id=>elements[id],firmwareVersions:config.firmware_versions,visiblePagePreviews:new Set(),
         calendarDisplayZone:()=>"Europe/Berlin",ELinkPanelPreview:{
             show(image,mode,zone,english,mv,instant){assert.equal(zone,"Europe/Berlin");assert.ok(Number.isFinite(+instant));draws.set(image,mode);},
             cancel(image){draws.delete(image);}},
         selected:()=>({state}),document:{querySelector:selector=>selector.includes("~ img")?thumb:{value:"calendar"}}};
     localeContext(c);
     vm.runInContext(line("pageAction")+"\n"+source.slice(source.indexOf("function usesClassicCalendar("),source.indexOf("function pageControls()")),c);
+    theme.value="calendar";c.largeDatePreview();assert.equal(draws.size,0);
+    c.visiblePagePreviews.add(thumb);c.visiblePagePreviews.add(image);
     for(const [key,layout] of Object.entries(protocol.largeDates)){
         assert.ok(html.includes('value="'+layout.theme+'"'));
         theme.value=layout.theme;color.value=layout.red?"red":"black";c.largeDatePreview();

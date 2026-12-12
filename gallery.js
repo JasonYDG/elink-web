@@ -11,6 +11,7 @@ function calendarArtwork(id=$("publish-template").value){const t=state.templates
 function openCalendarGallery(){
     const gallery=$("builtin-gallery");
     gallery.open=true;
+    renderGalleryCards();
     const first=gallery.querySelector('[data-native-gallery="calendar"] button');
     first?.focus({preventScroll:true});
     gallery.scrollIntoView({block:"start"});
@@ -18,15 +19,42 @@ function openCalendarGallery(){
 function chooseGallery(kind){document.querySelector('[name="page"][value="'+(kind==="calendar"?"calendar":"publish")+'"]').checked=true;if(kind==="calendar")$("calendar-theme").value="photo_calendar";pageControls();}
 let galleryItems=[];
 const galleryByPath=new Map();
+const thumbnailObservers=new WeakMap();
+function loadVisibleThumbnails(grid){
+    thumbnailObservers.get(grid)?.disconnect();
+    const images=grid.querySelectorAll("img[data-path]");
+    function load(image){
+        image.src=resource(image.dataset.path);
+        delete image.dataset.path;
+    }
+    if(typeof IntersectionObserver==="undefined"){
+        for(const image of images)load(image);
+        return;
+    }
+    const observer=new IntersectionObserver(entries=>{
+        for(const {target,isIntersecting} of entries){
+            if(!isIntersecting)continue;
+            observer.unobserve(target);
+            load(target);
+        }
+    },{rootMargin:"80px"});
+    thumbnailObservers.set(grid,observer);
+    for(const image of images)observer.observe(image);
+}
 function renderGalleryCards(){
-    const items=galleryItems;
+    if($("screens").hidden||$("notice-settings").hidden||!$("builtin-gallery").open)return;
+    const current=state.templates.find(t=>t.id===$("publish-template").value);
+    const selectedPath=current&&JSON.parse(current.spec).builtin;
     for(const host of document.querySelectorAll('[data-native-gallery]')){
+        if(host.hidden||host.dataset.language===ELinkI18n.language||!galleryItems.length)continue;
+        host.dataset.language=ELinkI18n.language;
         host.replaceChildren();
-        for(const original of items.filter(i=>(i.layout||"fullscreen")===(host.dataset?.nativeGallery||"fullscreen"))){
+        for(const original of galleryItems.filter(i=>(i.layout||"fullscreen")===host.dataset.nativeGallery)){
             const item=ELinkI18n.language==="en"?{...original,...original.english}:original;
             const button=document.createElement("button"),image=document.createElement("img"),title=document.createElement("span");
-            button.type="button";button.className="image-choice";button.dataset.path=item.path;button.setAttribute("aria-pressed","false");button.setAttribute("aria-label",ui("选择 {0}", item.title));
-            image.src=resource(item.path);image.alt="";image.loading="lazy";title.textContent=item.title;button.append(image,title);
+            button.type="button";button.className="image-choice";button.dataset.path=item.path;button.setAttribute("aria-pressed",String(item.path===selectedPath));button.setAttribute("aria-label",ui("选择 {0}", item.title));
+            image.width=item.width;image.height=item.height;image.loading="lazy";image.decoding="async";image.fetchPriority="low";
+            image.dataset.path=item.path;image.alt="";title.textContent=item.title;button.append(image,title);
             if(item.caption){
                 const note=document.createElement("small");
                 note.textContent=item.caption;
@@ -36,6 +64,7 @@ function renderGalleryCards(){
             button.onclick=()=>{galleryPending++;pageControls();return perform(button,()=>{const next=galleryQueue.then(async()=>{if(operationBusy())throw Error(ui("请等待屏幕操作完成"));const id=await builtinTemplate(item.path);await refresh();if(!state.templates.some(t=>t.id===id))await refresh();$("publish-template").value=id;showSaved();pageControls();});galleryQueue=next.catch(()=>{});return next.finally(()=>{galleryPending--;pageControls();});});};
             host.append(button);
         }
+        loadVisibleThumbnails(host);
     }
 }
 function initGallery(items){
@@ -47,7 +76,7 @@ function initGallery(items){
         galleryByPath.set(item.path,item);
         if(item.english?.previous_path)galleryByPath.set(item.english.previous_path,item);
     }
-    renderGalleryCards();
+    $("builtin-gallery").ontoggle=renderGalleryCards;
     $("gallery-fullscreen").onclick=()=>chooseGallery("fullscreen");$("gallery-calendar").onclick=()=>chooseGallery("calendar");
     $("album-save").onchange=()=>{saveAlbumSettings();pageControls();};
     $("album-auto").onchange=pageControls;
@@ -81,12 +110,14 @@ function imageControls(){
     if(layout&&layout!==kind)$("publish-template").value="";
     for(const option of $("publish-template").options){const t=state.templates.find(t=>t.id===option.value),usage=t&&JSON.parse(t.spec).builtin_layout;option.hidden=option.disabled=!!usage&&usage!==kind;}
     for(const host of document.querySelectorAll('[data-native-gallery]'))host.hidden=(host.dataset?.nativeGallery||"fullscreen")!==kind;
+    renderGalleryCards();
     $("gallery-fullscreen").setAttribute("aria-pressed",String(!photo));$("gallery-calendar").setAttribute("aria-pressed",String(photo));
     $("photo-position").hidden=!photo||calendarArtwork();$("image-section-title").textContent=photo?ui("选择日历专用图"):ui("选择全屏图");
     $("image-preview-note").textContent=photo?(calendarArtwork()?ui("日历图 174 × 122 · 原生 1:1 对齐，完整显示，无需拖动；日期由设备更新"):ui("请选择下方日历专用图，完整显示无需裁切；旧图和自定义照片仍可调整取景")) :ui("全屏图 250 × 122 · 点击显示后才发送到屏幕");
     renderSelection();renderAlbum();
 }
 function renderSelection(){
+    if($("screens").hidden||$("notice-settings").hidden)return;
     const id=$("publish-template").value,photo=pageAction()==="photo_calendar",row=state.templates.find(t=>t.id===id),builtin=row?JSON.parse(row.spec).builtin:"";
     for(const card of document.querySelectorAll('[data-native-gallery] button'))card.setAttribute("aria-pressed",String(card.dataset.path===builtin));
     $("saved-preview").hidden=!id||photo;$("photo-canvas").hidden=!id||!photo;$("preview-empty").hidden=!!id;$("photo-x").disabled=!id||calendarArtwork(id);

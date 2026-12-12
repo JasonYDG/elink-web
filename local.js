@@ -11,10 +11,12 @@ const ELinkLocal = (() => {
     let progressTimer=null,progressSaving=false,lastProgressNotice=0;
     const ready=(async()=>{
         if(!window.isSecureContext)throw Error("请使用 HTTPS 地址或本机 localhost");
-        db=await new Promise((resolve,reject)=>{const r=indexedDB.open("elink-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("workspace");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("数据库正在升级，请关闭其他旧页面后重试"));});
-        data=await read()||empty();configuration=await (await fetch("config.json",{cache:"no-cache"})).json();
+        [db,configuration]=await Promise.all([
+            new Promise((resolve,reject)=>{const r=indexedDB.open("elink-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("workspace");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("数据库正在升级，请关闭其他旧页面后重试"));}),
+            fetch("config.json?v=1.4.4").then(response=>response.json())
+        ]);
         if(!navigator.locks)throw Error("此浏览器缺少多标签页锁，请使用新版 Chrome");
-        await acquire({ifAvailable:true});
+        if(!await acquire({ifAvailable:true}))data=await read()||empty();
         return data;
     })();
     async function initializeOwner(){
@@ -225,21 +227,38 @@ const ELinkLocal = (() => {
         }
         if(path==="/api/ota/validate"){const {raw,...meta}=await ELinkOTA.validate(body.package);return meta;}
         if(!body){
+            if(path==="/api/config"){
+                const hasBackup=await new Promise((resolve,reject)=>{
+                    const request=db.transaction("workspace").objectStore("workspace").count("before-import");
+                    request.onsuccess=()=>resolve(request.result>0);request.onerror=()=>reject(request.error);
+                });
+                return {...configuration,token:"local",browser_only:true,has_previous_backup:hasBackup};
+            }
             if(!owner){const snapshot=await read();if(!owner)data=snapshot||empty();}
-            if(path==="/api/config")return {...configuration,token:"local",browser_only:true,has_previous_backup:!!await read("before-import")};
             if(path==="/api/state/summary")return summary();
             const m=path.match(/^\/api\/templates\/([0-9a-f]{32})$/);
             if(m)return copy(template(m[1]));
             throw Error("本地读取路径不支持");
         }
-        return withOwner(()=>mutateSerially(async()=>{const result=await mutate(path,body);await persist();return result;}));
+        // Fetch the artwork before taking the write queue so a slow download cannot stall a screen command.
+        const artwork=path==="/api/builtin"?await downloadArtwork(body.path):null;
+        return withOwner(()=>mutateSerially(async()=>{const result=await mutate(path,body,artwork);await persist();return result;}));
     }
     function mutateSerially(action){
         const operation=mutations.then(action);
         mutations=operation.catch(()=>{});
         return operation;
     }
-    async function mutate(path,b){
+    async function downloadArtwork(path){
+        const entry=activeArtwork().find(e=>e.path===path);
+        if(!entry)throw Error("内置图片不存在");
+        const response=await fetch(entry.frame);
+        if(!response.ok)throw Error("原生图读取失败");
+        const frame=new Uint8Array(await response.arrayBuffer());
+        if(frame.length!==8000||await P.sha256(frame)!==entry.sha256)throw Error("内置原生图校验失败");
+        return {entry,frame};
+    }
+    async function mutate(path,b,artwork){
         if(["/api/jobs","/api/jobs/batch","/api/reminders","/api/reminders/retry","/api/plans"].includes(path)||path==="/api/unregister"&&!b?.force)requireIdle();
         if(["/api/reminders/delete","/api/reminders/complete"].includes(path)){const r=reminder(b.id);if(r.status!=="pending"||r.previous_token||r.job_id)requireIdle();}
         if(path==="/api/register")return register(b.address,b.name);
@@ -247,7 +266,7 @@ const ELinkLocal = (() => {
             device(b.address);if(data.jobs.some(j=>j.address===b.address&&active.includes(j.status)))throw Error("屏幕仍在执行任务");const stuck=data.reminders.filter(r=>r.address===b.address&&!["completed","cancelled"].includes(r.status));if(stuck.length&&!b?.force)throw Error("请先取消屏幕上的提醒并确认");for(const j of data.jobs)if(j.address===b.address&&unfinished.includes(j.status))j.status="cancelled";for(const r of stuck){r.status="cancelled";r.updated=now();}data.devices=data.devices.filter(d=>d.address!==b.address);data.plans=data.plans.filter(p=>p.address!==b.address);return {ok:true,cancelled_reminders:stuck.length};
         }
         if(path==="/api/builtin"){
-            const entry=activeArtwork().find(e=>e.path===b.path);if(!entry)throw Error("内置图片不存在");const response=await fetch(entry.frame);if(!response.ok)throw Error("原生图读取失败");const frame=new Uint8Array(await response.arrayBuffer());if(frame.length!==8000||await P.sha256(frame)!==entry.sha256)throw Error("内置原生图校验失败");
+            const {entry,frame}=artwork;
             const existing=data.templates.find(t=>t.sha256===entry.sha256&&JSON.parse(t.spec).builtin_layout===entry.layout);if(existing){const spec=JSON.parse(existing.spec);if(spec.builtin){spec.builtin=entry.path;spec.builtin_layout=entry.layout;existing.spec=JSON.stringify(spec);}return {id:existing.id,title:existing.title};}
             if(data.templates.length>=200)throw Error("图片缓存已满，请先导出备份并删除旧图");const png=ELinkRenderer.png(frame),t={id:id(),title:entry.title,spec:JSON.stringify({kind:"image",image:png,crop:{mode:"stretch",zoom:1,x:0,y:0,rotation:0},builtin:entry.path,builtin_layout:entry.layout}),png,frame:P.bytes64(frame),sha256:entry.sha256,created:now()};data.templates.push(t);return {id:t.id,title:t.title};
         }
