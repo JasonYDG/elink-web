@@ -7,7 +7,7 @@ function node(tag="div") {return {tag,children:[],dataset:{},hidden:false,value:
 
 test("the current firmware is available in the manual OTA panel",()=>{
     const button=html.match(/<button id="ota-online"[^>]*>/)[0];
-    assert.match(button,/data-package="firmware\/ELink-1\.5\.56\.ota\.json" data-version="1\.5\.56"/);
+    assert.match(button,/data-package="firmware\/ELink-1\.5\.63\.ota\.json" data-version="1\.5\.63"/);
     assert.doesNotMatch(button,/\bhidden\b|\bdisabled\b/);
     const panel=html.match(/<article id="ota-panel"[\s\S]*?<\/article>/)[0];
     assert.match(panel,/<ol[\s\S]*加载在线固件[\s\S]*开始蓝牙 OTA[\s\S]*大写 UPDATE[\s\S]*<\/ol>/);
@@ -67,7 +67,7 @@ test("settings select dark by default while preserving saved or read explicit ch
 
 test("calendar selector previews all four firmware layouts through the normal page control",()=>{
     const protocol=require("../protocol.js"),theme=node(),color=node(),image=node(),field=node();
-    const elements={"calendar-theme":theme,"date-color":color,"date-color-field":field,"large-date-preview":image};
+    const elements={"calendar-theme":theme,"date-color":color,"week-layout-field":node(),"week-layout":{value:"auto"},"date-color-field":field,"large-date-preview":image};
     const thumb=node(), state={}, draws=new Map();
     const c={ELinkProtocol:protocol,$:id=>elements[id],firmwareVersions:config.firmware_versions,visiblePagePreviews:new Set(),
         calendarDisplayZone:()=>"Europe/Berlin",ELinkPanelPreview:{

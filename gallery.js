@@ -125,7 +125,7 @@ function renderSelection(){
     if(!id){previewKey="";previewLoad++;previewImage=null;previewDate=null;return;}
     const firmware=selected()?.state,classic=usesClassicCalendar(firmware),native=nativeCalendarType(firmware);
     if(photo&&ELinkI18n.language==="en"&&$("calendar-zone").value==="custom"&&!$("calendar-zone-custom").validity.valid){previewLoad++;previewKey="";previewDate=null;paintPhoto();return;}
-    const zone=photo?calendarDisplayZone():"local",day=new Intl.DateTimeFormat("en-CA",{timeZone:zone==="local"?undefined:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),key=[id,row?.sha256,zone,day,ELinkI18n.language,classic,native,firmware?.firmware_id].join("|");
+    const zone=photo?calendarDisplayZone():"local",day=new Intl.DateTimeFormat("en-CA",{timeZone:zone==="local"?undefined:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),key=[id,row?.sha256,zone,day,ELinkI18n.language,classic,native,firmware?.firmware_id,firmware?.battery_mv].join("|");
     if(key===previewKey){paintPhoto();return;}previewKey=key;previewImage=null;previewDate=null;paintPhoto();
     const position=photoPositions[id];$("photo-x").value=calendarArtwork(id)?0:Number.isInteger(position)&&position>=0?Math.min(position,76):38;
     const seq=++previewLoad,src=resource("/api/templates/"+encodeURIComponent(id)+"/preview.png"),im=new Image(),date=new Image();
@@ -139,9 +139,9 @@ function renderSelection(){
         }).catch(e=>{if(seq===previewLoad)message(e.message,true);});
     }else im.src=src;
     if(!photo)return;
-    if(usesYellowPaper(firmware)){
+    if(usesYellowPaper(firmware)||["1.5.58","1.5.59","1.5.60","1.5.61","1.5.62"].includes(firmwareVersions[firmware?.firmware_id])){
         const english=ELinkI18n.language==="en";
-        ELinkPanelPreview.show(date,english?18:6,zone,english,firmware.battery_mv,new Date(),true);
+        ELinkPanelPreview.show(date,english?18:6,zone,english,firmware.battery_mv,new Date(),usesYellowPaper(firmware));
     }else rendererForFirmware(firmware).dateColumn(zone,new Date(),ELinkI18n.language,classic,native).then(frame=>{
         if(seq===previewLoad)date.src="data:image/png;base64,"+ELinkRenderer.png(frame);
     }).catch(e=>message(e.message,true));

@@ -13,7 +13,7 @@ const ELinkLocal = (() => {
         if(!window.isSecureContext)throw Error("请使用 HTTPS 地址或本机 localhost");
         [db,configuration]=await Promise.all([
             new Promise((resolve,reject)=>{const r=indexedDB.open("elink-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("workspace");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("数据库正在升级，请关闭其他旧页面后重试"));}),
-            fetch("config.json?v=1.4.4").then(response=>response.json())
+            fetch("config.json?v=1.4.8").then(response=>response.json())
         ]);
         if(!navigator.locks)throw Error("此浏览器缺少多标签页锁，请使用新版 Chrome");
         if(!await acquire({ifAvailable:true}))data=await read()||empty();
@@ -133,7 +133,7 @@ const ELinkLocal = (() => {
     function trim(){const protectedIds=new Set(data.reminders.map(r=>r.job_id));const complete=data.jobs.filter(j=>!unfinished.includes(j.status)&&!protectedIds.has(j.id)).sort((a,b)=>b.created-a.created);const keep=new Set(complete.slice(0,100).map(j=>j.id));data.jobs=data.jobs.filter(j=>unfinished.includes(j.status)||protectedIds.has(j.id)||keep.has(j.id));}
     function enqueue(address,action,payload={}){
         device(address);if(busy(address))throw Error("此屏幕已有未完成任务，请等待或取消");
-        if(!Object.hasOwn(P.largeDates,action)&&!["probe","sync","settings","default","resume","calendar","api","publish","photo_calendar","album","album_rotation","album_stop","album_read","album_show","overview","reminder","ota"].includes(action))throw Error("不支持此操作");
+        if(!Object.hasOwn(P.largeDates,action)&&!["probe","sync","settings","default","resume","calendar","week_zh","week_en","api","publish","photo_calendar","album","album_rotation","album_stop","album_read","album_show","overview","reminder","ota"].includes(action))throw Error("不支持此操作");
         const j={id:id(),address,action,payload:copy(payload),status:"queued",progress:0,error:null,receipt:{},created:now(),updated:now(),due:now(),attempts:0,phase:"等待连接屏幕",committed:false};data.jobs.push(j);trim();return j;
     }
     function snapshot(t){return {template_id:t.id,...ELinkSnapshot(t)};}
@@ -176,6 +176,11 @@ const ELinkLocal = (() => {
         if(action==="calendar"){
             const {calendar_language,...overrides}=payload;
             payload={...P.settings({...device(address).settings,...overrides}),calendar_language:calendarLanguage};
+        }else if(action==="week_zh"||action==="week_en"){
+            const {week_layout="auto",...settings}=payload;
+            const pick=P.weekView(device(address).state,week_layout,configuration.firmware_versions);
+            if(pick.desk&&!pick.supported)throw Error("台历式周历需先升级至 1.5.61 并重新读取状态");
+            payload={...P.settings({...device(address).settings,...settings}),week_layout};
         }else if(action==="resume"||Object.hasOwn(P.largeDates,action)){
             payload=P.settings({...device(address).settings,...payload});
         }else if(action==="settings")payload=P.settings(payload);
@@ -335,7 +340,7 @@ const ELinkLocal = (() => {
             },1500);
         }
     }
-    async function updateState(address,state){assertOwner();const d=device(address);d.state=copy(state);d.updated=d.last_seen=now();await persist();}
+    async function updateState(address,state){assertOwner();const d=device(address);d.state=copy(state);if(state.ble_name)d.name=state.ble_name;d.updated=d.last_seen=now();await persist();}
     function albumMatches(album){const used=new Set();return album.crc32.map(crc=>{const id=data.templates.find(t=>{const layout=JSON.parse(t.spec).builtin_layout;return !used.has(t.id)&&(!layout||layout===(album.mode?"calendar":"fullscreen"))&&P.crc32(P.decode64(t.frame))===crc;})?.id||null;if(id)used.add(id);return id;});}
     function albumFrame(album,index){const t=data.templates.find(t=>P.crc32(P.decode64(t.frame))===album.crc32[index]);return t?P.decode64(t.frame):null;}
     async function restoreAlbum(album,frames){

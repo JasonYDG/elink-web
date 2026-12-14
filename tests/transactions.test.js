@@ -261,12 +261,12 @@ test("card rescans the same screen after repeated Windows connection errors and 
     h.store.device=()=>({name:h.device.name,settings:P.settings()});
     const failure=new DOMException("Connection Error: Connection attempt failed.","NetworkError");
     const stale=h.device;
-    const nearby={id:stale.id,name:stale.name,gatt:{...stale.gatt}};
+    const nearby={id:stale.id,name:"ELINK-BWR-Office1234",gatt:{...stale.gatt}};
     let calls=0,pickers=0;
     stale.gatt.connect=async()=>{calls++;throw failure;};
     c.navigator.bluetooth.requestDevice=async options=>{
         pickers++;
-        assert.deepEqual(Array.from(options.filters,f=>f.name),[stale.name]);
+        assert.deepEqual(Array.from(options.filters,f=>f.namePrefix),["ELINK-BWR"]);
         if(pickers===1)throw new DOMException("User cancelled","NotFoundError");
         return nearby;
     };

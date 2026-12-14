@@ -37,7 +37,7 @@ const ELinkBLE = (() => {
             }),deadline]);
         }finally{clearTimeout(timer);}
     }
-    async function channels(device){const service=await bounded(device.gatt.getPrimaryService(P.service),"查找屏幕服务",15000,device),nextControl=await bounded(service.getCharacteristic(P.control),"查找屏幕控制通道",15000,device);let nextVolts=null;try{nextVolts=await bounded(service.getCharacteristic(P.volts),"查找屏幕电量通道",15000,device);}catch(e){if(e.timeout)throw e;}control=nextControl;volts=nextVolts;batterySample=null;limitedChannel=null;}
+    async function channels(device){const service=await bounded(device.gatt.getPrimaryService(P.service),"查找屏幕服务",15000,device),nextControl=await bounded(service.getCharacteristic(P.control),"查找屏幕控制通道",15000,device);let nextVolts=null;try{nextVolts=await bounded(service.getCharacteristic(P.volts),"查找屏幕电量通道",15000,device);}catch(e){if(e.timeout)throw e;}control=nextControl;volts=nextVolts;batterySample=null;limitedChannel=null;liveName=null;}
     async function writeRaw(b,large=false,timeout=8000){
         if(!portable.device?.gatt.connected||!control){const e=Error("屏幕蓝牙已断开");e.connection=true;throw e;}if(!(b instanceof Uint8Array)||!b.length||b.length>(large?136:20))throw Error("蓝牙写入长度不合法");
         try{await bounded(control.writeValueWithResponse?control.writeValueWithResponse(b):control.writeValue(b),"蓝牙写入 "+P.hex(b.subarray(0,2)).toUpperCase()+"（"+b.length+" 字节）",timeout);}catch(e){if(!e.timeout){const cause=e;e=Error("蓝牙写入 "+P.hex(b.subarray(0,2)).toUpperCase()+"（"+b.length+" 字节）："+cause.message,{cause});e.name=cause.name;}e.connection=true;throw e;}
@@ -86,12 +86,12 @@ const ELinkBLE = (() => {
     async function committed(j,phase){await L.updateJob(j,{committed:true,status:"awaiting_display",phase});}
     // Yellow-paper behaviour exists from firmware 1.5.54; older four-colour builds keep the generic path.
     function yellowLineage(s){const v=typeof firmwareVersions==="undefined"?{}:firmwareVersions;const ver=v[s?.firmware_id];return !!(s?.four_color&&ver&&ver.localeCompare("1.5.54","en",{numeric:true})>=0);}
-    async function configure(c,s){
+    async function configure(c,s,weekLanguage){
         c=P.settings({...c,advertise_minutes:1,window_seconds:0});
         if(yellowLineage(s))c={...c,mode:0};else if(s.zkc21v)c={...c,mode:s.minute_region_refresh&&c.mode!==0?2:0,refresh_minutes:s.firmware_id==="7a6b3231"?Math.max(5,c.refresh_minutes):c.refresh_minutes};else if(c.mode===0)c={...c,mode:2};
         if(c.mode===1&&!s.global_clock_refresh)throw Error("此固件不支持笔画局刷，请先升级固件");if(c.mode===2&&!s.minute_region_refresh)throw Error("此固件不支持分钟局刷");if(c.clock_timezone!=="local"&&!s.timezone_clock)throw Error("欧洲时钟需要 V1.3.0 固件");
         s=await idle(s);
-        const tz=P.timezone(c.clock_timezone,new Date(),s.english_clock&&P.englishClock(c.clock_timezone,c.clock_language));
+        const tz=P.timezone(c.clock_timezone,new Date(),s.english_clock&&(weekLanguage?weekLanguage==="en":P.englishClock(c.clock_timezone,c.clock_language)));
         const policy={mode:c.mode,full_every:c.full_every},timing={clock_refresh_minutes:c.refresh_minutes,advertise_every_minutes:1,advertise_window_seconds:0};
         const zone=s.timezone_clock?{clock_timezone:tz[1]?"Europe/Amsterdam":"local",clock_summer_time:!!tz[2]}:{};
         if(s.english_clock)zone.clock_language=tz[3]?"en":"zh-CN";
@@ -334,12 +334,12 @@ const ELinkBLE = (() => {
             const reply=await readRaw(control,8000);
             if(reply.length!==12||P.hex(reply.subarray(0,4))!=="45325531"||reply[4]!==packet[1])
                 throw Error("OM6626 升级回执不匹配");
-            if(reply[5])throw Object.assign(Error("OM6626 升级失败，设备错误码 "+reply[5]),{deviceCode:reply[5],deviceDetail:reply[7]});
+            if(reply[5])throw Object.assign(Error("OM6626 升级失败，设备错误码 "+reply[5]),{deviceCode:reply[5],deviceDetail:reply[7],guardSample:P.view(reply).getUint32(8,true)});
             if(P.view(reply).getUint32(8,true)!==cursor||!!reply[6]!== (packet[1]===2))
                 throw Error("OM6626 升级回执的写入位置或提交标记不符");
         });
     }
-    async function omBeginFailure(code,detail,meta,sourceId){
+    async function omBeginFailure(code,detail,meta,sourceId,guardSample){
         // FF02 on T2 reports filtered voltage. The guard uses a separate ADC reading.
         let mv=null;
         try{mv=P.battery(await read(volts)).battery_mv;}catch(_){}
@@ -361,6 +361,10 @@ const ELinkBLE = (() => {
         if(code===6 && reasons[detail]){
             receipt.device_detail=detail;
             message=ui("OM6626 拒绝开始升级，已发送 0 字节固件。原因是{0}。",ui(reasons[detail]));
+            if(detail===2){
+                if(["1.5.60","1.5.61","1.5.62","1.5.63"].includes(firmwareVersions[sourceId]))receipt.guard_mv=guardSample>=1500&&guardSample<=3600?guardSample:null;
+                message=otaPowerInfo(receipt,sourceId);
+            }
         }else if(code===6){
             if(mv===null)message="OM6626 拒绝开始升级（错误码 6），已发送 0 字节固件。未取得有效电压。设备会检查 2900 mV 门槛、Flash 分区和暂存区。";
             else if(mv<2900)message="OM6626 拒绝开始升级（错误码 6），已发送 0 字节固件。随后读到 "+mv+" mV，低于 2900 mV 升级门槛。";
@@ -388,7 +392,7 @@ const ELinkBLE = (() => {
                 begin.set(Uint8Array.from(meta.sha256.match(/../g),x=>parseInt(x,16)),10);
                 try{await omUpdatePacket(begin,0);}catch(e){
                     if(e.deviceCode===undefined)throw e;
-                    const failure=await omBeginFailure(e.deviceCode,e.deviceDetail,meta,s.firmware_id);
+                    const failure=await omBeginFailure(e.deviceCode,e.deviceDetail,meta,s.firmware_id,e.guardSample);
                     // Code 6 occurs before opening a session. Acknowledge the latched error.
                     // A busy reply may refer to an existing transfer and must not cancel it.
                     if(e.deviceCode===6)try{await omUpdatePacket(Uint8Array.of(0xcd,3),0);}catch(_){}
@@ -548,6 +552,79 @@ const ELinkBLE = (() => {
         }
         L.stopPlans(j.address);return {...receipt,result:"busy_completed",generation_after:after.display_generation,refresh_seconds:(refreshed-transferred)/1000,display_mode:after.display_mode,display_pixels_read:strictPixels,readback_seconds:strictPixels?(Date.now()-refreshed)/1000:null,total_seconds:(Date.now()-started)/1000,optical_result_verified:false};
     }
+    // Name is live RAM state. Never include it in the firmware capability cache.
+    let liveName=null;
+    const validTail=s=>typeof s==="string" && /^[A-Za-z0-9]{1,10}$/.test(s);
+    const modelPrefix=s=>s.hardware_code===5?"ELINK-BWRY-":"ELINK-BWR-";
+    const canName=s=>typeof firmwareVersions!=="undefined"&&[1,3,5].includes(s.hardware_code)&&s.firmware_id!=="ad009a3f"&&["1.5.62","1.5.63"].includes(firmwareVersions[s.firmware_id]);
+    function decodeTail(bytes){
+        const tail=String.fromCharCode(...bytes);
+        if(!validTail(tail))throw Error(ui("设备返回的名称无效"));
+        return tail;
+    }
+    async function readName(s,fresh){
+        if(!canName(s))return;
+        if(!liveName||fresh||liveName.firmware!==s.firmware_id){
+            const addr=portable.address, session=portable.session;
+            const mac=await query(Uint8Array.of(0xc2),bytes=>{
+                if(bytes.length!==6)throw Error(ui("设备地址读取失败"));
+                return Array.from(bytes,x=>x.toString(16).padStart(2,"0")).reverse().join(":").toUpperCase();
+            });
+            if(!addr.startsWith("web-")&&addr.toUpperCase()!==mac)throw Error(ui("所选屏幕与 MAC 不一致"));
+            const tail=await query(Uint8Array.of(0xc1),decodeTail);
+            if(portable.address!==addr||portable.session!==session)throw Error(ui("此屏幕未连接"));
+            liveName={firmware:s.firmware_id,prefix:modelPrefix(s),tail,original:mac.replaceAll(":","").slice(-6)};
+        }
+        caps.ble_name=liveName.prefix+liveName.tail;
+    }
+    function locate(address){return nameOperation(address,null,true);}
+    function setSuffix(address,tail){return nameOperation(address,tail,false);}
+    async function nameOperation(address,tail,identify){
+        if(tail!==null&&!validTail(tail))throw Error(ui("请输入 1～10 位英文字母或数字"));
+        return L.withOwner(async()=>{
+            const session=portable.session;
+            function guard(){
+                if(portable.address!==address||!session||portable.session!==session||!portable.device?.gatt.connected)
+                    throw Error(ui("此屏幕未连接"));
+                if(targets.size!==1||!targets.has(address)||operationBusy()||batching||portable.connecting)
+                    throw Error(ui("请只连接并选中一台空闲屏幕"));
+            }
+            guard();
+            if(working)throw Error(ui("屏幕操作尚未完成，请查看顶部执行进度"));
+            working=true;
+            try{
+                const s=await readDevice(true);
+                guard();
+                if(!canName(s)||!liveName)throw Error(ui("请升级至 1.5.63 并重新读取状态"));
+                if(s.busy)throw Error(ui("屏幕操作尚未完成，请查看顶部执行进度"));
+                if(identify){
+                    if(!["f350d3a9","6921e4e2"].includes(s.firmware_id)||![1,5].includes(s.hardware_code))throw Error(ui("此设备无法闪灯识别"));
+                    const ok=await query(Uint8Array.of(0xc3),b=>{
+                        if(b.length!==2||b[0]!==0xc3||b[1]>1)throw Error(ui("未收到闪灯确认"));
+                        return b[1]===1;
+                    });
+                    if(!ok)throw Error(ui("屏幕正在执行其他操作，请稍后重试。"));
+                    return;
+                }
+                const value=tail===null?liveName.original:tail;
+                const check=bytes=>{
+                    if(decodeTail(bytes)!==value)throw Error(ui("名称回读不一致，请重新读取状态"));
+                };
+                if(value!==liveName.tail){
+                    await query(Uint8Array.of(0xc1,...new TextEncoder().encode(value)),check);
+                    await query(Uint8Array.of(0x93),P.status);
+                    await query(Uint8Array.of(0xc1),check);
+                }
+                if(portable.address!==address||session!==portable.session)throw Error(ui("此屏幕未连接"));
+                liveName.tail=value;
+                caps.ble_name=liveName.prefix+value;
+                await L.updateState(address,{...L.device(address).state,...s,ble_name:caps.ble_name});
+                return caps.ble_name;
+            }catch(e){liveName=null;throw e;}
+            finally{working=false;lastActivity=Date.now();}
+        });
+    }
+
     async function readDevice(freshBattery=false){
         caps={};battery={};
         let s;try{s=await query(Uint8Array.of(0x93),P.status);}catch(e){if(e.connection)throw e;s={protocol:0,display_mode:"legacy",note:"原版仅支持校时"};}
@@ -567,6 +644,13 @@ const ELinkBLE = (() => {
             battery={...P.battery(await read(volts)),battery_read_at:Date.now()/1000};
             batterySample={key,time:Date.now(),value:battery};
         }catch(e){battery={battery_mv:null,battery_percent:null,battery_error:e.message,battery_read_at:Date.now()/1000};if(!portable.device?.gatt.connected)throw e;}
+        // 1.5.62 DA only: mutable gallery data may overwrite the extended command handler.
+        if(s.firmware_id==="ad009a3f"){
+            liveName=null;
+            caps={...caps,offline_album:false,offline_reminders:false};
+            return {...s,...caps,...battery,offline_album:false,offline_reminders:false};
+        }
+        await readName(s,freshBattery);
         if(caps.offline_album&&s.four_color&&!yellowLineage(s)){caps.offline_album=false;capCache.set(key,{...caps});}
         return {...s,...caps,...battery};
     }
@@ -583,7 +667,13 @@ const ELinkBLE = (() => {
         strictPixels=localStorage.getItem("elink-strict-pixels")==="1";
         try{
             if(portable.address!==j.address||!portable.device?.gatt.connected){const e=Error("目标屏幕未连接");e.connection=true;throw e;}
-            let s=await readDevice(j.action==="probe");await L.updateState(j.address,s);const c=L.device(j.address).settings;
+            let s=await readDevice(j.action==="probe");
+            if(s.firmware_id==="ad009a3f"&&j.action!=="ota"){
+                if(j.action!=="probe")throw Error(ui("请先升级到 1.5.63，再操作这台屏幕。"));
+                await L.updateState(j.address,s);
+                return {...s,generation_after:s.display_generation,result:"state_read_verified",optical_result_verified:false};
+            }
+            await L.updateState(j.address,s);const c=L.device(j.address).settings;
             if(j.action==="probe"){
                 s=await idle(s,190);if(s.offline_album){s.album=await albumState();s.offline_album=!!s.album;if(s.album&&!s.album.writing)s.album=await L.restoreAlbum(s.album,[]);}
                 if(s.offline_reminders){const values=await slots();s.reminder_slots=values;await L.reconcile(j.address,values);}
@@ -620,17 +710,21 @@ const ELinkBLE = (() => {
             if(j.action==="album_read"||j.action==="album_show")return await albumSlot(j,s);
             if(j.action==="ota")return await upgrade(j,s);
             const large=Object.hasOwn(P.largeDates,j.action)?P.largeDates[j.action]:null;
-            if(large||["default","resume","calendar","api"].includes(j.action)){
+            const weekly=j.action==="week_zh"||j.action==="week_en";
+            if(weekly&&(typeof firmwareVersions==="undefined"||!["1.5.57","1.5.58","1.5.59","1.5.60","1.5.61","1.5.62","1.5.63"].includes(firmwareVersions[s.firmware_id])))throw Error(ui("周历需要先升级至 1.5.57 或更新版并重新读取状态"));
+            const pick=weekly?P.weekView(s,j.payload.week_layout,firmwareVersions):null;
+            if(pick?.desk&&!pick.supported)throw Error(ui("台历式周历需先升级至 1.5.61 并重新读取状态"));
+            if(weekly||large||["default","resume","calendar","api"].includes(j.action)){
                 const apiPage=j.action==="api",english=j.action==="calendar"&&calendarEnglish(j.payload,s);
                 if(apiPage&&!s.api_page)throw Error("API 显示需要 1.5.32 或更新固件");
                 if(large?.compactEnglish&&!s.compact_english_calendar)throw Error("此固件不支持新版英文大字日历");
                 if(large?.red&&!s.large_date_red)throw Error("红色日期数字需要 1.5.31 或更新固件");
                 if(large?.theme==="large_en"&&!s.large_date_en)throw Error("英文大字日历需要 1.5.29 或更新固件");
-                const cap=large?"large_date":{default:"default_page",resume:"bold_clock",calendar:"embedded_calendar",api:"api_page"}[j.action];
+                const cap=weekly?"embedded_calendar":large?"large_date":{default:"default_page",resume:"bold_clock",calendar:"embedded_calendar",api:"api_page"}[j.action];
                 if(!s[cap])throw Error(large?"大字日历需要 1.5.28 或更新固件":"此固件不支持所选页面，请先升级");
                 s=await stopAlbum(j,s);s=await idle(s);
-                if(j.action!=="default"&&!apiPage){const {calendar_language,...settings}=j.payload;const config=P.settings({...c,...settings});s=await configure(config,s);await sync(config,s,true);s=await idle(await status());await L.saveSettings(j.address,{...config,advertise_minutes:1,window_seconds:0});}
-                const [view,mode]=large?[large.view,large.mode]:{default:[2,4],resume:[0,0],calendar:english?[13,17]:[1,3],api:[12,34]}[j.action];
+                if(j.action!=="default"&&!apiPage){const {calendar_language,week_layout,...settings}=j.payload;const config=P.settings({...c,...settings});s=await configure(config,s,weekly?config.clock_language:null);await sync(config,s,true);s=await idle(await status());await L.saveSettings(j.address,{...config,advertise_minutes:1,window_seconds:0});}
+                const [view,mode]=weekly?[pick.view,pick.mode]:large?[large.view,large.mode]:{default:[2,4],resume:[0,0],calendar:english?[13,17]:[1,3],api:[12,34]}[j.action];
                 if(!apiPage||s.display_mode!==mode){
                     await committed(j,"切换页面，等待屏幕刷新完成");
                     let generation;
@@ -651,7 +745,7 @@ const ELinkBLE = (() => {
     }
     async function address(device,manual=""){
         if(manual&&!/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(manual))throw Error(ui("手动 MAC 格式不正确，可留空"));
-        if(manual&&device.name?.startsWith("ELINK-BWR-")&&device.name!=="ELINK-BWR-"+manual.replaceAll(":","").slice(-6))throw Error(ui("所选屏幕与 MAC 不一致"));
+        if(manual&&localStorage.getItem("elink-device-"+manual)!==device.id&&/^ELINK-BWRY?-/.test(device.name)&&device.name.split("-").pop()!==manual.replaceAll(":","").slice(-6))throw Error(ui("所选屏幕与 MAC 不一致"));
         return manual||"web-"+(await P.sha256(new TextEncoder().encode(device.id))).slice(0,32);
     }
     async function discover(){
@@ -667,7 +761,7 @@ const ELinkBLE = (() => {
         });
     }
     function chooseDevice(name){
-        const filters=/^(ELINK-|DLG-)/.test(name)?[{name}]:[{namePrefix:"ELINK-"},{namePrefix:"DLG-"}];
+        const filters=/^ELINK-BWRY?-/.test(name)?[{namePrefix:"ELINK-BWR"}]:/^(ELINK-|DLG-)/.test(name)?[{name}]:[{namePrefix:"ELINK-"},{namePrefix:"DLG-"}];
         return navigator.bluetooth.requestDevice({filters,optionalServices:[P.service]});
     }
     async function openChannels(device,address,restore){
@@ -751,7 +845,8 @@ const ELinkBLE = (() => {
                 dev.ongattserverdisconnected=()=>{if(portable.device!==dev||dev.gatt.connected)return;portable.session="";control=volts=null;$("portable-status").textContent=closing||ui("屏幕失联 · 等待自动重连");if(typeof displayDevice==="function")displayDevice();if(typeof operationLocks==="function")operationLocks();};
                 $("portable-status").textContent=ui("已连接 {0} · 本机蓝牙", dev.name);
                 if(initialRead){
-                    try{await readConnection(actual);}
+                    try{await readConnection(actual);
+                        if(liveName)$("portable-status").textContent=ui("已连接 {0} · 本机蓝牙",liveName.prefix+liveName.tail);}
                     catch(e){
                         if(dev.gatt.connected)$("portable-status").textContent=ui("已连接 {0} · 状态读取失败：{1}",dev.name,ELinkI18n.diagnostic(e.message));
                         // A link lost after GATT success belongs to auto-reconnect: the device is already
@@ -772,7 +867,13 @@ const ELinkBLE = (() => {
         if((typeof operationBusy==="function"&&operationBusy())||current.operation?.busy||current.jobs.some(j=>["queued","waiting","running","awaiting_display"].includes(j.status)))return;
         await stop(false,ui("空闲 5 分钟，蓝牙已断开 · 下次操作自动重连"));
     }
-    return {execute,connect,discover,stop,releaseIdle,working:()=>working,needsRescan:address=>rescanAddresses.has(address)};
+    async function displayVoltage(address){
+        if(working||portable.address!==address||!portable.device?.gatt.connected||!volts)throw Error(ui("此屏幕未连接"));
+        const b=await read(volts);
+        if(portable.address!==address)throw Error(ui("此屏幕未连接"));
+        try{return P.battery(b).battery_mv;}catch(_){return null;}
+    }
+    return {setSuffix,locate,displayVoltage,execute,connect,discover,stop,releaseIdle,working:()=>working,needsRescan:address=>rescanAddresses.has(address)};
 })();
 async function ensurePortable(address,{allowChooser=false,restore=false,initialRead=false}={}){
     if(!restore){portable.paused=false;sessionStorage.removeItem("elink-paused");}

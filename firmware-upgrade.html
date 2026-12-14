@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ELINK 固件升级工具 · ZKC21B</title>
-<link rel="stylesheet" href="assets/tokens.css?v=1.4.2">
+<link rel="stylesheet" href="assets/tokens.css?v=1.4.8">
 <style>
 body{margin:0;background:var(--bg-2);color:var(--fg-1);font:16px/1.6 var(--font-sans);padding:24px 16px}
 main{max-width:640px;margin:0 auto;display:grid;gap:14px}
@@ -23,11 +23,11 @@ button.primary:hover:not(:disabled){background:var(--accent-2);border-color:var(
 <body>
 <main>
 <h1>固件升级工具</h1>
-<p>本页只服务于一台屏幕：ZKC21B 四色机，从 1.5.53 升到 1.5.56。读到非四色硬件或已是 1.5.56 时升级不开放。升级期间请保持屏幕在蓝牙范围内并不要断电；完成后屏幕会自动刷新。</p>
+<p>本页只服务于一台屏幕：ZKC21B 四色机，升级到 1.5.63。读到非四色硬件或已是 1.5.63 时升级不开放。升级期间请保持屏幕在蓝牙范围内并不要断电；完成后屏幕会自动刷新。</p>
 <div class="row">
 <button id="connect" class="primary">连接屏幕</button>
 <button id="read" disabled>读取状态</button>
-<button id="upgrade" disabled>升级到 1.5.56</button>
+<button id="upgrade" disabled>升级到 1.5.63</button>
 </div>
 <div id="state">尚未连接。</div>
 <pre id="log"></pre>
@@ -36,11 +36,11 @@ button.primary:hover:not(:disabled){background:var(--accent-2);border-color:var(
 <span id="portable-status" hidden></span>
 <button id="scan" type="button" hidden></button>
 </main>
-<script src="messages-en.js?v=1.4.2"></script>
-<script src="i18n.js?v=1.4.2"></script>
-<script src="protocol.js?v=1.4.2"></script>
-<script src="ota.js?v=1.4.2"></script>
-<script src="render.js?v=1.4.2"></script>
+<script src="messages-en.js?v=1.4.8"></script>
+<script src="i18n.js?v=1.4.8"></script>
+<script src="protocol.js?v=1.4.8"></script>
+<script src="ota.js?v=1.4.8"></script>
+<script src="render.js?v=1.4.8"></script>
 <script>
 "use strict";
 // Minimal local-store shim: the upgrade path only needs job/state bookkeeping.
@@ -67,7 +67,7 @@ window.ELinkLocal = new Proxy({
 });
 window.message = (text, isError) => log(text, isError ? "[error]" : "");
 (async () => {
-    const cfg = await fetch("config.json").then(r => r.json());
+    const cfg = await fetch("config.json?v=1.4.8").then(r => r.json());
     window.firmwareVersions = cfg.firmware_versions || {};
     log("config " + cfg.version + " · firmware map " + Object.keys(window.firmwareVersions).length + " 条");
 })().catch(e => log(e.message, "[error]"));
@@ -97,14 +97,14 @@ async function readState(){
     lastState = s;
     const version = window.firmwareVersions[s.firmware_id] || s.firmware_id;
     log("状态：固件 " + version + "（" + s.firmware_id + "）模式 " + s.display_mode + " 电压 " + (s.battery_mv ?? "?") + "mV 四色：" + (s.four_color ? "是" : "否"));
-    if(!s.four_color){
-        setStatus("读到的不是四色硬件（固件 " + version + "），此页仅用于四色机升级，不开放升级。");
+    if(!s.four_color || !window.firmwareVersions[s.firmware_id] || s.hardware_code!==5){
+        setStatus("无法确认受支持的四色硬件（固件 " + version + "），此页仅用于四色机升级，不开放升级。");
         $("upgrade").disabled = true;
-    } else if(version.localeCompare("1.5.56","en",{numeric:true}) >= 0){
+    } else if(version.localeCompare("1.5.63","en",{numeric:true}) >= 0){
         setStatus("固件已是 " + version + "，无需升级。");
         $("upgrade").disabled = true;
     } else {
-        setStatus("四色硬件 · 固件 " + version + " · 电压 " + (s.battery_mv ?? "?") + "mV · 可以升级到 1.5.56");
+        setStatus("四色硬件 · 固件 " + version + " · 电压 " + (s.battery_mv ?? "?") + "mV · 可以升级到 1.5.63");
         $("upgrade").disabled = false;
     }
     return s;
@@ -114,11 +114,11 @@ $("upgrade").onclick = async () => {
     if(!lastState || !lastState.four_color){ setStatus("仅四色硬件可用此页升级。"); return; }
     if(!pkg){
         $("upgrade").disabled = true;
-        log("加载升级包 firmware/ELink-1.5.56.ota.json…");
-        try { pkg = await fetch("firmware/ELink-1.5.56.ota.json").then(r => r.json()); }
+        log("加载升级包 firmware/ELink-1.5.63.ota.json…");
+        try { pkg = await fetch("firmware/ELink-1.5.63.ota.json").then(r => r.json()); }
         catch(e){ $("upgrade").disabled = false; log(e.message, "[error]"); return; }
     }
-    if(!confirm("把固件升级到 1.5.56？升级期间不要断电或离开蓝牙范围。")) return;
+    if(!confirm("把固件升级到 1.5.63？升级期间不要断电或离开蓝牙范围。")) return;
     $("upgrade").disabled = true;
     setStatus("正在升级固件，请勿断电…");
     try {
@@ -133,6 +133,6 @@ $("upgrade").onclick = async () => {
     }
 };
 </script>
-<script src="browser-ble.js?v=1.4.2.1"></script>
+<script src="browser-ble.js?v=1.4.8"></script>
 </body>
 </html>

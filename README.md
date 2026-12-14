@@ -1,6 +1,9 @@
-# ELINK Web 1.4.4
+# ELINK Web 1.4.8
 
-[Firmware 1.5.56 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+[Firmware 1.5.63 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+
+## 1.5.63
+This fixes photo storage interfering with name changes on ZKC21S. Flash the LED on a connected ZKC21V or ZKC21B to identify it nearby. Rename a connected display from My screens. Choose up to ten letters or digits. The name returns to its default after a restart. Four-colour displays now use ELINK-BWRY-. The weekly calendar offers Classic and Desk layouts. See Help for the update steps, battery tips, and a guide to photo calendars.
 
 The home page enables Bluetooth controls as soon as the local workspace is ready. It loads visible page previews, opens artwork on demand and fetches thumbnails as they scroll into view. Reminder fonts load when the reminder preview is opened. A screen can connect, read its state or change pages while gallery downloads are still in progress.
 
