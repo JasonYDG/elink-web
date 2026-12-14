@@ -349,3 +349,53 @@ dialog button{min-height:48px}
   .device-summary>div{border-right:1px solid var(--border);border-bottom:0}
   .device-summary>div:last-child{border-right:0}
 }
+
+/* Web 1.4.7 */
+#rename,.guide-links button,.guide-topic button{display:inline-flex;gap:8px;align-items:center;justify-content:center}
+#rename{color:var(--accent-1);border-color:var(--accent-1);background:#fff}
+#rename:hover,#rename[aria-expanded=true]{background:var(--accent-soft)}
+#rename-panel,#release-note{background:#fff7ed;border:1px solid #ebc9ae;border-radius:12px;padding:16px 18px;margin:14px 0}
+.rename-head,#release-note,#name-prompt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.rename-head button,.guide-links button,.guide-topic button,.guide-action{font-size:15px;min-height:40px;padding:8px 12px;color:var(--accent-2)}
+.rename-head button{border:0;background:transparent;padding:0 2px;text-decoration:underline;text-underline-offset:4px}
+#name-editor{margin:0}
+#name-editor .alias-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+#name-editor .alias-box{display:flex;align-items:center;gap:0;flex:0 1 auto;min-width:0;min-height:48px;margin:0;padding:0 12px;background:white;border:1px solid #cabfac;border-radius:9px;font:600 clamp(13px,3.7vw,17px)/1.3 Consolas,monospace}
+#name-editor .alias-box:focus-within{outline:2px solid var(--accent-1);outline-offset:2px}
+#name-prefix{color:#605a51;white-space:nowrap}
+#name-editor #name-tail{font:inherit;min-width:0;width:11ch;flex:1 1 auto;border:none;margin:0;padding:0;background:none;outline:none;color:#1c1a17;box-shadow:none}
+#name-editor #name-tail:invalid{color:#ac2800}
+#name-length{margin-left:6px;color:#736c61;white-space:nowrap;font:13px/1.3 system-ui}
+#name-feedback:empty{display:none}
+#name-feedback,#name-reason,#release-note p{margin:6px 0 0;line-height:1.6;overflow-wrap:anywhere;font-size:15px}
+#release-note>div:first-child{flex:1 1 330px}
+#release-note .actions{margin:0}
+#release-note strong{color:var(--accent-2)}
+#help .guide{max-width:960px;margin-inline:auto}
+#help .guide h2{margin-bottom:10px}
+#guide-find{margin:4px 0 14px}
+.guide-links{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.guide-topic{border-top:1px solid var(--border);scroll-margin:18px}
+.guide-topic summary{font-weight:650;list-style:none;padding:17px 26px 17px 0;position:relative;cursor:pointer;line-height:1.5}
+.guide-topic summary::-webkit-details-marker{display:none}
+.guide-topic summary:after{content:"+";position:absolute;right:4px;top:14px;font-size:21px;font-weight:400;color:var(--accent-1)}
+.guide-topic[open] summary:after{content:"−"}
+.guide-topic[open] summary{color:var(--accent-2)}
+.guide-topic ol{padding:0 0 0 1.5em;margin:0 0 10px;max-width:78ch}
+.guide-topic li{padding:0 0 10px 5px;line-height:1.7;overflow-wrap:anywhere}
+.guide-topic li::marker{color:var(--accent-2);font-weight:600}
+.guide-topic button{margin:0 0 18px}
+#help details.connection-help{margin:20px 0 0}
+#rename-panel[hidden],#name-prompt[hidden],#name-editor[hidden],#release-note[hidden],#help [hidden]{display:none!important}
+@media(max-width:700px){
+ nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+ nav button{font-size:clamp(11px,3vw,14px);padding-inline:1px;line-height:1.1;min-width:0}
+ .fleet-panel .section-title .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+ .fleet-panel #rename{grid-column:1/-1}
+ .fleet-panel .section-title .actions button{font-size:14px;padding-inline:6px}
+ #rename-panel,#release-note{padding:12px}
+ #name-editor .alias-box{flex-basis:100%;padding:0 6px}
+ #name-editor .alias-line button{flex:1 1 auto}
+ .guide-links button{flex:auto;font-size:14px}
+}
+@media(min-width:701px){aside nav{position:sticky;top:16px}}

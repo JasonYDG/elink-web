@@ -4,7 +4,7 @@ const ELinkPanelPreview = (() => {
     const requests = new WeakMap();
     function load(fourColor) {
         if (!modules.has(fourColor)) modules.set(fourColor, (async () => {
-            const response = await fetch(fourColor ? "panel-preview-four.wasm?v=1.5.54" : "panel-preview.wasm?v=1.1.59");
+            const response = await fetch(fourColor==="legacy-4"?"panel-preview-four.wasm?v=1.5.54":fourColor==="legacy-3"?"panel-preview.wasm?v=1.1.59":typeof fourColor==="string"&&/^(old|week)-/.test(fourColor)?"panel-"+fourColor+".wasm":fourColor==="da"?"panel-preview-da.wasm":fourColor ? "panel-preview-four-162.wasm" : "panel-preview-162.wasm");
             if (!response.ok) throw Error("Panel preview HTTP "+response.status);
             const {instance} = await WebAssembly.instantiate(await response.arrayBuffer(), {});
             return instance.exports;
@@ -13,16 +13,18 @@ const ELinkPanelPreview = (() => {
     }
     async function show(image, mode, zone, english, millivolts, now = new Date(), fourColor = false) {
         const t = ELinkProtocol.wall(zone, now);
-        const key = [mode,zone,english,millivolts,fourColor,t.year,t.month,t.day,
+        const version=typeof selected==="function"&&typeof firmwareVersions!=="undefined"&&firmwareVersions[selected()?.state?.firmware_id];const legacy=version&&version.localeCompare("1.5.57","en",{numeric:true})<0;const da=typeof selected==="function"&&selected()?.state?.hardware_code===3;const old=(mode===6||mode===18)&&typeof firmwareVersions!=="undefined"&&firmwareVersions[selected()?.state?.firmware_id]==="1.5.58";const weekly=mode===27||(mode===26&&(!selected()?.state?.firmware_id||["1.5.61","1.5.62","1.5.63"].includes(firmwareVersions[selected().state.firmware_id])));const key = [mode,zone,english,millivolts,fourColor,da,old,weekly,legacy,t.year,t.month,t.day,
                      mode===0?t.hour:0,mode===0?t.minute:0].join("|");
         if (requests.get(image)===key) return;
+        if(requests.has(image) && requests.get(image).split("|")[2]!==String(english))image.removeAttribute("src");
         requests.set(image,key);
         try {
-            const native = await load(fourColor);
+            const native = await load(legacy?(fourColor?"legacy-4":"legacy-3"):weekly?"week-"+(da?"s":fourColor?"b":"v"):old?"old-"+(da?"da":fourColor?"quad":"tri"):da?"da":fourColor);
             if (requests.get(image)!==key) return;
             const lunar = ELinkProtocol.lunar(t.year,t.month,t.day);
-            const p = native.render_preview(mode, Number(english), t.year,t.month,t.day,
-                t.weekday,t.hour,t.minute,...lunar,millivolts||0);
+            if(weekly)native.week_style(Number(mode===27));
+            const p = native.render_preview(weekly?26:mode, Number(english), t.year,t.month,t.day,
+                t.weekday,t.hour,t.minute,...lunar,millivolts||0,25);
             if (!p) throw Error("Unsupported panel layout");
             const frame = new Uint8Array(native.memory.buffer,p,8000);
             image.src = "data:image/png;base64,"+ELinkRenderer.png(frame,fourColor);

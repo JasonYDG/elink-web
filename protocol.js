@@ -181,6 +181,12 @@ const ELinkProtocol = (() => {
         if(b.length!==8000)throw Error("原生画面须为 8000 字节");const a=new Uint8ClampedArray(250*122*4);
         for(let y=0;y<122;y++)for(let x=0;x<250;x++){const pos=(249-x)*16+(y>>3),mask=128>>(y&7),i=(y*250+x)*4,r=b[pos+4000]&mask,w=b[pos]&mask;const yellow=fourColor&&r&&w;a[i]=yellow?255:r?190:w?255:0;a[i+1]=yellow?215:r?0:w?255:0;a[i+2]=r?0:w?255:0;a[i+3]=255;}return a;
     }
-    return {branches,hardwareBranch,otaBoard,largeDates,largeDateMode,isApiMode,reminderLines,reminderPageError,service,control,volts,bytes64,decode64,hex,equal,view,int,packet,status,capabilities,album,albumPreflight,photoFrame,battery,slot,runtime,settings,options,lunar,validZone,europeanClock,englishClock,zoneOffset,wall,sync,timezone,crc32,sha256,quantize,pixels};
+    function weekView(state,choice="auto",versions={}){
+        if(!["classic","desk","auto"].includes(choice))throw Error("Invalid weekly layout");
+        const supported=["1.5.61","1.5.62","1.5.63"].includes(versions[state?.firmware_id]);
+        const desk=choice==="desk"||(choice==="auto"&&supported&&state.hardware_code===3);
+        return {supported,desk,view:desk?22:21,mode:desk?27:26};
+    }
+    return {weekView,branches,hardwareBranch,otaBoard,largeDates,largeDateMode,isApiMode,reminderLines,reminderPageError,service,control,volts,bytes64,decode64,hex,equal,view,int,packet,status,capabilities,album,albumPreflight,photoFrame,battery,slot,runtime,settings,options,lunar,validZone,europeanClock,englishClock,zoneOffset,wall,sync,timezone,crc32,sha256,quantize,pixels};
 })();
 if(typeof module!=="undefined")module.exports=ELinkProtocol;
