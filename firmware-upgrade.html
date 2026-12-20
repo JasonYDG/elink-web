@@ -36,11 +36,11 @@ button.primary:hover:not(:disabled){background:var(--accent-2);border-color:var(
 <span id="portable-status" hidden></span>
 <button id="scan" type="button" hidden></button>
 </main>
-<script src="messages-en.js?v=1.4.8"></script>
-<script src="i18n.js?v=1.4.8"></script>
-<script src="protocol.js?v=1.4.8"></script>
-<script src="ota.js?v=1.4.8"></script>
-<script src="render.js?v=1.4.8"></script>
+<script src="v1/messages-en.js?v=1.4.12"></script>
+<script src="v1/i18n.js?v=1.4.12"></script>
+<script src="v1/protocol.js?v=1.4.12"></script>
+<script src="v1/ota.js?v=1.4.12"></script>
+<script src="v1/render.js?v=1.4.12"></script>
 <script>
 "use strict";
 // Minimal local-store shim: the upgrade path only needs job/state bookkeeping.
@@ -67,7 +67,7 @@ window.ELinkLocal = new Proxy({
 });
 window.message = (text, isError) => log(text, isError ? "[error]" : "");
 (async () => {
-    const cfg = await fetch("config.json?v=1.4.8").then(r => r.json());
+    const cfg = await fetch("v1/config.json?v=1.4.12").then(r => r.json());
     window.firmwareVersions = cfg.firmware_versions || {};
     log("config " + cfg.version + " · firmware map " + Object.keys(window.firmwareVersions).length + " 条");
 })().catch(e => log(e.message, "[error]"));
@@ -133,6 +133,6 @@ $("upgrade").onclick = async () => {
     }
 };
 </script>
-<script src="browser-ble.js?v=1.4.8"></script>
+<script src="v1/browser-ble.js?v=1.4.12"></script>
 </body>
 </html>

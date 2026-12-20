@@ -1,7 +1,8 @@
 "use strict";
+// These fixtures exercise the 1.5.63 upgrade console and its original package.
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
-const P=require("../protocol.js");global.ELinkProtocol=P;const OTA=require("../ota.js");
-const root=path.join(__dirname,".."),html=fs.readFileSync(path.join(root,"index.html"),"utf8"),source=fs.readFileSync(path.join(root,"app.js"),"utf8");
+const P=require("../v1/protocol.js");global.ELinkProtocol=P;const OTA=require("../v1/ota.js");
+const root=path.join(__dirname,".."),html=fs.readFileSync(path.join(root,"legacy-1.5.63.html"),"utf8"),source=fs.readFileSync(path.join(root,"v1/app.js"),"utf8");
 const packagePath=html.match(/<button id="ota-online"[^>]* data-package="([^"]+)"/)[1],raw=fs.readFileSync(path.join(root,packagePath)),packageData=JSON.parse(raw);
 function harness(fetcher=async()=>new Response(raw),online=true){
     const elements=Object.fromEntries(["ota-file","ota-online","ota-install","ota-package"].map(id=>[id,{id,disabled:false,textContent:""}]));

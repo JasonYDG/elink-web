@@ -13,7 +13,7 @@ const ELinkPanelPreview = (() => {
     }
     async function show(image, mode, zone, english, millivolts, now = new Date(), fourColor = false) {
         const t = ELinkProtocol.wall(zone, now);
-        const version=typeof selected==="function"&&typeof firmwareVersions!=="undefined"&&firmwareVersions[selected()?.state?.firmware_id];const legacy=version&&version.localeCompare("1.5.57","en",{numeric:true})<0;const da=typeof selected==="function"&&selected()?.state?.hardware_code===3;const old=(mode===6||mode===18)&&typeof firmwareVersions!=="undefined"&&firmwareVersions[selected()?.state?.firmware_id]==="1.5.58";const weekly=mode===27||(mode===26&&(!selected()?.state?.firmware_id||["1.5.61","1.5.62","1.5.63"].includes(firmwareVersions[selected().state.firmware_id])));const key = [mode,zone,english,millivolts,fourColor,da,old,weekly,legacy,t.year,t.month,t.day,
+        const version=typeof selected==="function"&&typeof firmwareVersions!=="undefined"&&firmwareVersions[selected()?.state?.firmware_id];const legacy=version&&version.localeCompare("1.5.57","en",{numeric:true})<0;const da=typeof selected==="function"&&selected()?.state?.hardware_code===3;const old=(mode===6||mode===18)&&typeof firmwareVersions!=="undefined"&&firmwareVersions[selected()?.state?.firmware_id]==="1.5.58";const weekly=mode===27||(mode===26&&(!selected()?.state?.firmware_id||["1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(firmwareVersions[selected().state.firmware_id])));const key = [mode,zone,english,millivolts,fourColor,da,old,weekly,legacy,t.year,t.month,t.day,
                      mode===0?t.hour:0,mode===0?t.minute:0].join("|");
         if (requests.get(image)===key) return;
         if(requests.has(image) && requests.get(image).split("|")[2]!==String(english))image.removeAttribute("src");
@@ -37,10 +37,10 @@ const ELinkPanelPreview = (() => {
         }
     }
     function cancel(image) { requests.delete(image); }
-    function alertPng(encoded) {
+    function alertPng(encoded,textRecord=false) {
         const frame = ELinkProtocol.decode64(encoded);
         // The device adds the date background after loading the stored alert.
-        for (let x=5; x<83; x++) for (let y=5; y<25; y++) {
+        for (let x=textRecord?0:5; x<(textRecord?250:83); x++) for (let y=textRecord?0:5; y<(textRecord?32:25); y++) {
             const offset=(249-x)*16+(y>>3);
             frame[4000+offset] |= frame[offset] & (128>>(y&7));
         }

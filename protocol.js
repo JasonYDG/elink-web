@@ -22,6 +22,7 @@ const ELinkProtocol = (() => {
     }
     Object.freeze(largeDates);
     const largeDateMode=mode=>Object.values(largeDates).find(layout=>layout.mode===mode);
+    const textReminder=state=>["4e1f5c81", "6d3c6d4d", "4270a0b1", "24045424", "c5b8acc7", "5fc13e09", "1209b52e","b45fd75c", "528036ff", "2fc67394","b57a8115","0a2218d8","7e4f7d6a","45b3b819","5097c6c0","48784af5","fa7cf2b5","84f3a11e"].includes(state?.firmware_id);
     const isApiMode=mode=>mode===33||mode===34;
     const bytes64=b=>btoa(String.fromCharCode(...b)), decode64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
     const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,"0")).join("");
@@ -106,7 +107,7 @@ const ELinkProtocol = (() => {
         return {slot:b[5],state:b[6],writing:!!(b[7]&1),last_slot:(b[7]>>4)-1,token:v.getUint32(8,true),due:v.getUint32(12,true),crc32:v.getUint32(16,true),received:v.getUint16(20,true),active_slot:b[22],clock_ready:!!b[23]};
     }
     function runtime(b){
-        if(b.length!==20||!starts(b,"ERM2")||b[4]>127||![1,5,15,60].includes(b[5])||b[6]>120||![165,166,167,168,255].includes(b[7]))throw Error("提醒运行策略返回无效");const v=view(b);
+        if(b.length!==20||!starts(b,"ERM2")||b[4]>127||![1,5,15,60].includes(b[5])||b[6]>120||![165,166,167,168,169,255].includes(b[7]))throw Error("提醒运行策略返回无效");const v=view(b);
         return {repeat_mask:b[4],check_minutes:b[5],duration_minutes:b[6],metadata_ready:b[7]!==255,next_due:v.getUint32(8,true),last_due:v.getUint32(12,true),utc_offset:v.getInt32(16,true)};
     }
     function settings(changes={}){
@@ -183,10 +184,17 @@ const ELinkProtocol = (() => {
     }
     function weekView(state,choice="auto",versions={}){
         if(!["classic","desk","auto"].includes(choice))throw Error("Invalid weekly layout");
-        const supported=["1.5.61","1.5.62","1.5.63"].includes(versions[state?.firmware_id]);
+        const supported=["1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(versions[state?.firmware_id]);
         const desk=choice==="desk"||(choice==="auto"&&supported&&state.hardware_code===3);
         return {supported,desk,view:desk?22:21,mode:desk?27:26};
     }
-    return {weekView,branches,hardwareBranch,otaBoard,largeDates,largeDateMode,isApiMode,reminderLines,reminderPageError,service,control,volts,bytes64,decode64,hex,equal,view,int,packet,status,capabilities,album,albumPreflight,photoFrame,battery,slot,runtime,settings,options,lunar,validZone,europeanClock,englishClock,zoneOffset,wall,sync,timezone,crc32,sha256,quantize,pixels};
+    function lampChannels(s){
+        const model=Object.freeze({"1209b52e":3,"b45fd75c":3,"528036ff":1,"2fc67394":5,"b57a8115":1,"0a2218d8":1,"7e4f7d6a":5,"45b3b819":5,"5097c6c0":1,"48784af5":5,"fa7cf2b5":1,"84f3a11e":5})[s?.firmware_id];
+        return model&&model===s?.hardware_code?(model===3||["fa7cf2b5","84f3a11e"].includes(s.firmware_id)?3:1):0;
+    }
+    function canLocate(s){
+        return !!lampChannels(s)||!!s&&({f350d3a9:1,"6921e4e2":5,"6d3c6d4d":1,"4270a0b1":5,"c5b8acc7":1,"5fc13e09":5})[s.firmware_id]===s.hardware_code&&[1,5].includes(s.hardware_code);
+    }
+    return {lampChannels,canLocate,weekView,branches,hardwareBranch,otaBoard,largeDates,largeDateMode,isApiMode,textReminder,reminderLines,reminderPageError,service,control,volts,bytes64,decode64,hex,equal,view,int,packet,status,capabilities,album,albumPreflight,photoFrame,battery,slot,runtime,settings,options,lunar,validZone,europeanClock,englishClock,zoneOffset,wall,sync,timezone,crc32,sha256,quantize,pixels};
 })();
 if(typeof module!=="undefined")module.exports=ELinkProtocol;

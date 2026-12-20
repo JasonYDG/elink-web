@@ -71,12 +71,14 @@ async function harness(options={}){
         const mv=options.voltage?.()??3044;return new DataView(Uint8Array.of(mv&255,mv>>8).buffer);
     }}});
     const store={ready:Promise.resolve(),withOwner:fn=>fn(),isOwner:()=>true,assertOwner(){},summary:()=>({jobs,reminders:[],devices:[]}),device:()=>({settings:P.settings()}),job:ident=>jobs.find(j=>j.id===ident),async updateJob(j,change){updates.push({...change});Object.assign(j,change);},async updateState(address,s){values.set(address,s);},async saveSettings(){},async reconcile(){},async persist(){},stopPlans(){},albumMatches:a=>a.crc32.map(()=>null),albumFrame:(a,index)=>options.cachedAlbum?album.frames[index]:null,async restoreAlbum(a,frames){store.restored=frames;return {...a,items:Array.from({length:a.count},(_,i)=>({template_id:frames[i]?"read-"+i:null,photo_x:a.photo_x[i]})),editable:Array.from({length:a.count},(_,i)=>!!frames[i]).every(Boolean)};},async api(){return {address:"AA:BB:CC:DD:EE:01"};},async tick(){}};
-    const elements=new Map(),storage=new Map(),intervals=[],context=localeContext({ELinkProtocol:P,ELinkLocal:store,ELinkRenderer:{metadata:async(title,options)=>{const b=new Uint8Array(options.led_blink?157:156);b.set([166,127,1,5]);if(options.led_blink)b[156]=165;P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;},png:()=>"preview",noticeBattery:async()=>{throw Error("unexpected notice render");}},console,crypto,Uint8Array,Uint16Array,Uint32Array,DataView,Date:options.clock?class extends Date{static now(){return options.clock();}}:Date,Math,Set,Map,TextEncoder,Promise,Error,Number,Array,String,Object,location:{reload(){}},document:{visibilityState:"visible"},window:{isSecureContext:true,addEventListener(){}},navigator:{bluetooth:{requestDevice:async()=>device,getDevices:async()=>[device]},userActivation:{isActive:true}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setInterval(fn){intervals.push(fn);},setTimeout(fn,ms){if(ms<=1000)queueMicrotask(fn);return 0;},clearTimeout(){},pending:()=>false,refresh:async()=>{},selectDevice(){},message(){},confirmAction:async()=>options.confirmRebind!==false,state:{jobs:[]},targets:new Set(),$:id=>{if(!elements.has(id))elements.set(id,{value:"",disabled:false,textContent:""});return elements.get(id);}});
+    const elements=new Map(),storage=new Map(),intervals=[],context=localeContext({ELinkProtocol:P,ELinkLocal:store,ELinkRenderer:{metadata:async(title,options)=>{const b=new Uint8Array(options.led_blink?157:156);b.set([166,127,1,5]);if(options.led_blink)b[156]=165;P.view(b).setUint32(152,P.crc32(b.subarray(0,152)),true);return b;},png:()=>"preview",noticeBattery:async()=>{throw Error("unexpected notice render");}},console,crypto,Uint8Array,Uint16Array,Uint32Array,DataView,Date:options.clock?class extends Date{static now(){return options.clock();}}:Date,Math,Set,Map,TextEncoder,Promise,Error,Number,Array,String,Object,location:{reload(){}},document:{visibilityState:"visible",addEventListener(type,fn){if(options.documentEvents)options.documentEvents[type]=fn;}},window:{isSecureContext:true,addEventListener(){}},navigator:{bluetooth:{requestDevice:async()=>device,getDevices:async()=>[device]},userActivation:{isActive:true}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setInterval(fn){intervals.push(fn);},setTimeout(fn,ms){if(ms<=1000)queueMicrotask(fn);return 0;},clearTimeout(){},pending:()=>false,refresh:async()=>{},selectDevice(){},message(){},confirmAction:async()=>options.confirmRebind!==false,state:{jobs:[]},targets:new Set(),$:id=>{if(!elements.has(id))elements.set(id,{value:"",disabled:false,textContent:""});return elements.get(id);}});
     if(options.fireConnectTimeout)context.setTimeout=(fn,ms)=>{if(ms<=1000||ms===20000)queueMicrotask(fn);return 0;};
     const pendingTimers=new Map(),timers=context.setTimeout;let timerId=0;
     context.setTimeout=(fn,ms)=>(ms===2000||ms===4000)?(queueMicrotask(fn),0):ms>2000&&!options.fireConnectTimeout?(pendingTimers.set(++timerId,{fn,ms}),timerId):timers(fn,ms);
     context.clearTimeout=id=>pendingTimers.delete(id);
-    vm.runInContext(fs.readFileSync(path.join(root,"ota.js"),"utf8"),context);vm.runInContext(fs.readFileSync(path.join(root,"browser-ble.js"),"utf8"),context);
+    // Pre-1.5.63 OTA fixtures use the separate legacy client. All other cases use the main client.
+    const client=options.legacyOTA?path.join(root,"v1"):root;
+    vm.runInContext(fs.readFileSync(path.join(client,"ota.js"),"utf8"),context);vm.runInContext(fs.readFileSync(path.join(client,"browser-ble.js"),"utf8"),context);
     const actualAddress=options.freshTab?"web-"+(await P.sha256(new TextEncoder().encode(device.id))).slice(0,32):await vm.runInContext('ELinkBLE.connect("",{allowChooser:true})',context);
     if(options.freshTab)device.gatt.disconnect();
     return {context,actualAddress,model,commands,slots,jobs,updates,values,store,storage,device,pixels,album,intervals,commitCount:()=>commitCount,expire(ms){for(const [id,t] of pendingTimers)if(t.ms<=ms){pendingTimers.delete(id);t.fn();}},async execute(action,payload={}){const j={id:String(jobs.length),address:actualAddress,action,payload,status:"running",committed:false};jobs.push(j);context.nextJob=j;return {job:j,promise:vm.runInContext("ELinkBLE.execute(nextJob)",context)};}};
@@ -415,9 +417,9 @@ test("a delayed disconnect event cannot invalidate an already restored GATT sess
     const probe=await h.execute("probe");assert.equal((await probe.promise).result,"pixel_readback_verified");
 });
 
-test("the normal worker disconnects after five idle minutes and reconnects for the next task",async()=>{
+test("the normal worker disconnects after three idle minutes and reconnects for the next task",async()=>{
     let clock=1000;const h=await harness({clock:()=>clock});
-    clock+=299999;
+    clock+=179999;
     await h.intervals[0]();
     assert.equal(h.device.gatt.connected,true);
     clock++;
@@ -439,20 +441,20 @@ test("queued and active tasks protect the connection and task completion resets 
     const blocked=new Promise(resolve=>finish=resolve);
     const h=await harness({clock:()=>clock,beforeRead:()=>{start();return blocked;}});
     h.jobs.push({status:"queued"});
-    clock+=300000;
+    clock+=180000;
     await h.intervals[0]();
     assert.equal(h.device.gatt.connected,true);
     h.jobs.pop();
 
     const {job,promise}=await h.execute("probe");
     await started;
-    clock+=300000;
+    clock+=180000;
     await h.intervals[0]();
     assert.equal(h.device.gatt.connected,true);
     finish();
     await promise;
     job.status="succeeded";
-    clock+=299999;
+    clock+=179999;
     await h.intervals[0]();
     assert.equal(h.device.gatt.connected,true);
     clock++;
@@ -706,13 +708,13 @@ test("large pixels use 63 packets only after a harmless capacity check; limited 
     for(const [maxWrite,count] of [[136,63],[20,471]]){const h=await harness({album:true,maxWrite}),run=await h.execute("publish",{kind:"image",frame:P.bytes64(frame),sha256:await P.sha256(frame)}),r=await run.promise;assert.equal(h.commands.filter(b=>b[0]===0x96).length,count);assert.equal(r.pixel_packets,count);}
 });
 test("OTA reads back every padded byte before a single commit and verifies the rebooted version",async()=>{
-    const h=await harness({ota:true,disconnectOTACommit:true}),run=await h.execute("ota",{package:await updatePackage()}),r=await run.promise;
+    const h=await harness({ota:true,legacyOTA:true,disconnectOTACommit:true}),run=await h.execute("ota",{package:await updatePackage()}),r=await run.promise;
     assert.equal(r.result,"ota_boot_verified");assert.equal(r.firmware_id,"11223344");const commands=h.commands;assert.equal(commands.filter(b=>b[0]===0xa4).length,1);assert.equal(commands.filter(b=>b[0]===0xa1).length,h.model.ota.length/128);assert.equal(commands.filter(b=>[0xa2,0xa3].includes(b[0])).length,h.model.ota.length/128);
     assert.ok(commands.findIndex(b=>b.length===136&&b[0]===0x93)<commands.findIndex(b=>b[0]===0xa0));assert.equal(commands.at(-1)[0],0x93);
 });
 test("OTA reboot retries raw GATT connect and discovery errors without resubmitting firmware",async()=>{
     for(const stage of ["connect","service","characteristic"]){
-        const h=await harness({ota:true});let failures=0,connections=0;
+        const h=await harness({ota:true,legacyOTA:true});let failures=0,connections=0;
         const connect=h.device.gatt.connect,service=h.device.gatt.getPrimaryService;
         function restarting(){if(failures++<2){h.device.gatt.connected=false;h.device.ongattserverdisconnected();throw new DOMException("GATT Server is disconnected. Cannot retrieve services. (Re)connect first with `device.gatt.connect`.","NetworkError");}}
         h.device.gatt.connect=async function(){connections++;if(stage==="connect")restarting();return connect.call(this);};
@@ -727,7 +729,7 @@ test("OTA reboot retries raw GATT connect and discovery errors without resubmitt
     }
 });
 test("OTA reboot connection failures exhaust the existing deadline and retain an uncertain single submission",async()=>{
-    let now=0,connections=0;const h=await harness({ota:true,clock:()=>now}),timer=h.context.setTimeout;
+    let now=0,connections=0;const h=await harness({ota:true,legacyOTA:true,clock:()=>now}),timer=h.context.setTimeout;
     h.context.setTimeout=(fn,ms)=>{if(ms===2000)now+=ms;return timer(fn,ms);};
     h.device.gatt.connect=async()=>{connections++;throw new DOMException("Device is still rebooting","NetworkError");};
     const run=await h.execute("ota",{package:await updatePackage()});await assert.rejects(run.promise,/OTA 提交后结果待核对.*未确认新版本启动/);
@@ -736,7 +738,7 @@ test("OTA reboot connection failures exhaust the existing deadline and retain an
 });
 test("OTA retries boot status and capability reads before applying settings once",async()=>{
     for(const command of [0x93,0x9d]){
-        let h,lastCommand,failures=0;h=await harness({ota:true,beforeWrite:b=>{lastCommand=b[0];},beforeRead:()=>{if(h.commitCount()&&lastCommand===command&&failures++<2)throw new DOMException("Reboot status not yet readable","NetworkError");}});
+        let h,lastCommand,failures=0;h=await harness({ota:true,legacyOTA:true,beforeWrite:b=>{lastCommand=b[0];},beforeRead:()=>{if(h.commitCount()&&lastCommand===command&&failures++<2)throw new DOMException("Reboot status not yet readable","NetworkError");}});
         h.model.refresh=15;
         const run=await h.execute("ota",{package:await updatePackage()}),receipt=await run.promise;
         assert.equal(receipt.result,"ota_boot_verified");const after=h.commands.slice(h.commands.findIndex(b=>b[0]===0xa4)+1);
@@ -745,7 +747,7 @@ test("OTA retries boot status and capability reads before applying settings once
 });
 test("OTA reboot verification stops when the target changes or the connection is paused",async()=>{
     for(const change of ['portable.paused=true','portable.address="another-screen"','portable.device={gatt:{connected:false}}']){
-        const h=await harness({ota:true}),timer=h.context.setTimeout;let connections=0;
+        const h=await harness({ota:true,legacyOTA:true}),timer=h.context.setTimeout;let connections=0;
         h.context.setTimeout=(fn,ms)=>{if(ms===2000)vm.runInContext(change,h.context);return timer(fn,ms);};
         h.device.gatt.connect=async()=>{connections++;h.device.gatt.connected=true;return h.device.gatt;};
         const run=await h.execute("ota",{package:await updatePackage()});await assert.rejects(run.promise,/目标屏幕已变化/);
@@ -753,17 +755,17 @@ test("OTA reboot verification stops when the target changes or the connection is
     }
 });
 test("OTA does not replay settings or sync after the boot version has already been verified",async()=>{
-    let synced=false;const h=await harness({ota:true,beforeWrite:b=>{if(b[0]===0x91||b[0]===0x9e)synced=true;},beforeRead:()=>{if(synced)throw new DOMException("Disconnected after sync was accepted","NetworkError");}});
+    let synced=false;const h=await harness({ota:true,legacyOTA:true,beforeWrite:b=>{if(b[0]===0x91||b[0]===0x9e)synced=true;},beforeRead:()=>{if(synced)throw new DOMException("Disconnected after sync was accepted","NetworkError");}});
     h.model.refresh=15;
     const run=await h.execute("ota",{package:await updatePackage()});await assert.rejects(run.promise,/OTA 提交后结果待核对.*Disconnected after sync/);
     const after=h.commands.slice(h.commands.findIndex(b=>b[0]===0xa4)+1);assert.equal(after.filter(b=>b[0]===0x99).length,1);assert.equal(after.filter(b=>[0x91,0x9e].includes(b[0])).length,1);assert.equal(h.commands.filter(b=>b[0]===0xa4).length,1);
 });
 test("bad OTA package/capacity stops before erase, corrupt readback never submits, wrong boot remains unknown",async()=>{
-    const bad=await updatePackage();bad.sha256="0".repeat(64);const h=await harness({ota:true}),run=await h.execute("ota",{package:bad});await assert.rejects(run.promise,/SHA256/);assert.equal(h.commands.filter(b=>b[0]===0xa0).length,0);
+    const bad=await updatePackage();bad.sha256="0".repeat(64);const h=await harness({ota:true,legacyOTA:true}),run=await h.execute("ota",{package:bad});await assert.rejects(run.promise,/SHA256/);assert.equal(h.commands.filter(b=>b[0]===0xa0).length,0);
     const tooLarge=await updatePackage(),raw=new Uint8Array(65535);raw.set(P.decode64(tooLarge.application));tooLarge.application=P.bytes64(raw);tooLarge.sha256=await P.sha256(raw);const big=await h.execute("ota",{package:tooLarge});await assert.rejects(big.promise,/应用镜像/);assert.equal(h.commands.filter(b=>b[0]===0xa0).length,0);
-    const short=await harness({ota:true,maxWrite:20}),s=await short.execute("ota",{package:await updatePackage()});await assert.rejects(s.promise,/尚未擦写/);assert.equal(short.commands.filter(b=>b[0]===0xa0).length,0);
-    const corrupt=await harness({ota:true,corruptOTA:true}),c=await corrupt.execute("ota",{package:await updatePackage()});await assert.rejects(c.promise,/未提交启动标记/);assert.equal(corrupt.commands.filter(b=>b[0]===0xa4).length,0);assert.equal(corrupt.commands.filter(b=>b[0]===0xa5).length,1);
-    const boot=await harness({ota:true,wrongBoot:true}),b=await boot.execute("ota",{package:await updatePackage()});await assert.rejects(b.promise,/重启后版本/);assert.equal(b.job.committed,true);assert.equal(boot.commands.filter(b=>b[0]===0xa4).length,1);
+    const short=await harness({ota:true,legacyOTA:true,maxWrite:20}),s=await short.execute("ota",{package:await updatePackage()});await assert.rejects(s.promise,/尚未擦写/);assert.equal(short.commands.filter(b=>b[0]===0xa0).length,0);
+    const corrupt=await harness({ota:true,legacyOTA:true,corruptOTA:true}),c=await corrupt.execute("ota",{package:await updatePackage()});await assert.rejects(c.promise,/未提交启动标记/);assert.equal(corrupt.commands.filter(b=>b[0]===0xa4).length,0);assert.equal(corrupt.commands.filter(b=>b[0]===0xa5).length,1);
+    const boot=await harness({ota:true,legacyOTA:true,wrongBoot:true}),b=await boot.execute("ota",{package:await updatePackage()});await assert.rejects(b.promise,/重启后版本/);assert.equal(b.job.committed,true);assert.equal(boot.commands.filter(b=>b[0]===0xa4).length,1);
 });
 
 
@@ -878,7 +880,7 @@ test("Connect reads device capabilities without queuing a full pixel or reminder
 test("OM start refusal sends zero image bytes and records the fresh FF02 sample",async()=>{
     const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.50.ota.json")));
     for(const [code,mv,expected] of [[6,2899,/2899 mV，低于/],[6,2900,/随后读到 2900 mV。/],[6,0,/未取得有效电压/],[2,3100,/错误码 2/]]){
-        let h;h=await harness({om:true,ota:true,omBeginError:code,voltage:()=>h?.commands.some(c=>c[0]===0xcd)?mv:3100});
+        let h;h=await harness({om:true,ota:true,legacyOTA:true,omBeginError:code,voltage:()=>h?.commands.some(c=>c[0]===0xcd)?mv:3100});
         const run=await h.execute("ota",{package:pkg});
         await assert.rejects(run.promise,e=>{
             assert.match(e.message,expected);assert.equal(e.otaBeginReceipt.device_error,code);
@@ -892,7 +894,7 @@ test("OM start refusal sends zero image bytes and records the fresh FF02 sample"
 
 test("OM reports the receiver's staging diagnosis even when subsequent voltage is healthy",async()=>{
     const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.50.ota.json")));
-    const h=await harness({om:true,ota:true,omBeginError:6,omBeginDetail:9,voltage:()=>3100});
+    const h=await harness({om:true,ota:true,legacyOTA:true,omBeginError:6,omBeginDetail:9,voltage:()=>3100});
     const run=await h.execute("ota",{package:pkg});
     await assert.rejects(run.promise,e=>{
         assert.match(e.message,/标记后回读不一致/);
@@ -906,7 +908,7 @@ test("OM reports the receiver's staging diagnosis even when subsequent voltage i
 test("OM stops a rejected upload and never aborts or retries an uncertain boot commit",async()=>{
     const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/ELink-1.5.50.ota.json")));
     for(const sub of [1,2]){
-        const h=await harness({om:true,ota:true,omRejectPhase:sub});
+        const h=await harness({om:true,ota:true,legacyOTA:true,omRejectPhase:sub});
         const run=await h.execute("ota",{package:pkg});
         await assert.rejects(run.promise,sub===1?/未提交启动标记/:/提交后结果待核对/);
         assert.equal(run.job.committed,sub===2);
@@ -918,13 +920,13 @@ test("OM stops a rejected upload and never aborts or retries an uncertain boot c
 
 test("shared 1.5.48 bundle uploads only the connected OM6626 application and verifies the reboot",async()=>{
     const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/elink213-1.5.48-dual.elink-update.json")));
-    const h=await harness({om:true,ota:true,maxWrite:136});
+    const h=await harness({om:true,ota:true,legacyOTA:true,maxWrite:136});
     const run=await h.execute("ota",{package:pkg}),receipt=await run.promise;
     assert.equal(receipt.result,"ota_boot_verified");
     assert.deepEqual(Buffer.from(h.model.omBytes),Buffer.from(pkg.images.find(i=>i.board.startsWith("om6626")).application,"base64"));
     assert(!h.commands.some(b=>[0xa0,0xa2,0xa3,0xa4].includes(b[0])));
     assert.equal(h.commands.filter(b=>b[0]===0xcd&&b[1]===2).length,1);
-    const old=await harness({om:true,ota:true});
+    const old=await harness({om:true,ota:true,legacyOTA:true});
     await assert.rejects((await old.execute("ota",{package:pkg.images[0]})).promise,/硬件不匹配/);
     assert(!old.commands.some(b=>[0xcd,0xa0,0xa4].includes(b[0])));
 });
@@ -932,7 +934,7 @@ test("shared 1.5.48 bundle uploads only the connected OM6626 application and ver
 test("shared 1.5.48 bundle sends the original DA14585 image through its existing OTA protocol",async()=>{
     const pkg=JSON.parse(fs.readFileSync(path.join(root,"firmware/elink213-1.5.48-dual.elink-update.json")));
     const original=JSON.parse(fs.readFileSync(path.join(root,"firmware/elink-bwr-1.5.48.elink-update.json")));
-    const h=await harness({ota:true,disconnectOTACommit:true});
+    const h=await harness({ota:true,legacyOTA:true,disconnectOTACommit:true});
     const run=await h.execute("ota",{package:pkg}),receipt=await run.promise;
     assert.equal(receipt.result,"ota_boot_verified");
     assert.equal(receipt.firmware_id,original.firmware_id);
@@ -940,7 +942,7 @@ test("shared 1.5.48 bundle sends the original DA14585 image through its existing
     assert.deepEqual(Buffer.from(h.model.ota.slice(64,64+bytes.length)),bytes);
     assert.equal(h.commands.filter(b=>b[0]===0xa4).length,1);
     assert(!h.commands.some(b=>b[0]===0xcd));
-    const other=await harness({ota:true});
+    const other=await harness({ota:true,legacyOTA:true});
     await assert.rejects((await other.execute("ota",{package:pkg.images.find(i=>i.board.startsWith("om6626"))})).promise,/硬件不匹配/);
     assert(!other.commands.some(b=>[0xcd,0xa0,0xa4].includes(b[0])));
 });
@@ -963,7 +965,7 @@ test("paired release upgrades both 1.5.48 branches and refuses GR5513, unknown t
     const versions=JSON.parse(fs.readFileSync(path.join(root,"firmware-versions.json")));
     const originalId=Uint8Array.from(Buffer.from("c6d8ed1d","hex"));
     for(const [code,part,ok] of [[0,0,true],[1,1,true],[3,0,true],[1,0,false],[0,1,false],[2,1,false],[2,0,false],[4,0,false],[5,2,true],[5,1,false],[1,2,false],[5,0,false],[3,2,false],[2,2,false]]){
-        const h=await harness({ota:true,om:code===1 || code===5,hardwareCode:code,maxWrite:136});
+        const h=await harness({ota:true,legacyOTA:true,om:code===1 || code===5,hardwareCode:code,maxWrite:136});
         h.model.firmware=originalId;
         h.context.firmwareVersions=versions;
         const image=pkg.images[part], expectedId=Buffer.from(image.firmware_id,"hex");
@@ -988,3 +990,31 @@ test("paired release upgrades both 1.5.48 branches and refuses GR5513, unknown t
         }
     }
 });
+
+for(const legacyOTA of [false,true]){
+    test((legacyOTA?"1.5.63":"current")+" console counts trusted interactions, ignores polling and protects an in-flight upgrade",async()=>{
+        let clock=1000;
+        const listeners={};
+        const h=await harness({legacyOTA,clock:()=>clock,documentEvents:listeners});
+        const connected=()=>h.device.gatt.connected;
+        for(const type of ["pointerdown","keydown","wheel","input","touchstart"]){
+            clock+=179999;
+            await h.intervals[0]();
+            assert.equal(connected(),true);
+            listeners[type]({type,isTrusted:true});
+        }
+        clock+=179999;
+        listeners.input({type:"input",isTrusted:false});
+        await h.intervals[0]();
+        assert.equal(connected(),true);
+        clock++;
+        h.jobs.push({action:"ota",status:"running",address:h.actualAddress});
+        await h.intervals[0]();
+        assert.equal(connected(),true);
+        h.jobs.pop();
+        await h.intervals[0]();
+        assert.equal(connected(),false);
+        await vm.runInContext("portableRecover()",h.context);
+        assert.equal(connected(),false);
+    });
+}

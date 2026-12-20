@@ -1,7 +1,8 @@
 "use strict";
+// These fixtures exercise the 1.5.63 upgrade console and its original package.
 const localeContext = require("./locale-context.cjs");
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
-const root=path.join(__dirname,".."),source=fs.readFileSync(path.join(root,"app.js"),"utf8"),html=fs.readFileSync(path.join(root,"index.html"),"utf8"),config=JSON.parse(fs.readFileSync(path.join(root,"config.json"),"utf8"));
+const root=path.join(__dirname,".."),source=fs.readFileSync(path.join(root,"v1/app.js"),"utf8"),html=fs.readFileSync(path.join(root,"legacy-1.5.63.html"),"utf8"),config=JSON.parse(fs.readFileSync(path.join(root,"v1/config.json"),"utf8"));
 const line=name=>source.split(/\r?\n/).find(s=>s.startsWith("function "+name+"("));
 function node(tag="div") {return {tag,children:[],dataset:{},hidden:false,value:"",textContent:"",classList:{toggle(){}},setAttribute(){},getAttribute(){},append(...items){this.children.push(...items);},querySelectorAll(selector){return selector==="[data-address]"?this.children.filter(c=>c.dataset.address):[];},scrollIntoView(){this.scrolled=true;}};}
 
@@ -29,7 +30,7 @@ test("only known older firmware offers an upgrade and the button selects that sc
     ];
     const selections=[];
     const c={
-        ELinkProtocol:require("../protocol.js"),$:id=>elements[id],document:{createElement:node},state:{devices:screens,jobs:[]},targets:new Set(),batching:false,
+        ELinkProtocol:require("../v1/protocol.js"),$:id=>elements[id],document:{createElement:node},state:{devices:screens,jobs:[]},targets:new Set(),batching:false,
         firmwareVersions:{...config.firmware_versions,older:"1.5.9",newer:"1.5.100"},
         pageAction:()=>"default",modeLabel:()=>"",pageIssue:()=>"",pending:()=>false,pageControls(){},
         selectDevice:address=>selections.push(address),
@@ -66,7 +67,7 @@ test("settings select dark by default while preserving saved or read explicit ch
 });
 
 test("calendar selector previews all four firmware layouts through the normal page control",()=>{
-    const protocol=require("../protocol.js"),theme=node(),color=node(),image=node(),field=node();
+    const protocol=require("../v1/protocol.js"),theme=node(),color=node(),image=node(),field=node();
     const elements={"calendar-theme":theme,"date-color":color,"week-layout-field":node(),"week-layout":{value:"auto"},"date-color-field":field,"large-date-preview":image};
     const thumb=node(), state={}, draws=new Map();
     const c={ELinkProtocol:protocol,$:id=>elements[id],firmwareVersions:config.firmware_versions,visiblePagePreviews:new Set(),
