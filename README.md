@@ -1,6 +1,20 @@
-# ELINK Web 1.4.8
+# ELINK Web 1.4.12
 
-[Firmware 1.5.63 and the Bluetooth console](https://jasonydg.github.io/elink-web/)
+[Open the ELINK 2.13-inch console](https://jasonydg.github.io/elink-web/)
+
+Bluetooth disconnects after three minutes of inactivity. Interacting with the page restarts the timer. Background status refreshes do not. The next device action can reconnect. Firmware updates stay connected through transfer, the planned reboot, reconnection and resource checks. A new three-minute interval starts when the operation ends.
+
+| Display | Built-in firmware | LED channels 1, 2, 3 |
+| --- | --- | --- |
+| ZKC21V | 2.0.2 | Green, red, blue |
+| ZKC21B | 2.0.2 | Green, red, blue |
+| ZKC21S | 2.0.1 | Red, green, blue |
+
+Displays already running these builds need no update for the idle timeout. To install an offered upgrade, type `UPDATE` in uppercase. Upgrading clears the display's photos, reminders, name and settings. Opening the website leaves them intact.
+
+For earlier builds that need the previous upgrade path, the [1.5.63 console](https://jasonydg.github.io/elink-web/legacy-1.5.63.html) retains its original firmware checks and the same three-minute timeout.
+
+## Previous releases
 
 ## 1.5.63
 This fixes photo storage interfering with name changes on ZKC21S. Flash the LED on a connected ZKC21V or ZKC21B to identify it nearby. Rename a connected display from My screens. Choose up to ten letters or digits. The name returns to its default after a restart. Four-colour displays now use ELINK-BWRY-. The weekly calendar offers Classic and Desk layouts. See Help for the update steps, battery tips, and a guide to photo calendars.

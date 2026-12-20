@@ -150,12 +150,12 @@ function renderSelection(){
 function toggleAlbum(id){
     const at=albumSelection.indexOf(id);
     if(at>=0)albumSelection.splice(at,1);
-    else {if(albumSelection.length>=albumLimit())throw Error(ui("已达到此固件的图库上限，请先移除一张；7张需1.5.11"));albumSelection.push(id);}
+    else {if(albumSelection.length>=albumLimit())throw Error(ui("已达到此固件的图库上限，请先移除一张"));albumSelection.push(id);}
     saveAlbumSettings();
 }
 function renderAlbum(){
     for(let i=albumSelection.length-1;i>=0;i--)if(!state.templates.some(t=>t.id===albumSelection[i]))albumSelection.splice(i,1);
-    $("album-options").hidden=!albumEnabled();$("album-count").textContent=ui("浏览器草稿 · {0} / {1} 张", albumSelection.length, albumLimit());
+    $("album-add").disabled=albumSelection.length>=albumLimit();$("album-options").hidden=!albumEnabled();$("album-count").textContent=ui("浏览器草稿 · {0} / {1} 张", albumSelection.length, albumLimit());
     $("album-commit").textContent=ui("保存整组图库（{0} 张）", albumSelection.length);
     $("album-commit").disabled=batching||galleryPending>0||!albumSelection.length||targets.size!==1||!!pageIssue(selected()||{},"album");
     $("album-replace").disabled=!albumSelection.length||!$("publish-template").value;
@@ -232,7 +232,7 @@ async function saveDeviceAlbum(){
     await queue("album",{...payload,expected_sequence:sequence,max_image_writes:count});
 }
 
-function albumLimit(){const devices=state.devices.filter(d=>targets.has(d.address));return devices.length?Math.min(...devices.map(d=>d.state?.album_capacity||4)):7;}
+function albumLimit(){const devices=state.devices.filter(d=>targets.has(d.address));return devices.length?Math.min(...devices.map(d=>d.state?.album_capacity??4)):3;}
 function restoreDeviceAlbum(){
     if(targets.size!==1)return;const d=selected(),a=d?.state?.album;if(!d)return;
     const probe=state.jobs.filter(j=>j.address===d.address&&j.action==="probe"&&j.status==="succeeded").sort((a,b)=>b.updated-a.updated)[0];

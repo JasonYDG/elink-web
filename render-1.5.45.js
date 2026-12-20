@@ -282,6 +282,81 @@ function createPanelRenderer(largeText=false,insetStatus=false){
         }
         return bits;
     }
+    // ERM2. A single UTF-16 string holds both views. Each unique character uses
+    // one 8x16 or 16x16 font cell, independent of font scale and repetition.
+    async function textReminder(title,body,due,options,preview=false) {
+        const o=P.options(options), modern=o.led_minutes!==undefined;
+        title=String(title).trim();
+        body=String(body||"").trim();
+        const value=(!modern&&o.large_red?body||title:[title,body===title?"":body].filter(Boolean).join("\n"));
+        if(!title)throw Error(ui("请输入提醒内容"));
+        const cellWidth=c=>c.charCodeAt(0)<128?8:16;
+        const measure=line=>Array.from(line).reduce((n,c)=>n+cellWidth(c),0);
+        async function wrap(text,scale,width,max) {
+            const lines=await wrapReminder(text,16,width,async ch=>({width:cellWidth(ch)*scale}));
+            if(max&&lines.length>max){
+                lines.length=max;
+                let last=lines[max-1].trimEnd();
+                while(measure(last+"…")*scale>width)last=last.slice(0,-1);
+                lines[max-1]=last+"…";
+            }
+            return lines;
+        }
+        const summary=await wrap(title,1,168,2);
+        let lines,scale=4;
+        for(;scale>=1;scale--){
+            lines=await wrap(value,scale,234,scale===1?4:0);
+            if(lines.length*(16*scale+5)-5<=86)break;
+        }
+        const h=new Uint8Array(36),style=modern?0:o.large_red?1:2;
+        h.set([169,o.repeat_mask,o.check_minutes,o.duration_minutes]);
+        P.view(h).setInt32(4,o.utc_offset,true);
+        h[8]=modern?192+o.led_minutes:o.led_blink?165:192;
+        h[9]=scale;h[11]=style;
+        const y0=28+Math.floor((94-lines.length*(16*scale+5)+5)/2);
+        let text="";
+        function span(i,line,x,y){
+            let offset=text.indexOf(line);
+            if(offset<0){offset=text.length;text+=line;}
+            h.set([offset,line.length,x,y],12+4*i);
+        }
+        lines.forEach((line,i)=>span(i+2,line,lines.length>2?8:Math.floor((250-measure(line)*scale)/2),y0+i*(16*scale+5)));
+        summary.forEach((line,i)=>span(i,line,8,0));
+        if(text.length>255||/[\u0000-\u001f\ud800-\udfff]/.test(text))throw Error(ui("提醒包含无法显示的字符"));
+        h[10]=text.length;
+        const data=Array.from(h),font=new Map();
+        function word(k){data.push(k&255,k>>8);}
+        for(const ch of text)word(ch.charCodeAt(0));
+        for(const ch of new Set(text)){
+            const c=await panelCell(ch,16),w=cellWidth(ch);
+            word(ch.charCodeAt(0));
+            const bits=new Uint8Array(2*w);
+            for(let y=0;y<16;y++)for(let x=0;x<w;x++){
+                const px=x-Math.floor((w-c.width)/2);
+                if(px>=0&&px<c.width&&c.bits[y*c.width+px])bits[(y*w+x)>>3]|=128>>(x&7);
+            }
+            font.set(ch,bits);data.push(...bits);
+        }
+        if(data.length>3960)throw Error(ui("文字超出屏幕，请精简正文"));
+        const record=new Uint8Array(data);
+        if(!preview)return {text_record:P.bytes64(record),sha256:await P.sha256(record)};
+        const c=canvas(),ctx=c.getContext("2d");
+        ctx.fillStyle="white";ctx.fillRect(0,0,250,122);
+        if(modern){ctx.fillStyle="#be0000";ctx.fillRect(0,28,250,94);}
+        await reminderHeader(ctx,null,new Date((due+o.utc_offset)*1000).toISOString().slice(0,10),false,false);
+        ctx.fillStyle=modern?"white":style===1?"#be0000":"black";
+        for(let i=20;i<36;i+=4){
+            let x=h[i+2];
+            for(const ch of text.slice(h[i],h[i]+h[i+1])){
+                const w=cellWidth(ch),bits=font.get(ch);
+                for(let k=0;k<w*16;k++)if(bits[k>>3]&(128>>(k&7)))
+                    ctx.fillRect(x+(k%w)*scale,h[i+3]+Math.floor(k/w)*scale,scale,scale);
+                x+=w*scale;
+            }
+        }
+        return {...await result(c),record_bytes:record.length+20};
+    }
+
     async function reminderPackage(title,body,due,o){
         const rendered=await render(reminderSpec(title,body,due,o));
         if(o.led_minutes===undefined)return rendered;
@@ -412,7 +487,7 @@ function createPanelRenderer(largeText=false,insetStatus=false){
         P.view(meta).setUint32(152,P.crc32(meta.subarray(0,152)),true);
         return {frame:wire,metadata:meta};
     }
-    return {render,png,metadata,reminderSpec,reminderPackage,nativeListRecord,noticeBattery,font,dateColumn};
+    return {render,png,textReminder,metadata,reminderSpec,reminderPackage,nativeListRecord,noticeBattery,font,dateColumn};
 }
 
 const ELinkFontRenderer=createPanelRenderer();

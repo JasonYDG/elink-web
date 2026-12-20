@@ -13,7 +13,7 @@ const ELinkLocal = (() => {
         if(!window.isSecureContext)throw Error("请使用 HTTPS 地址或本机 localhost");
         [db,configuration]=await Promise.all([
             new Promise((resolve,reject)=>{const r=indexedDB.open("elink-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("workspace");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("数据库正在升级，请关闭其他旧页面后重试"));}),
-            fetch("config.json?v=1.4.8").then(response=>response.json())
+            fetch("config.json?v=1.4.12").then(response=>response.json())
         ]);
         if(!navigator.locks)throw Error("此浏览器缺少多标签页锁，请使用新版 Chrome");
         if(!await acquire({ifAvailable:true}))data=await read()||empty();
@@ -126,14 +126,14 @@ const ELinkLocal = (() => {
     }
     function device(address){const d=data.devices.find(d=>d.address===address);if(!d)throw Error("屏幕尚未登记");return d;}
     function busy(address){return data.jobs.some(j=>j.address===address&&unfinished.includes(j.status));}
-    function operationState(){const jobs=data.jobs.filter(j=>unfinished.includes(j.status)).length,pending=data.reminders.filter(r=>r.status==="pending").length;return {busy:!!(jobs||pending),jobs,pending_reminders:pending};}
+    function operationState(){const jobs=data.jobs.filter(j=>unfinished.includes(j.status)).length,pending=data.reminders.filter(r=>r.status==="pending"&&!P.isApiMode(device(r.address).state?.display_mode)).length;return {busy:!!(jobs||pending),jobs,pending_reminders:pending};}
     function requireIdle(){if(operationState().busy)throw Error("屏幕操作尚未完成，请查看顶部执行进度；等待任务可先取消");}
     function job(ident){const j=data.jobs.find(j=>j.id===ident);if(!j)throw Error("任务不存在");return j;}
     function template(ident){const t=data.templates.find(t=>t.id===ident);if(!t)throw Error("图片不存在");return t;}
     function trim(){const protectedIds=new Set(data.reminders.map(r=>r.job_id));const complete=data.jobs.filter(j=>!unfinished.includes(j.status)&&!protectedIds.has(j.id)).sort((a,b)=>b.created-a.created);const keep=new Set(complete.slice(0,100).map(j=>j.id));data.jobs=data.jobs.filter(j=>unfinished.includes(j.status)||protectedIds.has(j.id)||keep.has(j.id));}
     function enqueue(address,action,payload={}){
         device(address);if(busy(address))throw Error("此屏幕已有未完成任务，请等待或取消");
-        if(!Object.hasOwn(P.largeDates,action)&&!["probe","sync","settings","default","resume","calendar","week_zh","week_en","api","publish","photo_calendar","album","album_rotation","album_stop","album_read","album_show","overview","reminder","ota"].includes(action))throw Error("不支持此操作");
+        if(!Object.hasOwn(P.largeDates,action)&&!["probe","sync","settings","default","resume","calendar","week_zh","week_en","daily","api","publish","photo_calendar","album","album_rotation","album_stop","album_read","album_show","overview","reminder","ota"].includes(action))throw Error("不支持此操作");
         const j={id:id(),address,action,payload:copy(payload),status:"queued",progress:0,error:null,receipt:{},created:now(),updated:now(),due:now(),attempts:0,phase:"等待连接屏幕",committed:false};data.jobs.push(j);trim();return j;
     }
     function snapshot(t){return {template_id:t.id,...ELinkSnapshot(t)};}
@@ -155,7 +155,7 @@ const ELinkLocal = (() => {
         if(["publish","photo_calendar"].includes(action)){const t=template(payload.template_id),layout=JSON.parse(t.spec).builtin_layout,x=layout==="calendar"?0:payload.photo_x??38;imageLayout(t,action==="photo_calendar"?"calendar":"fullscreen");payload=await screenImage(t,address);if(action==="photo_calendar"){if(payload.kind!=="image")throw Error("图片日历只能选择图片");const frame=P.photoFrame(P.decode64(payload.frame),x);payload={...payload,...zoneOverride,calendar_language:calendarLanguage,photo_x:x,frame:P.bytes64(frame),png:ELinkRenderer.png(frame,device(address).state?.four_color),sha256:await P.sha256(frame)};}}
         if(action==="album"){
             const {auto_rotate=false,expected_sequence,max_image_writes,calendar_language,clock_timezone,...content}=payload;
-            if(typeof auto_rotate!=="boolean"||Object.keys(content).sort().join(",")!=="interval_minutes,items,mode"||!["image","calendar"].includes(payload.mode)||!Array.isArray(payload.items)||!payload.items.length||payload.items.length>Math.min(7,device(address).state?.album_capacity||4))throw Error("图库数量超出上限或设置无效，7张需1.5.11并读取状态");P.int(payload.interval_minutes,60,10080,"轮播间隔");const seen=new Set();
+            if(typeof auto_rotate!=="boolean"||Object.keys(content).sort().join(",")!=="interval_minutes,items,mode"||!["image","calendar"].includes(payload.mode)||!Array.isArray(payload.items)||!payload.items.length||payload.items.length>Math.min(7,device(address).state?.album_capacity||4))throw Error("图库数量超出上限或设置无效，请核对设备容量");P.int(payload.interval_minutes,60,10080,"轮播间隔");const seen=new Set();
             P.int(expected_sequence,0,4294967295,"已确认图库版本");P.int(max_image_writes,0,payload.items.length,"已确认写图数量");
             if(expected_sequence!==device(address).state?.album?.sequence)throw Error("图库已变化，请重新读取并确认");
             payload={...payload,auto_rotate,items:await Promise.all(payload.items.map(async item=>{if(!item||Object.keys(item).sort().join(",")!=="photo_x,template_id"||seen.has(item.template_id))throw Error("图库图片不能重复");seen.add(item.template_id);P.int(item.photo_x,0,76,"取景位置");const t=template(item.template_id),frame=await screenImage(t,address);imageLayout(t,payload.mode==="calendar"?"calendar":"fullscreen");if(frame.kind!=="image")throw Error("图库仅接受图片");return {...frame,photo_x:JSON.parse(t.spec).builtin_layout==="calendar"?0:item.photo_x};}))};
@@ -181,6 +181,13 @@ const ELinkLocal = (() => {
             const pick=P.weekView(device(address).state,week_layout,configuration.firmware_versions);
             if(pick.desk&&!pick.supported)throw Error("台历式周历需先升级至 1.5.61 并重新读取状态");
             payload={...P.settings({...device(address).settings,...settings}),week_layout};
+         }else if(action==="daily"){
+            const {lesson_theme,...opts}=payload;
+            payload=P.settings({...device(address).settings,...opts});
+            if(lesson_theme!==undefined){
+                if(!ELinkLessons.valid(lesson_theme)||!ELinkLessons.canChoose(device(address).state))throw Error("请使用 2.0.1 或更新固件并选择有效的起始类目");
+                payload.lesson_theme=lesson_theme;
+            }
         }else if(action==="resume"||Object.hasOwn(P.largeDates,action)){
             payload=P.settings({...device(address).settings,...payload});
         }else if(action==="settings")payload=P.settings(payload);
@@ -196,7 +203,7 @@ const ELinkLocal = (() => {
     }
     function preview(d){
         const s=d.state||{};if(s.busy||s.error||s.preview_error)return null;
-        const j=[...data.jobs].sort((a,b)=>b.updated-a.updated).find(j=>j.address===d.address&&j.status==="succeeded"&&j.receipt.generation_after===s.display_generation&&j.receipt.firmware_id===s.firmware_id&&j.receipt.transfer_id===s.transfer_id&&(j.action!=="probe"||j.receipt.display_mode===s.display_mode&&j.receipt.result==="pixel_readback_verified")&&(j.receipt.display_pixels_read===false
+        const j=[...data.jobs].sort((a,b)=>b.updated-a.updated).find(j=>j.address===d.address&&j.status==="succeeded"&&j.receipt.generation_after===s.display_generation&&j.receipt.firmware_id===s.firmware_id&&j.receipt.transfer_id===s.transfer_id&&(!P.isApiMode(s.display_mode)||j.action==="probe")&&(j.action!=="probe"||j.receipt.display_mode===s.display_mode&&j.receipt.result==="pixel_readback_verified")&&(j.receipt.display_pixels_read===false
             ?[2,7].includes(s.display_mode)&&j.receipt.display_mode===s.display_mode&&!!(j.payload.png||j.payload.items?.[0]?.png)
             :!!(j.payload.display_png||j.payload.png)));
         return j?{url:"/api/jobs/"+j.id+"/preview.png",label:j.receipt.display_pixels_read===false?"发送原图 · 屏幕已确认刷新":"已核对设备回执 · 实际画面以屏幕为准"}:null;
@@ -304,9 +311,11 @@ const ELinkLocal = (() => {
     async function saveReminders(b){
         const addresses=[...new Set(b.addresses||[])],title=String(b.title||"").trim(),body=String(b.body||"");if(!addresses.length||addresses.length>100||!title||title.length>80||body.length>240||!Number.isInteger(b.due)||b.due<=now()||b.due>2587680000)throw Error("提醒标题、时间或目标不合法");const config=P.options(b.options);
         for(const address of addresses){const reason=P.reminderPageError(device(address).state);if(reason)throw Error(ui(reason));}
+        const text=addresses.filter(address=>P.textReminder(device(address).state));
+        if(text.length)await ELinkInsetStatusRenderer.textReminder(title,body,b.due,config);
         if(config.led_minutes!==undefined){
             if(addresses.some(address=>!reminderDisplay(device(address).state)))throw Error(ui("此屏幕的固件不支持红底白字提醒。"));
-            for(const renderer of new Set(addresses.map(address=>rendererForFirmware(device(address).state))))await renderer.reminderPackage(title,body,b.due,config);
+            for(const renderer of new Set(addresses.filter(address=>!text.includes(address)).map(address=>rendererForFirmware(device(address).state))))await renderer.reminderPackage(title,body,b.due,config);
         }else if(config.large_red)P.reminderLines(title,body);
         let old;if(b.id){old=reminder(b.id);if(addresses.length!==1||addresses[0]!==old.address||!["pending","armed","needs_sync","displayed"].includes(old.status)||(old.job_id&&active.includes(job(old.job_id).status)))throw Error("请先等待日程任务完成");}
         for(const address of addresses){device(address);if(data.reminders.filter(r=>r.address===address&&r.id!==b.id&&!["completed","cancelled"].includes(r.status)).length>=7)throw Error("每台屏幕最多 7 项日程");}
@@ -340,6 +349,7 @@ const ELinkLocal = (() => {
             },1500);
         }
     }
+    async function recordConnection(address){assertOwner();device(address).last_connected=now();await persist();}
     async function updateState(address,state){assertOwner();const d=device(address);d.state=copy(state);if(state.ble_name)d.name=state.ble_name;d.updated=d.last_seen=now();await persist();}
     function albumMatches(album){const used=new Set();return album.crc32.map(crc=>{const id=data.templates.find(t=>{const layout=JSON.parse(t.spec).builtin_layout;return !used.has(t.id)&&(!layout||layout===(album.mode?"calendar":"fullscreen"))&&P.crc32(P.decode64(t.frame))===crc;})?.id||null;if(id)used.add(id);return id;});}
     function albumFrame(album,index){const t=data.templates.find(t=>P.crc32(P.decode64(t.frame))===album.crc32[index]);return t?P.decode64(t.frame):null;}
@@ -364,7 +374,9 @@ const ELinkLocal = (() => {
     async function dispatch(){
         for(const r of data.reminders.filter(r=>r.status==="pending"&&!P.isApiMode(device(r.address).state?.display_mode)&&!busy(r.address))){
             const source=copy(r),options=JSON.parse(source.options),date=new Date(source.due*1000);
-            const rendered=options.led_minutes!==undefined?await rendererForFirmware(device(r.address).state).reminderPackage(source.title,source.body,source.due,options):await ELinkRenderer.render({kind:"notice",large_red:!!options.large_red,title:source.title,body:source.body||source.title,footer:date.toLocaleString(ELinkI18n.language),red:true});
+            const rendered=P.textReminder(device(r.address).state)
+                ?await ELinkInsetStatusRenderer.textReminder(source.title,source.body,source.due,options)
+                :options.led_minutes!==undefined?await rendererForFirmware(device(r.address).state).reminderPackage(source.title,source.body,source.due,options):await ELinkRenderer.render({kind:"notice",large_red:!!options.large_red,title:source.title,body:source.body||source.title,footer:date.toLocaleString(ELinkI18n.language),red:true});
             if(!data.reminders.includes(r)||r.status!=="pending"||r.token!==source.token||P.isApiMode(device(r.address).state?.display_mode)||busy(r.address))continue;
             const j=enqueue(r.address,"reminder",{reminder_id:r.id,operation:"install",token:r.token,previous_token:r.previous_token,due:r.due,title:r.title,options:JSON.parse(r.options),...rendered});r.status="dispatched";r.job_id=j.id;await persist();
         }
@@ -379,15 +391,32 @@ const ELinkLocal = (() => {
             try{const receipt=await ELinkBLE.execute(j);if(j.action==="reminder"){const r=data.reminders.find(r=>r.id===j.payload.reminder_id);if(r){if(j.payload.operation==="cancel"){if(r.delete_after)data.reminders=data.reminders.filter(x=>x.id!==r.id);else r.status="completed";}else{r.status=receipt.slot_state===252?"displayed":"armed";r.previous_token=0;r.next_due=receipt.next_due||0;r.last_due=receipt.last_due||0;}}}
                 await updateJob(j,{status:"succeeded",progress:100,receipt,error:null,phase:"设备回执已核对"});
             }catch(e){
-                if(e.otaBeginReceipt){
-                    await updateJob(j,{status:"failed",progress:0,error:e.message,phase:"设备拒绝开始升级",receipt:e.otaBeginReceipt});
+                if(e.otaUncommitted){
+                    await updateJob(j,{status:"failed",error:e.message,phase:"未提交启动标记，继续使用原固件",receipt:e.otaUncommitted});
+                }else if(e.otaBeginReceipt){
+                    await updateJob(j,{status:"failed",progress:0,error:e.message,phase:e.otaBeginReceipt.result==="ota_preflight_failed"?"升级前检查未通过":"设备拒绝开始升级",receipt:e.otaBeginReceipt});
                 }else{
                     const submitted=j.committed||e.submitted;await updateJob(j,{status:submitted?"delivery_unknown":e.connection?"waiting":"failed",due:now()+15,error:e.message,phase:submitted?"提交结果待核对，停止自动重发":"等待重连或检查参数"});
                 }
             }
         }catch(e){fatal="任务执行已停止："+e.message;console.error(fatal);}finally{workerRunning=false;yieldIfIdle();}
     }
+    async function resetForUpgrade(address,firmware){
+        assertOwner();
+        const d=device(address);
+        if(d.state?.firmware_id===firmware)return;
+        d.settings=P.settings();
+        d.state={firmware_id:firmware};
+        stopPlans(address);
+        for(const j of data.jobs)if(j.address===address&&["queued","waiting"].includes(j.status)){
+            j.status="cancelled";j.phase="旧版任务已停止";j.updated=now();
+        }
+        for(const r of data.reminders)if(r.address===address&&!["completed","cancelled"].includes(r.status)){
+            r.status="cancelled";r.next_due=0;r.previous_token=0;r.updated=now();
+        }
+        await persist();
+    }
     function stopPlans(address){for(const p of data.plans)if(p.address===address)p.enabled=false;}
     window.addEventListener("pagehide",()=>releaseOwner?.());
-    return {ready,api,resource,backup,previousBackup,importBackup,validateImport,assertOwner,withOwner,isOwner:()=>owner&&!yielding,tick,updateJob,updateState,saveSettings,reconcile,stopPlans,device,job,summary,persist,albumMatches,albumFrame,restoreAlbum,reminderDisplay,nativeReminderList};
+    return {ready,api,resource,backup,previousBackup,importBackup,validateImport,assertOwner,withOwner,isOwner:()=>owner&&!yielding,tick,updateJob,recordConnection,updateState,saveSettings,reconcile,resetForUpgrade,stopPlans,device,job,summary,persist,albumMatches,albumFrame,restoreAlbum,reminderDisplay,nativeReminderList};
 })();
