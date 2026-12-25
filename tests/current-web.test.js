@@ -8,7 +8,7 @@ test("the active console uses the board-specific bundles, checks their contents 
     const config=JSON.parse(read("config.json"));
     const pkg=attr=>JSON.parse(read(html.match(new RegExp('data-'+attr+'="([^"]+)"'))[1]));
     const om=pkg('package'),da=pkg('da-package');
-    const labels=[["fa7cf2b5",1,"2.0.2"],["84f3a11e",5,"2.0.2"],["b45fd75c",3,"2.0.1"]];
+    const labels=[["fa7cf2b5",1,"2.0.2"],["84f3a11e",5,"2.0.2"],["9b7d063d",3,"3.0.8"]];
     assert.equal((await OTA.validate(om)).targets,2);
     const all=[...om.images,da];
     for(const [id,hardware_code,version] of labels){

@@ -22,7 +22,7 @@ const ELinkProtocol = (() => {
     }
     Object.freeze(largeDates);
     const largeDateMode=mode=>Object.values(largeDates).find(layout=>layout.mode===mode);
-    const textReminder=state=>["4e1f5c81", "6d3c6d4d", "4270a0b1", "24045424", "c5b8acc7", "5fc13e09", "1209b52e","b45fd75c", "528036ff", "2fc67394","b57a8115","0a2218d8","7e4f7d6a","45b3b819","5097c6c0","48784af5","fa7cf2b5","84f3a11e"].includes(state?.firmware_id);
+    const textReminder=state=>["4e1f5c81", "6d3c6d4d", "4270a0b1", "24045424", "c5b8acc7", "5fc13e09", "1209b52e","b45fd75c","f8e2346e","c167f4e2","921ee7f5","eb151d91","cf52f66b","2644415f","16ecc01d","9b7d063d", "528036ff", "2fc67394","b57a8115","0a2218d8","7e4f7d6a","45b3b819","5097c6c0","48784af5","fa7cf2b5","84f3a11e"].includes(state?.firmware_id);
     const isApiMode=mode=>mode===33||mode===34;
     const bytes64=b=>btoa(String.fromCharCode(...b)), decode64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
     const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,"0")).join("");
@@ -184,12 +184,12 @@ const ELinkProtocol = (() => {
     }
     function weekView(state,choice="auto",versions={}){
         if(!["classic","desk","auto"].includes(choice))throw Error("Invalid weekly layout");
-        const supported=["1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(versions[state?.firmware_id]);
+        const supported=["1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(versions[state?.firmware_id]);
         const desk=choice==="desk"||(choice==="auto"&&supported&&state.hardware_code===3);
         return {supported,desk,view:desk?22:21,mode:desk?27:26};
     }
     function lampChannels(s){
-        const model=Object.freeze({"1209b52e":3,"b45fd75c":3,"528036ff":1,"2fc67394":5,"b57a8115":1,"0a2218d8":1,"7e4f7d6a":5,"45b3b819":5,"5097c6c0":1,"48784af5":5,"fa7cf2b5":1,"84f3a11e":5})[s?.firmware_id];
+        const model=Object.freeze({"1209b52e":3,"b45fd75c":3,"f8e2346e":3,"c167f4e2":3,"921ee7f5":3,"eb151d91":3,"cf52f66b":3,"2644415f":3,"16ecc01d":3,"9b7d063d":3,"528036ff":1,"2fc67394":5,"b57a8115":1,"0a2218d8":1,"7e4f7d6a":5,"45b3b819":5,"5097c6c0":1,"48784af5":5,"fa7cf2b5":1,"84f3a11e":5})[s?.firmware_id];
         return model&&model===s?.hardware_code?(model===3||["fa7cf2b5","84f3a11e"].includes(s.firmware_id)?3:1):0;
     }
     function canLocate(s){

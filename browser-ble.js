@@ -379,7 +379,7 @@ const ELinkBLE = (() => {
             receipt.device_detail=detail;
             message=ui("OM6626 拒绝开始升级，已发送 0 字节固件。原因是{0}。",ui(reasons[detail]));
             if(detail===2){
-                if(["1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(firmwareVersions[sourceId]))receipt.guard_mv=guardSample>=1500&&guardSample<=3600?guardSample:null;
+                if(["1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(firmwareVersions[sourceId]))receipt.guard_mv=guardSample>=1500&&guardSample<=3600?guardSample:null;
                 message=otaPowerInfo(receipt,sourceId);
             }
         }else if(code===6){
@@ -471,7 +471,7 @@ const ELinkBLE = (() => {
             Object.assign(caps,{storage_message:msg,storage_mode:b[5],album_capacity:b[10],offline_album:!!b[10],offline_reminders:!!b[9]});
             s={...s,...caps};
         }
-        const classic=s.firmware_id===da201;
+        const classic=[da201,da302,da303,da304,da305,da306,da306rc,da307,daTV].includes(s.firmware_id);
         if(classic){
             const device=portable.device,address=portable.address,channel=control;
             const guard=()=>{if(portable.paused||!device?.gatt.connected||portable.device!==device||portable.address!==address||control!==channel||(j&&address!==j.address))throw Error("蓝牙连接已改变，请重连原屏幕");};
@@ -479,11 +479,11 @@ const ELinkBLE = (() => {
             if(s.hardware_code!==3||s.om_app_ota)throw Error("ZKC21S 身份核验失败");
             const off=await resourceCursor();
             const prev=L.device(address).state?.firmware_id;
-            if(j||off!==32768||(prev&&prev!==da201))await L.resetForUpgrade(address,da201);
+            if(off!==32768||(s.firmware_id===da201&&(j||(prev&&prev!==da201))))await L.resetForUpgrade(address,s.firmware_id);
             if(off!==32768){
                 await ELinkLessons.archive(s);
                 const fresh=await status();
-                if(fresh.firmware_id!==da201||fresh.hardware_code!==3||fresh.busy||(fresh.display_mode&31)===1)throw Error("ZKC21S 状态已改变，请重新连接");
+                if(fresh.firmware_id!==s.firmware_id||fresh.hardware_code!==3||fresh.busy||(fresh.display_mode&31)===1)throw Error("ZKC21S 状态已改变，请重新连接");
                 let step=0;
                 for(let i=0;i<38&&step<38;i++){
                     guard();
@@ -542,7 +542,7 @@ const ELinkBLE = (() => {
         return {...s,...caps};
     }
     function knownOmStorage(s,versions){
-        return s.om_app_ota&&["1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(versions[s.firmware_id]);
+        return s.om_app_ota&&["1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(versions[s.firmware_id]);
     }
     async function readOmStorage(s,versions,board){
         // A failed BC leaves the previous GATT value in place. Keep the request
@@ -616,7 +616,7 @@ const ELinkBLE = (() => {
         const code=s.hardware_code||Number(Object.keys(P.branches).find(k=>P.branches[k].board===meta.board));
         const target={...s,hardware_code:code,firmware_id:meta.firmware_id};
         if(!useCourse(target)){
-            if(["1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(meta.version))throw Error("升级包与控制台的资源版本不匹配");
+            if(["1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(meta.version))throw Error("升级包与控制台的资源版本不匹配");
             return idle(s,190);
         }
         await ELinkLessons.archive(target);
@@ -639,7 +639,143 @@ const ELinkBLE = (() => {
         return s;
     }
 
+    // 3.0.6 publishes the panel information (9B) from RAM using the same
+    // 128-byte reply path as A1. Check only the shape. Never log the contents.
+    async function daProbe128(){
+        try{
+            await query(Uint8Array.of(0x9b),b=>{
+                if(b.length!==128||!b.some(v=>v!==0&&v!==255))throw Error("无有效长回复");
+                return true;
+            });
+        }catch(e){
+            throw Object.assign(Error("蓝牙 128 字节读取检查未通过（9B）。请断开其他连接，重连后再试。"),
+                {connection:!!e.connection});
+        }
+    }
+    function daTransfer(j,source,device,wire){
+        const channel=control,session=portable.session,expected=wire.slice();
+        const from306=[da306,da306rc,da307].includes(source.firmware_id);
+        // A3 substitutes the inactive bank sequence and leaves validity erased.
+        expected[2]=255;
+        let sequence,started=false;
+        const sameLink=()=>channel&&control===channel&&!!session&&session===portable.session&&
+            portable.device===device&&portable.address===j.address&&!portable.paused&&device.gatt.connected;
+        function guard(){
+            if(!sameLink())throw Object.assign(Error("升级连接已改变，已停止向屏幕发送指令。"),{connection:true});
+        }
+        async function fence(){
+            const st=await exchange(Uint8Array.of(0x93),P.status,8000,30);
+            guard();
+            if(st.firmware_id!==source.firmware_id||st.hardware_code!==source.hardware_code)
+                throw Error("原屏版本或板型已变化。");
+            if(st.error||st.busy||(st.display_mode&31)===1)
+                throw Error("原屏未就绪，设备码 "+st.error+"。请等待屏幕空闲后重新升级。");
+        }
+        const hex=v=>v.toString(16).toUpperCase().padStart(2,"0");
+        async function verify(off,phase,erased=false){
+            const request=P.packet(0xa1,[[2,off]]);
+            const want=erased?new Uint8Array(128).fill(255):expected.subarray(off,off+128);
+            const header=!erased&&off===0;
+            const checkpoint=erased||off===0||off===128||off%4096===0;
+            const separate=checkpoint||P.equal(expected.subarray(off-128,off),want);
+            let reason="",zero=false,conflict=false,confirm=false;
+            const decode=b=>{
+                zero=false;
+                if(b.length!==128)reason="长度 "+b.length+"，应为 128 字节";
+                else if(b.every(v=>v===0)&&!P.equal(b,want)){zero=true;reason="128 字节全为 00";}
+                else if(!erased&&b.every(v=>v===255)&&!P.equal(b,want))reason="128 字节仍为 FF";
+                else if(header&&b[3]>127)reason="启动区序号不安全";
+                else if(header&&sequence!==undefined&&b[3]!==sequence)reason="启动区序号发生变化";
+                else{
+                    const i=b.findIndex((v,i)=>!(header&&i===3)&&v!==want[i]);
+                    if(i<0)return b;
+                    reason="第 "+(off+i)+" 字节应为 "+hex(want[i])+"，实际 "+hex(b[i]);
+                }
+                // A short status can still be visible until FF01 updates.
+                if(b.length===128){conflict=true;confirm=false;}
+                throw Object.assign(Error(reason),{readMismatch:true});
+            };
+            // A1 is offset-addressed and safe to repeat. A transient mismatch
+            // needs two good replies separated by a fresh 32-byte status.
+            const waits=[0,250,700,1600];
+            for(let attempt=0;attempt<waits.length||attempt===waits.length&&confirm;attempt++){
+                const delay=waits[attempt]??300;
+                if(delay){
+                    await L.updateJob(j,{phase:phase+" · 偏移 "+off+"，正在复核读回"});
+                    await sleep(delay);
+                }
+                try{
+                    const result=await serialGatt(async()=>{
+                        guard();
+                        if(separate||delay)await fence();
+                        return exchange(request,decode,8000,checkpoint||delay?120:40);
+                    });
+                    guard();
+                    if(header&&sequence===undefined)sequence=result[3];
+                    if(!conflict||confirm)return;
+                    confirm=true;
+                }catch(e){
+                    if(!e.cause?.readMismatch&&!e.readMismatch){
+                        if(!e.connection||!transient(e)||!sameLink()||attempt>=waits.length-1)throw e;
+                        reason="蓝牙读取中断";zero=false;
+                    }
+                    conflict=true;confirm=false;
+                }
+            }
+            guard();
+            let advice="请使用 ZKC21S 3.0.8 R6 线刷恢复。";
+            if(zero&&from306){
+                try{
+                    await daProbe128();
+                    advice="同长度的 9B 读取正常，备用区数据仍无法核实。"+advice;
+                }catch(_){advice="同长度的 9B 读取也异常，请先检查蓝牙连接。";}
+            }
+            if(confirm)reason="异常后仅收到一次正确回复，无法再次确认";
+            throw Error(phase+"未通过（A1，偏移 "+off+"）。"+reason+"。"+advice);
+        }
+        async function transfer(length){
+            guard();
+            started=true;
+            await write(P.packet(0xa0,[[1,0],[2,length]]));
+            await L.updateJob(j,{phase:"检查备用区擦除结果",progress:4});
+            await sleep(650);
+            // A0 has no explicit acknowledgement. Do not send any page until
+            // both halves of the first page read back as erased.
+            await verify(0,"备用区擦除检查",true);
+            await verify(128,"备用区擦除检查",true);
+            for(let off=0;off<wire.length;off+=256){
+                // A1 and A2 share a buffer. Never read or interleave a status
+                // request between the two halves of a page.
+                await serialGatt(async()=>{
+                    for(const [command,offset] of [[0xa2,0],[0xa3,128]]){
+                        guard();
+                        const packet=new Uint8Array(136);
+                        packet.fill(255);packet[0]=command;
+                        packet.set(wire.subarray(off+offset,off+offset+128),8);
+                        await writeRaw(packet,true);
+                    }
+                });
+                if(!off){
+                    await L.updateJob(j,{phase:"核对首个 256 字节，尚未发送后续页",progress:5});
+                    await sleep(200);
+                    await verify(0,"首个 256 字节写入检查");
+                    await verify(128,"首个 256 字节写入检查");
+                }else if(off%4096===0)await verify(off,"分段写入检查");
+                await L.updateJob(j,{phase:"上传到备用区",progress:5+Math.floor(55*(off+256)/wire.length)});
+            }
+            await sleep(200);
+            for(let off=0;off<wire.length;off+=128){
+                await verify(off,"完整固件校验");
+                await L.updateJob(j,{phase:"逐块校验全部固件",progress:60+Math.floor(30*(off+128)/wire.length)});
+            }
+            await verify(0,"提交前启动标记检查");
+            guard();
+        }
+        return {transfer,guard,canAbort:()=>started&&sameLink()};
+    }
+
     async function upgrade(j,s){
+        let route306;
         const versions=typeof firmwareVersions==="undefined"?{}:firmwareVersions;
         const board=P.otaBoard(s,versions);
         if(!board)throw Error(ui("此硬件分支尚无可用 OTA"));
@@ -651,21 +787,27 @@ const ELinkBLE = (() => {
             if(j.payload.source&&s.firmware_id!==j.payload.source)throw Error("当前版本已变化，请重新读取状态");
             const accepted=upgradeTargets[meta.firmware_id],unit=portable.device,session=portable.session;
             const exactBranch=om?s.om_app_ota&&knownOmStorage(s,versions)&&Object.hasOwn(omCompat,meta.firmware_id):
-                board===ELinkOTA.da&&meta.firmware_id===da201&&s.hardware_code===3&&!s.om_app_ota;
-            if(!accepted||!exactBranch||!session||meta.version!==(om?"2.0.2":"2.0.1")||
+                board===ELinkOTA.da&&meta.firmware_id===daTV&&s.hardware_code===3&&!s.om_app_ota;
+            if(!accepted||!exactBranch||!session||meta.version!==(om?"2.0.2":"3.0.8")||
                !accepted.source.includes(s.firmware_id)||accepted.hardware!==s.hardware_code||accepted.sha256!==meta.sha256||
-               !["1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1"].includes(versions[s.firmware_id])||!useCourse({...s,firmware_id:meta.firmware_id}))
+               !["1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(versions[s.firmware_id])||!useCourse({...s,firmware_id:meta.firmware_id}))
                 throw Error("只允许安装与本屏型号、主控、原版本及校验值匹配的内置固件");
             s=await checkArchiveTarget(meta,s,versions);
+            if(!om&&[da306,da306rc,da307].includes(s.firmware_id))
+                route306=await tvPanel.inspect306(j,device,s.firmware_id);
             const samples=[];
             for(let k=0;k<8;k++){
                 if(unit!==portable.device||session!==portable.session||portable.address!==j.address||portable.paused||!unit.gatt.connected)
                     throw Error("设备已改变，未升级");
                 const mv=P.battery(await read(volts)).battery_mv;
-                if(!Number.isInteger(mv)||mv<2800)throw Error("电压不足或读数无效，最低为 2.80 V。读数 "+String(mv)+" mV");
+                if(!Number.isInteger(mv)||mv<(om?2800:2850))throw Error("电压不足或读数无效，最低为 "+(om?"2.80":"2.85")+" V。读数 "+String(mv)+" mV");
                 samples.push(mv);
                 await L.updateJob(j,{phase:"升级前电压 "+samples.length+"/8 · "+(mv/1000).toFixed(3)+" V · 平均 "+(samples.reduce((x,y)=>x+y,0)/samples.length/1000).toFixed(3)+" V"});
                 if(k!==7)await sleep(1020);
+            }
+            if(!om&&[da306,da306rc,da307].includes(s.firmware_id)){
+                await L.updateJob(j,{phase:"检查蓝牙 128 字节读回（尚未擦写固件）"});
+                await daProbe128();
             }
             const fresh=await status();
             if(unit!==portable.device||session!==portable.session||portable.address!==j.address||portable.paused||
@@ -677,7 +819,12 @@ const ELinkBLE = (() => {
         }
         await L.updateJob(j,{phase:"检查蓝牙写入容量（尚未擦写固件）"});try{if(!om)await capacityProbe(136,s);}catch(e){throw Error("当前蓝牙连接未通过 136 字节写入检查，尚未擦写固件："+e.message);}
         if(!om&&!s.time_initialized&&!useCourse(s)){await sync(L.device(j.address).settings,s,true);s=await idle(await status(),190);}
-        if(!om)await committed(j,"写入非活动固件区，旧启动标记保留");
+        if(!om&&[da302,da303,da304,da305,da306,da306rc,da307].includes(s.firmware_id)){
+            try{await tvPanel.authorize(j,device,s.firmware_id,route306);}
+            catch(e){throw Object.assign(Error(e.message),{otaBeginReceipt:{result:"ota_preflight_failed",bytes_sent:0,firmware_id:s.firmware_id}});}
+        }
+        const da=om?null:daTransfer(j,s,device,wire);
+        if(da)await committed(j,"准备备用区，保留原启动标记");
         let finalized=false,omStarted=false;const receipt={firmware_id:meta.firmware_id,sha256:meta.sha256,bytes:meta.bytes,result:"ota_uploading"};
         try{
             if(om){
@@ -706,24 +853,11 @@ const ELinkBLE = (() => {
                 try{await omUpdatePacket(Uint8Array.of(0xcd,2),meta.bytes);}
                 catch(e){if(!e.connection)throw e;}
             }else{
-            await write(P.packet(0xa0,[[1,0],[2,meta.raw.length]]));
-            for(let off=0;off<wire.length;off+=256){for(const [command,offset] of [[0xa2,0],[0xa3,128]]){const packet=new Uint8Array(136);packet.fill(255);packet[0]=command;packet.set(wire.subarray(off+offset,off+offset+128),8);await write(packet,true);}await L.updateJob(j,{phase:"上传到非活动固件区",progress:5+Math.floor(55*(off+256)/wire.length)});}
-            const expected=wire.slice();expected[2]=255;
-            for(let off=0;off<wire.length;off+=128){
-                const bytes=expected.subarray(off,off+128);
-                await query(P.packet(0xa1,[[2,off]]),b=>{
-                    if(b.length!==128)throw Error("像素读回长度不一致");
-                    if(off===0){
-                        if(b[3]>127)throw Error("OTA 启动区序号不安全，未提交");
-                        bytes[3]=b[3];
-                    }
-                    if(!P.equal(b,bytes))throw Error("OTA 读回不一致，偏移 "+off);
-                    return b;
-                },8000,off===0||P.equal(expected.subarray(off-128,off),bytes));
-                await L.updateJob(j,{phase:"逐块读回全部固件",progress:60+Math.floor(30*(off+128)/wire.length)});
-            }
-            receipt.result="ota_readback_verified";await L.updateJob(j,{receipt,phase:"提交启动标记，等待设备重启核对版本",progress:92});finalized=true;
-            try{await write(Uint8Array.of(0xa4));}catch(e){if(!e.connection)throw e;}}device.gatt.disconnect();
+            await da.transfer(meta.raw.length);
+            receipt.result="ota_readback_verified";await L.updateJob(j,{receipt,phase:"提交启动标记，等待设备重启核对版本",progress:92});da.guard();finalized=true;
+            try{await write(Uint8Array.of(0xa4));}catch(e){if(!e.connection)throw e;}
+            if(meta.firmware_id===daTV)return await tvPanel.finishUpgrade(j,receipt,device);
+            }device.gatt.disconnect();
             const end=Date.now()+120000;let check,lastError;
             while(Date.now()<end){await sleep(2000);
                 if(portable.paused||portable.device!==device||portable.address!==j.address)throw Error("目标屏幕已变化，OTA 结果待核对");
@@ -761,7 +895,7 @@ const ELinkBLE = (() => {
                 if(e.otaBeginReceipt)throw e;
                 throw Error("未收到有效的 OTA 开始回执，已发送 0 字节固件："+e.message);
             }
-            if(!finalized){try{await write(om?Uint8Array.of(0xcd,3):Uint8Array.of(0xa5));}catch(_){}if(!om)throw Object.assign(Error("升级已停止，未提交启动标记，继续使用原固件。"+e.message),{otaUncommitted:{...receipt,result:"ota_not_committed"}});
+            if(!finalized){try{if(om||da.canAbort())await write(om?Uint8Array.of(0xcd,3):Uint8Array.of(0xa5));}catch(_){}if(!om)throw Object.assign(Error("升级已停止，未提交启动标记，继续使用原固件。"+e.message),{otaUncommitted:{...receipt,result:"ota_not_committed"}});
                 throw Error("OTA 未提交启动标记，新固件区保持无效："+e.message);}
             throw Error("OTA 提交后结果待核对（不重复提交）："+e.message);
         }
@@ -921,7 +1055,7 @@ const ELinkBLE = (() => {
     let liveName=null;
     const validTail=s=>typeof s==="string" && /^[A-Za-z0-9]{1,10}$/.test(s);
     const modelPrefix=s=>s.hardware_code===5?"ELINK-BWRY-":"ELINK-BWR-";
-    const canName=s=>typeof firmwareVersions!=="undefined"&&[1,3,5].includes(s.hardware_code)&&s.firmware_id!=="ad009a3f"&&["1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(firmwareVersions[s.firmware_id]);
+    const canName=s=>typeof firmwareVersions!=="undefined"&&[1,3,5].includes(s.hardware_code)&&s.firmware_id!=="ad009a3f"&&["1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(firmwareVersions[s.firmware_id]);
     function decodeTail(bytes){
         const tail=String.fromCharCode(...bytes);
         if(!validTail(tail))throw Error(ui("设备返回的名称无效"));
@@ -1034,6 +1168,7 @@ if(identify){
     }
     async function readConnection(address){
         let s=await readDevice(true);
+        if(portable.address===address&&portable.device?.gatt.connected)await tvPanel.reconcile(address,s);
         if(await oldArchiveDenied(s)){
             await L.updateState(address,{...s,offline_album:false,offline_reminders:false,archive_denied:true});
             return;
@@ -1093,7 +1228,7 @@ if(identify){
             if(j.action==="ota")return await upgrade(j,s);
             const large=Object.hasOwn(P.largeDates,j.action)?P.largeDates[j.action]:null;
             const weekly=j.action==="week_zh"||j.action==="week_en";
-            if(weekly&&(typeof firmwareVersions==="undefined"||!["1.5.57","1.5.58","1.5.59","1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(firmwareVersions[s.firmware_id])))throw Error(ui("周历需要先升级至 1.5.57 或更新版并重新读取状态"));
+            if(weekly&&(typeof firmwareVersions==="undefined"||!["1.5.57","1.5.58","1.5.59","1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(firmwareVersions[s.firmware_id])))throw Error(ui("周历需要先升级至 1.5.57 或更新版并重新读取状态"));
             const pick=weekly?P.weekView(s,j.payload.week_layout,firmwareVersions):null;
             if(pick?.desk&&!pick.supported)throw Error(ui("台历式周历需先升级至 1.5.61 并重新读取状态"));
             if(j.action==="daily"&&j.payload.lesson_theme!==undefined&&(!ELinkLessons.canChoose(s)||!ELinkLessons.valid(j.payload.lesson_theme)))throw Error("此屏幕无法设置起始类目，请先升级至 2.0.1 或更新版本");
@@ -1269,7 +1404,689 @@ if(identify){
         if(portable.address!==address)throw Error(ui("此屏幕未连接"));
         try{return P.battery(b).battery_mv;}catch(_){return null;}
     }
-    return {setSuffix,locate,lamp:(address,channel,seconds,duty)=>nameOperation(address,null,{channel,seconds,duty}),displayVoltage,execute,connect,discover,stop,releaseIdle,working:()=>working,needsRescan:address=>rescanAddresses.has(address)};
+    // All K3 commands and their replies use the console's single FF01 queue.
+    const tvPanel=(()=>{
+        const el=id=>document.getElementById(id),say=(txt,fail=false)=>{
+            lastTV=txt;el("tvmsg").textContent=ELinkI18n.diagnostic(txt);el("tvmsg").dataset.error=String(fail);
+            if(operating)noteTV(txt);el("tvmsg").style.color=fail?"#a32320":"#43352e";
+        };
+        const hex=P.hex;
+        const certRoot="7e32baffb6a0d207550d99479e69d63a105618bd8b6766a90e59ef9f164bc5170dee62156edc5927640592fef19fd3469e1639936022351f2505b847e16ce706";
+const k3Params={name:"ECDSA",namedCurve:"P-256"},k3Sign={name:"ECDSA",hash:"SHA-256"};
+const bytesText=t=>new TextEncoder().encode(t);
+const concatK3=(...arr)=>Uint8Array.from(arr.flatMap(a=>Array.from(a)));
+// No account, server, or user-supplied URLs. Validate length before parsing.
+const reqMark=bytesText("SQK3REQ1"),certMark=bytesText("SQK3CRT1");
+async function rootK3(){
+ return crypto.subtle.importKey("raw",new Uint8Array([4,...certRoot.match(/../g).map(h=>parseInt(h,16))]),k3Params,false,["verify"])
+}
+async function tagK3(pub){return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",pub)).slice(0,8)).toUpperCase()}
+function checkedEnvelope(buf,head,len){
+ if(buf.length!==len||hex(buf.slice(0,8))!==hex(head))throw Error("文件类型或长度不正确，请选择原始文件。")
+}
+async function parseRequest(buf){
+ checkedEnvelope(buf,reqMark,168);
+ const pub=buf.slice(8,72),random=buf.slice(72,88),id=buf.slice(88,104),proof=buf.slice(104);
+ if(!id.slice(6).every(v=>v===0))throw Error("屏幕标识无效。");
+ const key=await crypto.subtle.importKey("raw",concatK3([4],pub),k3Params,false,["verify"]);
+ const frame=concatK3(bytesText("ELINK-K3/SCREEN/1"),[96],pub,random,id,new Uint8Array(64));
+ if(!await crypto.subtle.verify(k3Sign,key,proof,frame))throw Error("屏幕申请签名无效。请从原屏幕重新导出。");
+ const mac=hex(id.slice(0,6).reverse()).toUpperCase().match(/../g).join("-");
+ return {pub,mac,tag:await tagK3(pub)}
+}
+async function verifyTicket(buf){
+ checkedEnvelope(buf,certMark,136);
+ const pub=buf.slice(8,72),signature=buf.slice(72);
+ if(!await crypto.subtle.verify(k3Sign,await rootK3(),signature,concatK3(bytesText("ELINK-K3/CERT/1"),pub)))throw Error("授权签名不正确，请检查原文件。");
+ return {pub,signature,tag:await tagK3(pub)}
+}
+function saveK3(name,data){
+ const link=document.createElement("a"),src=URL.createObjectURL(new Blob([data],{type:"application/octet-stream"}));
+ link.href=src;link.download=name;document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(src),15000)
+}
+
+        const expectedId="9b7d063d", delays=[1500,3000,5000,8000];
+        const errors=["","指令未被接受","正在刷新","正在处理其他指令","需要至少 2.85 V","令牌存储检查未通过，请检查存储型号与身份区","签名或随机数初始化失败","本次连接已过期","操作过快，请稍后再试","已绑定三台，请先在 TV 端解绑","证书未签发或不匹配","客户端校验失败","这台设备尚未登记","验证码不正确","绑定记录已满"];
+        const linkError=txt=>Object.assign(Error(txt),{connection:true});
+        const transientTV=e=>!e.terminal&&(e.connection||e.timeout||e.retryTV||e.name==="NetworkError"||/GATT|already in progress|connection attempt/i.test(e.message));
+        const fatal=txt=>Object.assign(Error(txt),{terminal:true});
+        function deviceError(n){
+            const e=Error((errors[n]||"令牌回执异常")+"（设备码 "+n+"）");
+            e.codeTV=n;e.retryTV=[2,3,7].includes(n);return e;
+        }
+        let active=null;
+        function context(job=null){
+            const device=portable.device,address=portable.address,id=device?.id;
+            if(!device||!address||!id||portable.paused)throw fatal("请先在“我的屏幕”连接原来的 ZKC21S。");
+            const c={job,device,id,address,cancel:false,step:"核对屏幕",attempt:0};
+            c.same=()=>{
+                if(c.cancel)throw fatal("已停止操作。");
+                if(portable.paused||device!==portable.device||id!==device.id||address!==portable.address||
+                    (job?address!==job.address:(c.manual&&targets.size!==1)||targets.size>1||(targets.size===1&&!targets.has(address))))
+                    throw fatal("屏幕选择或连接已改变，已停止。请只选中原来的 ZKC21S。");
+                L.assertOwner();
+            };
+            c.guard=()=>{
+                c.same();
+                if(!device.gatt.connected||!c.channel||control!==c.channel||portable.session!==id)
+                    throw linkError("原屏蓝牙已断开");
+            };
+            c.note=async(phase,progress=job?.progress)=>{
+                c.same();say(phase);
+                if(job)await L.updateJob(job,{phase,progress});
+            };
+            c.same();return c;
+        }
+        async function pause(c,ms){
+            for(let left=ms;left>0;left-=500){c.same();await sleep(Math.min(left,500));}
+            c.same();
+        }
+        function drop(c){
+            c.same();
+            if(c.device.gatt.connected)c.device.gatt.disconnect();
+            portable.session="";control=volts=null;c.channel=null;
+        }
+        async function link(c){
+            c.same();
+            const {device}=c;
+            if(!device.gatt.connected||portable.session!==c.id||!control){
+                try{
+                    if(!device.gatt.connected)await bounded(device.gatt.connect(),"重连原屏",25000,device,true);
+                    c.same();await channels(device);c.same();
+                    if(!device.gatt.connected)throw linkError("服务发现期间连接中断");
+                }catch(e){
+                    if(e.terminal||e.name==="SecurityError"||e.name==="NotAllowedError")throw e;
+                    throw linkError("重连原屏时 "+e.message);
+                }
+                portable.session=c.id;caps={};battery={};
+                portable.retryAfter=portable.retryCount=0;portable.reconnect=true;
+                el("portable-status").textContent=ui("已重连 {0} · 正在核对状态",device.name||ui("原屏"));
+                await pause(c,850);
+            }
+            c.channel=control;c.guard();
+        }
+        function validate(s){
+            if(s.hardware_code!==3||s.om_app_ota)throw fatal("仅支持 ZKC21S 三色屏 DA14585，未向该设备发送令牌指令。");
+            if(s.firmware_id===da302)throw fatal("当前为 3.0.2。请点“打开固件升级”，输入 UPDATE 后按原屏的六位码确认。若无法显示升级码，断开本页后使用 ZKC21S 专用线刷工具。");
+            if(s.firmware_id!==expectedId)throw fatal("尚未读到本页对应的 3.0.8 固件，请先核对原屏版本。");
+        }
+        async function snapshot(c){
+            c.guard();
+            let s;
+            try{s=await query(Uint8Array.of(0x93),P.status,18000);}
+            catch(e){c.guard();throw linkError("未取得有效屏幕状态。"+e.message);}
+            c.guard();return s;
+        }
+        async function ready(c){
+            const start=Date.now();
+            for(;;){
+                const s=await snapshot(c);validate(s);
+                if(!s.busy&&(s.display_mode&31)!==1)return s;
+                if(Date.now()-start>=180000)throw Error("屏幕持续忙碌，请等待刷新或传输完成后重试。");
+                await c.note("已确认 3.0.8 · 等待屏幕空闲 "+Math.floor((Date.now()-start)/1000)+" 秒");
+                await pause(c,1100);
+            }
+        }
+        async function recover(c,action){
+            for(c.attempt=0;;c.attempt++){
+                try{
+                    await link(c);
+                    const s=await ready(c);
+                    el("portable-status").textContent=ui("已连接 {0} · 3.0.8",c.device.name||"ZKC21S");
+                    return await action(s);
+                }catch(e){
+                    c.same();
+                    if(!transientTV(e))throw e;
+                    if(c.manual){
+                        noteTV("中断于"+c.step+" · "+e.message);
+                        if(c.apply&&!c.sent)throw fatal("激活前的连接中断，请重新导入证书。");
+                    }
+                    if(c.attempt>=delays.length)throw Object.assign(Error(c.step+"已尝试 5 次，仍未确认。"+"最近一次为 "+e.message),{retryTV:true});
+                    const reconnect=c.manual||!c.device.gatt.connected||!control||e.timeout||(e.connection&&c.attempt>=1);
+                    if(reconnect)drop(c);
+                    await c.note(c.step+"暂未确认 · "+(reconnect?"重连原屏":"等待后重试")+" "+(c.attempt+1)+"/"+delays.length);
+                    await pause(c,delays[c.attempt]);
+                }
+            }
+        }
+        // Failed ATT writes may have reached the device. First collect a matching FF01 response,
+        // never replay an uncertain commit or continue a partial K3 session on a new connection.
+        async function packet(c,data,accept){
+            return serialGatt(async()=>{
+                c.guard();
+                let last;
+                try{
+                    // Only a status probe may change write mode; always require its reply.
+                    const statusProbe=data[0]===201&&data[1]===0;
+                    const legacyPin=c.legacy302&&data[0]===201&&[67,68].includes(data[1]);
+                    if((legacyPin||statusProbe&&c.attempt>=2)&&control.properties?.writeWithoutResponse&&control.writeValueWithoutResponse)
+                        await bounded(control.writeValueWithoutResponse(data),"蓝牙写入 "+hex(data).toUpperCase(),35000);
+                    else await writeRaw(data,data.length>20,35000);
+                }catch(e){
+                    if(e.timeout||!transientTV(e))throw e;
+                    c.guard();last=e;
+                }
+                const queued=data.length===3&&data[0]===201&&data[2]===7;
+                const status=c.manual&&data[0]===201&&data[1]===0;
+                const segment=c.manual&&data[0]===201&&data[1]>=16&&data[1]<=27;
+                const waits=segment?[200,320,550]:status?[c.attempt>=2?1100:200,450,700,950,1100,1300,1500,1800,2000,2300,2600,3000,3200]:
+                    [c.from306&&data[1]===0?(c.attempt?1600:5800):c.legacy302?7400:queued?1100:last?450:160,220,480,900,1600,2300,3000,4200,5000];
+                const end=Date.now()+(c.legacy302||c.from306||queued?32000:18000);
+                for(const ms of waits){
+                    c.guard();
+                    if(Date.now()>=end)break;
+                    await pause(c,ms);c.guard();
+                    try{
+                        const b=await readRaw(c.channel,20000);c.guard();
+                        if(accept(b))return b;
+                    }catch(e){
+                        if(e.timeout||!transientTV(e))throw e;
+                        c.guard();last=e;
+                    }
+                    if(ms>=900)await c.note(c.step+" · 正在等屏幕回执，请保持连接");
+                    if(last&&ms>=3000)break;
+                }
+                throw last||linkError("未收到 "+hex(data.slice(0,2)).toUpperCase()+" 的匹配回执");
+            });
+        }
+        async function k3(c,op,body=[]){
+            const direct=c.manual&&op===0&&c.attempt%2===1;
+            const scheduled=!direct&&!c.from306&&!body.length&&[0,2,64,65,66].includes(op);
+            if(c.manual&&op===0)noteTV("第 "+(c.attempt+1)+" 次核验 · "+(direct?"直接查询":"分阶段查询"));
+            if(c.manual&&(op===1||op===2))c.until=Date.now()+60000;
+            const r=await packet(c,scheduled?Uint8Array.of(201,op,7):Uint8Array.of(201,op,...body),b=>b.length===20&&b[0]===83&&b[1]===81&&b[2]===op);
+            if(r[3])throw deviceError(r[3]);return r.slice(4);
+        }
+        async function four(c,op){
+            const data=new Uint8Array(64);
+            for(let i=0;i<4;i++){
+                c.step=(op===16?"读取屏幕公钥":op===20?"读取授权证书":"读取申请签名")+" "+(i+1)+" / 4";
+                say(c.step+"…");
+                // Only the fixed, non-mutating C9 10..1B slices can be repeated.
+                // A fresh 0x93 reply fences off stale FF01 data on this channel.
+                for(let attempt=0;;attempt++){
+                    if(attempt){
+                        say(c.step+" · 重新核对该分段 "+attempt+"/2");
+                        const check=await snapshot(c);validate(check);
+                        if(check.busy||(check.display_mode&31)===1||Date.now()>=c.until)
+                            throw linkError("原屏正在刷新或分段会话已到期。");
+                    }
+                    try{data.set(await k3(c,op+i),16*i);break;}
+                    catch(e){
+                        if(!c.manual||attempt>=2||e.timeout||e.codeTV||!transientTV(e)||Date.now()>=c.until)throw e;
+                        c.guard();
+                    }
+                }
+            }
+            return data;
+        }
+        async function readK3(c){
+            c.step="读取令牌状态";
+            await c.note(c.from306?"只读检查授权状态 · "+(c.attempt+1)+"/3，请保持连接…":"正在读取令牌状态，请保持连接…");
+            const state=await k3(c,0);
+            if(state[0]!==75||state[1]!==51||state[2]>3||state[3]>1)throw linkError("未收到完整的 K3 状态。");
+            return state;
+        }
+        function screenCode(c,expires){
+            const box=el("tvpin"),input=el("tvcode"),note=el("tvremain");
+            // The screens tab is hidden while the upgrade dialog is visible.
+            if(box.parentNode!==document.body)document.body.appendChild(box);
+            input.value="";box.returnValue="";
+            return new Promise((resolve,reject)=>{
+                const tick=()=>{
+                    if(!c.device.gatt.connected||portable.device!==c.device||portable.address!==c.address||portable.session!==c.id){
+                        box.close("lost");return;
+                    }
+                    const seconds=Math.ceil((expires-Date.now())/1000);
+                    if(seconds<=0){box.close("timeout");return;}
+                    note.textContent=ui("剩余 {0} 秒",seconds);
+                };
+                const timer=setInterval(tick,500);
+                box.onclose=()=>{
+                    clearInterval(timer);box.onclose=null;
+                    const value=input.value;input.value="";
+                    if(box.returnValue==="ok"&&/^[0-9]{6}$/.test(value))resolve(Number(value));
+                    else reject(fatal((box.returnValue==="lost"?"蓝牙连接已改变":box.returnValue==="timeout"?"升级码已超时":"已取消升级")+"，未写入固件。"));
+                };
+                try{box.showModal();input.focus();tick();}
+                catch(e){clearInterval(timer);box.onclose=null;reject(e);}
+            });
+        }
+        // 306 revalidates the identity synchronously on every extended UPDATE.
+        // Read the K3 state first. Only these reads may reconnect, and only
+        // before the voltage checks, channel capacity test and PIN request.
+        async function inspect306(j,device,sourceId){
+            const c=context(j);
+            if(c.device!==device||![da306,da306rc,da307].includes(sourceId))throw fatal("原屏已改变，检查停止。");
+            c.from306=sourceId!==da307;
+            const wait=[0,4500,8500];
+            for(let i=0;i<wait.length;i++){
+                c.attempt=i;
+                if(i){
+                    await c.note("原屏只读检查中断，正在重新连接原屏 · "+(i+1)+"/3");
+                    await pause(c,wait[i]);
+                }
+                try{
+                    await link(c);
+                    const s=await snapshot(c);
+                    if(s.hardware_code!==3||s.om_app_ota||s.firmware_id!==sourceId)
+                        throw fatal("重连后型号或固件版本发生变化，未写入固件。");
+                    if(s.busy||s.error||(s.display_mode&31)===1)throw fatal("原屏正在刷新、传图或报错，请等原屏空闲后再升级。");
+                    c.step="只读检查授权状态";
+                    await c.note(c.step+" · "+(i+1)+"/3，请保持供电");
+                    const state=await readK3(c);
+                    if(state[4]||state[5])throw fatal("原屏还在显示验证码或刷新，请等原屏恢复后再升级。");
+                    if(state[3]===1)return "pin";
+                    if(state[2]!==0)throw fatal("原屏授权记录不一致，未写入固件。");
+                    c.step="只读检查原屏记录";
+                    const r=await packet(c,Uint8Array.of(201,1),b=>b.length===20&&b[0]===83&&b[1]===81&&b[2]===1);
+                    c.guard();
+                    if(r[3]===10)return "pin";
+                    if(r[3]===7)return "blank";
+                    if(r[3])throw deviceError(r[3]);
+                    throw fatal("原屏两次授权状态不一致，未写入固件。");
+                }catch(e){
+                    c.same();
+                    if(e.terminal||e.codeTV!=null||["SecurityError","NotAllowedError","AbortError"].includes(e.name))throw e;
+                    if(!transientTV(e))throw e;
+                    if(i===wait.length-1)throw fatal("原屏只读检查已尝试 3 次，仍未收到原屏回执。尚未请求升级码或写入固件。可使用 R6 线刷工具。");
+                    drop(c);
+                }
+            }
+        }
+
+        async function authorize(j,device,sourceId,route306){
+            if(![da302,da303,da304,da305,da306,da306rc,da307].includes(sourceId))throw fatal("原屏的升级授权方式未知。");
+            const c=context(j);
+            if(c.device!==device||!device.gatt.connected)throw fatal("设备已改变，未升级。");
+            c.channel=control;c.legacy302=sourceId===da302;c.from306=[da306,da306rc].includes(sourceId);c.checkedSource=c.from306||sourceId===da307;c.guard();
+            const verify=async()=>{
+                const s=await snapshot(c);
+                if(s.hardware_code!==3||s.om_app_ota||s.firmware_id!==sourceId)throw fatal("原屏版本已改变，未升级。");
+                return s;
+            };
+            const idleSource=async ms=>{
+                const until=Date.now()+ms;
+                do{
+                    const s=await verify();
+                    if(!s.busy&&(s.display_mode&31)!==1&&!s.error)return;
+                    await pause(c,900);
+                }while(Date.now()<until);
+                throw fatal("原屏仍在刷新或报错，未写入固件。");
+            };
+            if(c.checkedSource&&!["pin","blank"].includes(route306))throw fatal("原屏授权状态未确认，未写入固件。");
+            const extended=[da304,da305].includes(sourceId)||(c.checkedSource&&route306==="blank");
+            await idleSource(12000);
+            c.step="请查看原屏的六位升级码";
+            await c.note(extended?"正在由原屏核对激活状态…":"正在请求原屏升级码，请留意屏幕…");
+            const expires=Date.now()+90000;
+            try{
+                // Only an explicit device grant on the extended path can complete without a display PIN.
+                const grant=await k3(c,67,extended?new TextEncoder().encode("UPDATE"):[]);
+                if(extended&&grant[0]===1){
+                    await c.note("原屏确认尚未激活，UPDATE 已通过。");
+                    await idleSource(12000);c.guard();return;
+                }
+                if(grant[0]!==0)throw fatal("原屏升级授权回执无效，未写入固件。");
+            }catch(e){
+                if(c.checkedSource&&e.codeTV===8)throw fatal("屏幕正在刷新或处于验证码冷却期。请等刷新完成并等待 60 秒后重试，未写入固件。");
+                if(c.checkedSource&&transientTV(e)&&!e.codeTV)throw fatal("请求升级码时连接中断，未发送固件。请等待旧码失效后重试，或用 R6 线刷。");
+                if(e.codeTV===5&&sourceId===da302)throw fatal("3.0.2 未能生成升级码（设备码 5）。未写入固件。若蓝牙修复无法完成，请断开本页，用 ZKC21S 专用 3.0.8 线刷工具恢复。");
+                if(e.codeTV===5)throw fatal("原屏激活状态或存储无法验证，已停止升级，未写入固件。");
+                if(transientTV(e))throw fatal("升级码回执未确认，请等待原屏空闲后重连。未写入固件。"+e.message);
+                throw e;
+            }
+            await c.note(c.step);
+            const code=await screenCode(c,expires);
+            c.guard();
+            c.step="正在核对原屏升级码";
+            await c.note(c.step);
+            if(Date.now()>=expires)throw fatal("升级码已超时，未写入固件。");
+            const buf=new Uint8Array(4);new DataView(buf.buffer).setUint32(0,code,true);
+            try{await k3(c,68,buf);}
+            catch(e){
+                if(c.checkedSource&&transientTV(e)&&!e.codeTV)throw fatal("升级码确认中断，未发送固件。请重连后重新申请，或用 R6 线刷。");
+                throw e;
+            }finally{buf.fill(0);}
+            await c.note("升级码已确认，等待原屏完成刷新…");
+            await idleSource(26000);
+            c.guard();
+        }
+        const verifiedText="固件 3.0.8 已升级";
+        const tvPending="请在“TV 激活”点击“读取状态”核对 TV 令牌，无需再次升级。";
+        // A confirmed boot is independent of module setup, data checks and clock sync.
+        async function waitBoot(c){
+            const start=Date.now(),until=start+300000;
+            const elapsed=()=>Math.floor((Date.now()-start)/1000);
+            let last="",attempt=0;
+            drop(c);
+            for(let left=12;left>0;left-=3){
+                await c.note("固件已提交，等待原屏重启 · "+left+" 秒后开始重连",92);
+                await pause(c,3000);
+            }
+            while(Date.now()<until){
+                c.same();attempt++;
+                await c.note("正在重连原屏并核对 3.0.8 · 第 "+attempt+" 次 · 已等 "+elapsed()+" 秒",92);
+                try{
+                    await link(c);
+                    for(let i=0;i<2;i++){
+                        if(i)await pause(c,1500);
+                        const s=await snapshot(c);
+                        if(s.hardware_code!==3||s.om_app_ota)throw fatal("重连时屏幕型号不一致，已停止核对。");
+                        if([da201,da302,da303,da304,da305,da306,da306rc,da307].includes(s.firmware_id))throw linkError("仍读到旧版本，等待原屏切换版本");
+                        if(s.firmware_id!==expectedId)throw linkError("尚未读到目标版本");
+                        if(i)return s;
+                    }
+                }catch(e){
+                    if(!transientTV(e))throw e;
+                    last=e.message;drop(c);
+                    await c.note(last+" · 继续等待重启 "+elapsed()+" / 300 秒",92);
+                    await pause(c,Math.min(Math.max(0,until-Date.now()),3000+Math.min(7000,attempt*1000)));
+                }
+            }
+            throw Error("已读回全部固件，5 分钟内未确认 3.0.8 启动。请重连原屏读取状态，不要重复刷写。"+last);
+        }
+        async function finishUpgrade(j,receipt,device){
+            const c=context(j);
+            if(device!==c.device)throw fatal("目标已改变，停止重连。");
+            const boot=await waitBoot(c);
+            const result={...receipt,result:"ota_boot_verified",boot_verified:true,tv_verified:false,
+                user_data_reset:false,physical_display_confirmed:false,setup_note:tvPending};
+            let pending=tvPending;
+            try{
+                await L.updateJob(j,{receipt:{...result},phase:verifiedText+" · 正在读取内置令牌状态",progress:93});
+                await L.updateState(j.address,{...boot,capabilities_stale:true});
+                await recover(c,()=>readK3(c));
+                result.tv_verified=true;
+                pending="TV 令牌已验证。资源或校时待核对，请重新连接原屏。";
+                await L.updateJob(j,{phase:verifiedText+" · 正在检查资源和校时",progress:98,
+                    receipt:{...result,setup_note:pending}});
+                // Never retry a potentially mutating resource cleanup as a BLE probe.
+                const fresh=await recover(c,async s=>{
+                    caps=await query(Uint8Array.of(0x9d),P.capabilities,18000);
+                    c.guard();return {...s,...caps};
+                });
+                const check=await installResources(fresh,j);
+                await L.updateJob(j,{phase:verifiedText+" · TV 令牌已验证，正在同步时间",progress:99});
+                c.guard();await sync(L.device(j.address).settings||P.settings(),check,true);
+                const after=await recover(c,s=>s);
+                if(after.error||!after.time_initialized)throw Error("暂未确认校时结果");
+                await L.updateState(j.address,{...check,...after});
+                delete result.setup_note;
+                result.storage=check.storage_message;
+                say(verifiedText+" · TV 令牌已就绪，可读取状态或导出授权申请。");
+            }catch(e){
+                result.setup_note=pending+" "+e.message;
+                say(verifiedText+" · "+result.setup_note,true);
+            }
+            return result;
+        }
+        // Reconcile only the latest exact, committed, byte-verified package for this screen.
+        async function reconcile(address,s,tvOK=false){
+            if(s.hardware_code!==3||s.om_app_ota||s.firmware_id!==expectedId)return;
+            const job=L.summary().jobs.filter(j=>j.address===address&&j.action==="ota")
+                .sort((a,b)=>b.created-a.created)[0];
+            const r=job?.receipt;
+            if(!job?.committed||r?.firmware_id!==expectedId||r.sha256!==upgradeTargets[expectedId].sha256||
+               !["ota_readback_verified","ota_boot_verified"].includes(r.result))return;
+            if(job.status!=="delivery_unknown"&&!(tvOK&&job.status==="succeeded"&&r.boot_verified&&!r.tv_verified))return;
+            const info={...r,result:"ota_boot_verified",boot_verified:true,tv_verified:!!(tvOK||r.tv_verified),confirmed_later:true};
+            if(info.tv_verified)info.setup_note="TV 令牌已确认。若之前的校时中断，请重新校时。";
+            else info.setup_note=tvPending;
+            await L.updateJob(L.job(job.id),{status:"succeeded",progress:100,receipt:info,error:null,phase:verifiedText+" · "+info.setup_note});
+            say(verifiedText+" · "+info.setup_note);
+        }
+        // Customer activation. No certificate persists across selections or links.
+        let reviewed=null,selection=null,observed=null,operating=false,picker=null;
+        const prompt="核对通过后，点击下方按钮将证书写入当前屏幕。";
+        const noScreen="请搜索并连接一块 ZKC21S，或在“我的屏幕”中选择已登记的屏幕。";
+        // Keep the original system messages to re-render an open session in either language.
+        const historyTV=[];
+        let lastTV=noScreen,logLocale=null;
+        function renderTVLog(){
+            logLocale=ELinkI18n.language;
+            const log=el("tvlog");
+            log.textContent=historyTV.map(([time,txt])=>time+"  "+ELinkI18n.diagnostic(txt)).join("\n");
+            log.scrollTop=log.scrollHeight;
+        }
+        function noteTV(txt){
+            el("tvhistory").hidden=false;
+            if(historyTV.length>=100)historyTV.shift();
+            historyTV.push([new Date().toTimeString().slice(0,8),txt]);
+            renderTVLog();
+        }
+        function connected(){
+            const device=portable.device,address=portable.address;
+            return !portable.paused&&device?.gatt.connected&&control&&portable.session===device.id&&
+                targets.size===1&&targets.has(address)?{device,address,channel:control}:null;
+        }
+        function matches(a,b){
+            return !!a&&!!b&&a.device===b.device&&a.address===b.address&&a.channel===b.channel;
+        }
+        function clearReview(){
+            reviewed=null;el("tvapply").disabled=true;el("tvreview").textContent=ui(prompt);
+        }
+        function clearDownload(){
+            el("tvdownload").hidden=true;el("tvdownload").onclick=null;
+        }
+        function syncManualPanel(){
+            const now=connected();
+            if((!!now||!!selection)&&!matches(now,selection)){
+                const discarded=!!reviewed;
+                selection=now;observed=null;clearReview();clearDownload();
+                el("tvretry").hidden=true;el("tvretry").onclick=null;
+                if(!operating&&!working){
+                    const tip=discarded?"连接或选屏已变化，待确认的证书已清除。请连接原屏重新导入。":
+                        now?"请读取激活状态。已有管理员提供的证书可直接导入。":noScreen;
+                    say(tip);
+                }
+            }
+            const done=observed?.authorized===true;
+            const stage=reviewed?"ready":done?"done":observed?"open":"idle";
+            el("tvbox").dataset.stage=stage;
+            if(logLocale!==ELinkI18n.language){
+                renderTVLog();el("tvmsg").textContent=ELinkI18n.diagnostic(lastTV);
+            }
+            el("tvbadge").textContent=ui(reviewed?"待确认":done?"已激活":observed?"未激活":now?"待读取":targets.size>1?"请选择单屏":"未连接");
+            el("tvreview").textContent=reviewed?ui("已匹配当前屏幕\n申请编号 {0}",reviewed.cert.tag):ui(prompt);
+            el("tvscan").hidden=!!now;
+            const meta=now&&L.device(now.address)?.state,fw=meta?.firmware_id===expectedId?"TV 3.0.8":"";
+            el("tvdevice").textContent=now?[now.device.name||ui("当前屏幕"),fw,observed?.mv?observed.mv+" mV":"",done?ui("已绑定 {0} / 3",observed.count):""].filter(Boolean).join(" · "):"ZKC21S · DA14585 · TV 3.0.8";
+            el("tvsteps").hidden=done;
+            el("tvapply").disabled=operating||working||!matches(reviewed,now);
+            if(!operating){
+                el("tvload").disabled=!now||done;
+                el("tvreq").disabled=done;
+            }
+        }
+        function reportState(c,state){
+            c.guard();
+            if(!matches(c,connected()))throw fatal("请只选中原来的 ZKC21S。");
+            syncManualPanel();
+            observed={authorized:!!state[3],count:state[2],mv:c.mv};
+            if(state[3]){clearDownload();clearReview();}
+            syncManualPanel();
+        }
+        async function checkPower(c){
+            c.guard();
+            if(!volts)throw fatal("未找到 FF02 电压通道，请重连原屏后重试。");
+            c.mv=P.battery(await read(volts)).battery_mv;c.guard();
+            if(!Number.isFinite(c.mv)||c.mv<2850)throw fatal("激活需要至少 2.85 V，请检查原屏电池。");
+        }
+        async function pendingKey(c){
+            // C9 01 never creates an identity. Only 10 is an existing, unsigned screen.
+            c.step="核对原屏身份";
+            try{await k3(c,1);}
+            catch(e){
+                if(e.codeTV===10)return;
+                if(e.codeTV===7)throw fatal("这块屏还没有申请记录。请连接导出申请的原屏，或先为当前屏导出申请。");
+                throw e;
+            }
+            throw fatal("原屏授权状态已变，请重新读取状态。");
+        }
+        async function confirmReadback(c,cert){
+            c.step="回读原屏证书";say("正在回读原屏证书，请保持连接…");
+            await k3(c,1);
+            const key=await four(c,16),signature=await four(c,20);
+            const saved=await verifyTicket(concatK3(certMark,key,signature));
+            if(hex(saved.pub)!==hex(cert.pub)||hex(saved.signature)!==hex(cert.signature))
+                throw fatal("回读与导入的证书不一致，请保留操作记录并联系管理员。");
+            const after=await readK3(c);
+            if(!after[3])throw fatal("尚未确认激活，请重连原屏读取状态。");
+            reportState(c,after);
+            say("已激活，证书回读一致 · "+saved.tag+"。请断开网页蓝牙，再到 TV 的“令牌管理”中绑定。");
+        }
+        async function exportRequest(c){
+            c.step="准备原屏授权申请";say("正在准备申请，请保持连接…");
+            let random=await k3(c,2);
+            const started=Date.now(),pub=await four(c,16);
+            if(Date.now()-started>=20000){
+                c.step="重新取得本次申请的随机数";say("正在准备新的申请会话…");
+                random=await k3(c,2);
+            }
+            c.step="生成申请签名";say("正在由屏幕生成申请签名…");
+            const id=await k3(c,66),proof=await four(c,24);
+            c.step="验证申请文件";say("正在验证申请文件…");
+            const bytes=concatK3(reqMark,pub,random,id,proof),meta=await parseRequest(bytes);c.guard();
+            const name="ZKC21S-"+meta.tag+".k3req",again=el("tvdownload");
+            again.onclick=()=>{
+                if(!matches(c,connected()))return say("请在原屏连接下重新导出。",true);
+                saveK3(name,bytes);
+            };
+            again.hidden=false;saveK3(name,bytes);
+            say("申请已导出 · "+meta.tag+"。请将 .k3req 发给管理员，收到 .k3cert 后连接同一块屏幕并导入。");
+        }
+        async function tokenAction(c,s,action,cert,target){
+            // Never restart a certificate transfer. After any uncertain write,
+            // recovery may only inspect the original device and verify its ticket.
+            if(!c.sent&&target&&!matches(target,connected()))throw fatal("连接已变化，请在原屏重新导入证书。");
+            const state=await readK3(c);
+            c.guard();
+            const prev=L.device(c.address).state||{};
+            if(prev.firmware_id!==expectedId)await L.updateState(c.address,{...s,capabilities_stale:true});
+            await reconcile(c.address,s,true);c.guard();
+            if(c.sent){
+                if(state[3])return confirmReadback(c,cert);
+                reportState(c,state);
+                throw fatal(c.commitSent?"提交回执未确认，当前未激活。请稍后读取状态，不会自动重复提交。":"证书传输中断，尚未提交。请重新导入原证书并手动确认。");
+            }
+            reportState(c,state);
+            const info=(c.device.name||"ZKC21S")+" · TV 令牌已就绪 · "+(state[3]?"已激活，已绑定 "+state[2]+" / 3":"未授权，请导出申请或导入管理员提供的证书。");
+            if(action==="show"){
+                c.step="显示令牌页";
+                if(!c.showSent||(s.display_mode&31)!==29){c.showSent=true;await k3(c,69);}
+                return say(info+" · 正在刷新令牌页。");
+            }
+            if(action==="check")return say(info);
+            if(state[3])return say(info+" · 已有有效证书，无需重复激活。");
+            await checkPower(c);reportState(c,state);
+            if(action==="req")return exportRequest(c);
+            if(!cert||!matches(target,connected()))throw fatal("请连接原屏重新导入证书。");
+            await pendingKey(c);
+            c.step="核对证书";say("正在核对证书与原屏身份…");
+            await k3(c,2);
+            const pub=await four(c,16);
+            if(hex(cert.pub)!==hex(pub))throw fatal("证书属于另一块屏。请连接生成申请的原屏。");
+            c.guard();
+            if(action==="load"){
+                reviewed={...target,cert};
+                syncManualPanel();return say("证书签名和屏幕身份已核对，尚未写入。请确认屏幕名称后点击“确认激活”。");
+            }
+            if(action!=="apply"||!matches(target,connected()))throw fatal("请重新核对原屏和证书。");
+            await checkPower(c);
+            c.guard();c.sent=true;
+            for(let i=0;i<4;i++){
+                c.step="传输证书 "+(i+1)+" / 4";say(c.step);
+                await k3(c,32+i,cert.signature.slice(16*i,16*i+16));
+            }
+            c.guard();c.step="提交证书";say("正在提交证书，请保持连接…");
+            c.commitSent=true;await k3(c,64);
+            await ready(c);return confirmReadback(c,cert);
+        }
+        async function run(action,file,target=null){
+            if(operating||active||working||operationBusy()||batching)return say("请等待当前操作完成。",true);
+            const buttons=el("tvbox").querySelectorAll("button"),retry=el("tvretry"),cancel=el("tvcancel");
+            const device=portable.device,address=portable.address,time=el("tvtime"),started=Date.now();
+            const elapsed=()=>time.textContent=ui("已用 {0} 秒",Math.floor((Date.now()-started)/1000));
+            const timer=setInterval(elapsed,1000);elapsed();time.hidden=false;
+            operating=true;
+            retry.hidden=true;retry.onclick=null;
+            clearReview();clearDownload();
+            buttons.forEach(b=>b.disabled=true);
+            let session;
+            try{
+                say("正在核对屏幕…");
+                if(portable.connecting){
+                    say("正在等待原屏重连…");
+                    try{await portable.connecting;}catch(e){if(!device)throw e;}
+                }
+                await L.withOwner(async()=>{
+                    if(working||portable.connecting||operationBusy()||batching)throw fatal("请等待当前操作完成。");
+                    if(device&&(device!==portable.device||address!==portable.address))throw fatal("屏幕选择已改变，请核对原屏。");
+                    if(targets.size!==1||!targets.has(portable.address))throw fatal("请在“我的屏幕”单独选中并连接一块 ZKC21S。");
+                    if((action==="load"||action==="apply")&&!matches(target,connected()))throw fatal("连接已变化，请在原屏重新导入证书。");
+                    const c=session=context();
+                    c.manual=true;c.apply=action==="apply";
+                    active=c;working=true;
+                    try{
+                        connectionLocks();cancel.hidden=false;cancel.disabled=false;
+                        const cert=action==="load"?await verifyTicket(new Uint8Array(await file.arrayBuffer())):target?.cert;
+                        c.same();
+                        if(c.apply&&!cert)throw fatal("请先导入管理员提供的证书。");
+                        await recover(c,s=>tokenAction(c,s,action,cert,target));
+                    }finally{active=null;working=false;lastActivity=Date.now();}
+                });
+            }catch(e){
+                syncManualPanel();
+                const advice=session?.commitSent?" 请先读取原屏状态，勿重复提交。":session?.sent?" 未提交证书，请重新核对原屏。":"";
+                say(e.message+advice,true);
+                if(transientTV(e)&&!target){
+                    retry.hidden=false;
+                    retry.onclick=()=>{
+                        if(device!==portable.device||address!==portable.address)return say("请选择原屏后重新操作。",true);
+                        run(action);
+                    };
+                }
+            }finally{
+                clearInterval(timer);time.hidden=true;cancel.hidden=true;
+                buttons.forEach(b=>b.disabled=false);syncManualPanel();operating=false;connectionLocks();
+                const box=el("tvbox").getBoundingClientRect(),msg=el("tvmsg");
+                if(!el("tv").hidden&&matchMedia("(max-width:700px)").matches&&box.top<innerHeight&&box.bottom>0&&
+                   msg.getBoundingClientRect().bottom>el("elink-sidebar").getBoundingClientRect().top)
+                    msg.scrollIntoView({block:"end"});
+            }
+        }
+        for(const k of ["check","req","show"])el("tv"+k).onclick=()=>run(k);
+        el("tvcancel").onclick=()=>{if(active){active.cancel=true;el("tvcancel").disabled=true;say("正在等待当前蓝牙操作结束…");}};
+        el("tvload").onclick=()=>{
+            picker=connected();clearReview();syncManualPanel();
+            if(!picker)return say("请先连接申请证书的原屏。",true);
+            el("tvcert").click();
+        };
+        el("tvcert").oncancel=()=>{picker=null;say("已取消导入。");};
+        el("tvcert").onchange=()=>{
+            const f=el("tvcert").files[0],target=picker||connected();
+            el("tvcert").value="";picker=null;clearReview();syncManualPanel();
+            if(f&&f.size===136&&/\.k3cert$/i.test(f.name))return run("load",f,target);
+            say("请选择 136 字节的 .k3cert 原文件。",true);
+        };
+        el("tvapply").onclick=()=>{
+            if(!reviewed||!matches(reviewed,connected())){clearReview();syncManualPanel();return say("请在原屏重新导入证书。",true);}
+            return run("apply",null,reviewed);
+        };
+        el("tvpick").onclick=()=>openTab("screens");
+        el("tvscan").onclick=()=>el("scan").click();
+        el("tvupgrade").onclick=()=>openTab("firmware");
+        el("tvleave").onclick=async()=>{
+            if(working||operating||operationBusy()||portable.connecting)return say("操作尚未完成。",true);
+            await stop(true);syncManualPanel();say("网页蓝牙已断开，可以在 TV 应用的令牌管理中连接。");
+        };
+        return {finishUpgrade,reconcile,authorize,inspect306,syncManualPanel};
+
+    })();
+
+    return {syncActivation:tvPanel.syncManualPanel,setSuffix,locate,lamp:(address,channel,seconds,duty)=>nameOperation(address,null,{channel,seconds,duty}),displayVoltage,execute,connect,discover,stop,releaseIdle,working:()=>working,needsRescan:address=>rescanAddresses.has(address)};
 })();
 async function ensurePortable(address,{allowChooser=false,restore=false,initialRead=false}={}){
     if(!restore){portable.paused=false;sessionStorage.removeItem("elink-paused");}

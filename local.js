@@ -13,7 +13,7 @@ const ELinkLocal = (() => {
         if(!window.isSecureContext)throw Error("请使用 HTTPS 地址或本机 localhost");
         [db,configuration]=await Promise.all([
             new Promise((resolve,reject)=>{const r=indexedDB.open("elink-web",1);r.onupgradeneeded=()=>r.result.createObjectStore("workspace");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("数据库正在升级，请关闭其他旧页面后重试"));}),
-            fetch("config.json?v=1.4.12").then(response=>response.json())
+            fetch("config.json?v=1.4.13").then(response=>response.json())
         ]);
         if(!navigator.locks)throw Error("此浏览器缺少多标签页锁，请使用新版 Chrome");
         if(!await acquire({ifAvailable:true}))data=await read()||empty();
@@ -389,7 +389,7 @@ const ELinkLocal = (() => {
             if(!j){for(const pending of data.jobs.filter(j=>j.status==="queued")){await updateJob(pending,{status:"waiting",phase:"等待此浏览器连接屏幕"});}return;}
             await updateJob(j,{status:"running",progress:2,error:null,phase:"读取设备状态与电压",attempts:j.attempts+1});
             try{const receipt=await ELinkBLE.execute(j);if(j.action==="reminder"){const r=data.reminders.find(r=>r.id===j.payload.reminder_id);if(r){if(j.payload.operation==="cancel"){if(r.delete_after)data.reminders=data.reminders.filter(x=>x.id!==r.id);else r.status="completed";}else{r.status=receipt.slot_state===252?"displayed":"armed";r.previous_token=0;r.next_due=receipt.next_due||0;r.last_due=receipt.last_due||0;}}}
-                await updateJob(j,{status:"succeeded",progress:100,receipt,error:null,phase:"设备回执已核对"});
+                await updateJob(j,{status:"succeeded",progress:100,receipt,error:null,phase:receipt?.boot_verified?"固件 3.0.8 已升级 · "+(receipt.setup_note||"TV 令牌已验证，校时完成"):"设备回执已核对"});
             }catch(e){
                 if(e.otaUncommitted){
                     await updateJob(j,{status:"failed",error:e.message,phase:"未提交启动标记，继续使用原固件",receipt:e.otaUncommitted});
