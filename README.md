@@ -1,4 +1,4 @@
-# ELINK Web 1.4.12
+# ELINK Web 1.4.13
 
 [Open the ELINK 2.13-inch console](https://jasonydg.github.io/elink-web/)
 
@@ -8,9 +8,11 @@ Bluetooth disconnects after three minutes of inactivity. Interacting with the pa
 | --- | --- | --- |
 | ZKC21V | 2.0.2 | Green, red, blue |
 | ZKC21B | 2.0.2 | Green, red, blue |
-| ZKC21S | 2.0.1 | Red, green, blue |
+| ZKC21S | TV 3.0.8 | Red, green, blue |
 
-Displays already running these builds need no update for the idle timeout. To install an offered upgrade, type `UPDATE` in uppercase. Upgrading clears the display's photos, reminders, name and settings. Opening the website leaves them intact.
+Open **TV activation** on a supported display to export a `.k3req` request. Send it to the administrator, import the returned `.k3cert` file on the same screen and confirm activation. The public console verifies the certificate and cannot issue one.
+
+To install an offered upgrade, type `UPDATE` in uppercase. Upgrading clears the display's photos, reminders, name and settings. Opening the website leaves them intact.
 
 For earlier builds that need the previous upgrade path, the [1.5.63 console](https://jasonydg.github.io/elink-web/legacy-1.5.63.html) retains its original firmware checks and the same three-minute timeout.
 

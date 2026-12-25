@@ -30,8 +30,9 @@ const ELinkI18n = (() => {
         if (value.length > 768) return value;
         for (const {key, pattern} of patterns) {
             const match = pattern.exec(value);
-            if (match) return format(key, match.slice(1).map(part => depth < 2 ? diagnostic(part, depth + 1) : part));
+            if (match) return format(key, match.slice(1).map(part => depth < 4 ? diagnostic(part, depth + 1) : part));
         }
+        if(depth<4&&value.includes(" · "))return value.split(" · ").map(part=>diagnostic(part,depth+1)).join(" · ");
         return value;
     }
 

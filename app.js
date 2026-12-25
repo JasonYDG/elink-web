@@ -202,7 +202,7 @@ let editingName=false;
 function showNameEditor(locked){
     const panel=$("name-editor"), input=$("name-tail");
     const d=targets.size===1?selected():null;
-    const supported=d&&otaLinkReady(d)&&[1,3,5].includes(d.state?.hardware_code)&&d.state.firmware_id!=="ad009a3f"&&["1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(firmwareVersions[d.state.firmware_id]);
+    const supported=d&&otaLinkReady(d)&&[1,3,5].includes(d.state?.hardware_code)&&d.state.firmware_id!=="ad009a3f"&&["1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(firmwareVersions[d.state.firmware_id]);
     const prefix=supported&&d.state.hardware_code===5?"ELINK-BWRY-":"ELINK-BWR-";
     const full=d?.state?.ble_name||"";
     panel.hidden=!supported||!full.startsWith(prefix);
@@ -399,10 +399,10 @@ $("name-save").onclick=()=>applyName(false);
 $("name-reset").onclick=()=>applyName(true);
 $("name-tail").onkeydown=e=>{if(e.key==="Enter"&&!$("name-save").disabled){e.preventDefault();applyName(false);}};
 
-function connectionLocks(){const busy=operationBusy()||batching,link=typeof portable==="undefined"?null:portable,transport=typeof ELinkBLE==="undefined"?null:ELinkBLE,linking=!link||!transport||deviceRequests>0||!!link.connecting||transport.working()||state.jobs.some(j=>["running","awaiting_display"].includes(j.status));showNameEditor(busy||linking||lampBusy);lampRefresh(busy||linking);$("scan").disabled=busy||linking;for(const id of ["register","manual-address","portable-address"])$(id).disabled=busy||linking;for(const card of $("fleet").querySelectorAll("[data-address]")){const v=card.view,address=card.dataset.address,connected=link?.address===address&&!!link.device?.gatt.connected,waiting=state.jobs.some(j=>j.address===address&&["queued","waiting"].includes(j.status));v.rename.disabled=v.locate.disabled=busy||linking||lampBusy||editingName;v.connect.hidden=!!connected;v.disconnect.hidden=!connected;v.connect.disabled=linking||(busy&&!waiting);v.disconnect.disabled=busy||linking;v.check.disabled=v.inspect.disabled=v.remove.disabled=v.firmwareNotice.disabled=busy||linking;}}
+function connectionLocks(){const busy=operationBusy()||batching,link=typeof portable==="undefined"?null:portable,transport=typeof ELinkBLE==="undefined"?null:ELinkBLE,linking=!link||!transport||deviceRequests>0||!!link.connecting||transport.working()||state.jobs.some(j=>["running","awaiting_display"].includes(j.status));transport?.syncActivation();showNameEditor(busy||linking||lampBusy);lampRefresh(busy||linking);$("tvscan").disabled=$("scan").disabled=busy||linking;for(const id of ["register","manual-address","portable-address"])$(id).disabled=busy||linking;for(const card of $("fleet").querySelectorAll("[data-address]")){const v=card.view,address=card.dataset.address,connected=link?.address===address&&!!link.device?.gatt.connected,waiting=state.jobs.some(j=>j.address===address&&["queued","waiting"].includes(j.status));v.rename.disabled=v.locate.disabled=busy||linking||lampBusy||editingName;v.connect.hidden=!!connected;v.disconnect.hidden=!connected;v.connect.disabled=linking||(busy&&!waiting);v.disconnect.disabled=busy||linking;v.check.disabled=v.inspect.disabled=v.remove.disabled=v.firmwareNotice.disabled=busy||linking;}}
 function operationLocks(){renderUpgrade();const busy=operationBusy();$("restore-file").disabled=busy;connectionLocks();for(const id of ["display-controls","reminders","content"]){const panel=$(id);panel.inert=busy;panel.classList.toggle("operation-locked",busy);}$("operation-note").textContent=busy?ui("正在处理，请稍候。排队任务可取消。"):ui("设备控制已就绪。完成结果会保留在这里。");$("live-tasks").setAttribute("data-busy",String(busy));if(typeof updateOperationDialog==="function")updateOperationDialog(busy);}
 function pending(address){return state.jobs.some(j=>j.address===address&&unfinished.includes(j.status));}
-function pageIssue(d,action){if(action==="daily"&&d.state?.storage_mode===2)return "本次只加载了基础字库，无法显示每日英语。";if(action==="daily"&&!ELinkLessons.match(d.state))return ui("请先升级至 1.5.65 并重新读取状态");if(["week_zh","week_en"].includes(action)&&$("week-layout").value==="desk"&&!["1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(firmwareVersions[d.state?.firmware_id]))return ui("台历式周历需先升级至 1.5.61 并重新读取状态");if(["week_zh","week_en"].includes(action)&&!["1.5.57","1.5.58","1.5.59","1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(firmwareVersions[d.state?.firmware_id]))return ui("周历需要先升级至 1.5.57 或更新版并重新读取状态");if(pending(d.address))return ui("已有未完成任务");const s=d.state||{};if(action==="reminder"||action==="overview"){const reason=ELinkProtocol.reminderPageError(s);if(reason)return ui(reason);}if(s.capabilities_stale)return ui("网页已更新，请重新读取状态以确认设备能力");if(s.protocol!==1)return ui("请先读取状态或升级固件");if(action==="resume"&&ELinkProtocol.englishClock($("clock-timezone").value,ELinkI18n.language)&&!s.english_clock)return ui("英文节日时钟需要固件 1.5.38，请升级并读取状态");if(ELinkI18n.language==="en"&&(action==="calendar"||action==="photo_calendar"||action==="album"&&pageAction()==="photo_calendar")&&!s.calendar_en)return ui("英文月历和图片日历需要固件 1.5.36，请升级并读取状态");if(action==="api"&&!s.api_page)return ui("API 显示需要 1.5.32 或更新固件，请先升级并读取状态");if(ELinkProtocol.largeDates[action]?.compactEnglish&&!s.compact_english_calendar)return ui("此固件不支持新版英文大字日历");if(ELinkProtocol.largeDates[action]?.red&&!s.large_date_red)return ui("红色日期数字需要 1.5.31 或更新固件，请升级并读取状态");if(ELinkProtocol.largeDates[action]?.theme==="large_en"&&!s.large_date_en)return ui("英文大字日历需要 1.5.29 或更新固件，请升级并读取状态");if(action.startsWith("large_")&&!s.large_date)return ui("大字日历需要 1.5.28 或更新固件，请升级并读取状态");if((action==="album"||action==="album_stop")&&!s.offline_album)return ui("离线图库需要1.5.8，请先升级并读取状态");if(action==="album"&&(s.album?.protocol_version||0)<2)return s.album?ui("保存图库需1.5.8分步写入固件，请升级并读取状态"):ui("请读取状态，确认图库设置");if(action==="album"&&!s.album_minute_tick)return ui("离线轮播需升级1.5.9，修复换图计时");if(action==="photo_calendar"&&!s.photo_calendar_wide)return ui("新版宽图日历需要1.5.9固件");if(action==="album"&&albumSelection.length>(s.album_capacity||4))return ui("此固件最多 {0} 张，请减少选图", s.album_capacity||4);const cap={default:"default_page",resume:"bold_clock",calendar:"embedded_calendar",photo_calendar:"photo_calendar",reminder:"reminder_summary",overview:"reminder_summary"}[action];if(cap&&!s[cap])return action==="photo_calendar"&&["d78aa415","6c3279f4","14271ec2"].includes(s.firmware_id)?ui("请先读取状态以识别图片日历能力"):ui("所选页面需要升级固件");if(action==="photo_calendar"&&!s.photo_calendar_native_digits)return s.firmware_id==="14271ec2"?ui("请先读取状态以识别新版日历"):ui("新图片日历需要1.5.6，请先升级固件");return action==="resume"&&$("clock-timezone").value==="Europe/Amsterdam"&&!s.timezone_clock?ui("欧洲时钟需要 1.3.0 或更新固件，请先升级或读取状态"):"";}
+function pageIssue(d,action){if(action==="daily"&&d.state?.storage_mode===2)return ui("本次只加载了基础字库，无法显示每日英语。");if(action==="daily"&&!ELinkLessons.match(d.state))return ui("请先升级至 1.5.65 并重新读取状态");if(["week_zh","week_en"].includes(action)&&$("week-layout").value==="desk"&&!["1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(firmwareVersions[d.state?.firmware_id]))return ui("台历式周历需先升级至 1.5.61 并重新读取状态");if(["week_zh","week_en"].includes(action)&&!["1.5.57","1.5.58","1.5.59","1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(firmwareVersions[d.state?.firmware_id]))return ui("周历需要先升级至 1.5.57 或更新版并重新读取状态");if(pending(d.address))return ui("已有未完成任务");const s=d.state||{};if(action==="reminder"||action==="overview"){const reason=ELinkProtocol.reminderPageError(s);if(reason)return ui(reason);}if(s.capabilities_stale)return ui("网页已更新，请重新读取状态以确认设备能力");if(s.protocol!==1)return ui("请先读取状态或升级固件");if(action==="resume"&&ELinkProtocol.englishClock($("clock-timezone").value,ELinkI18n.language)&&!s.english_clock)return ui("英文节日时钟需要固件 1.5.38，请升级并读取状态");if(ELinkI18n.language==="en"&&(action==="calendar"||action==="photo_calendar"||action==="album"&&pageAction()==="photo_calendar")&&!s.calendar_en)return ui("英文月历和图片日历需要固件 1.5.36，请升级并读取状态");if(action==="api"&&!s.api_page)return ui("API 显示需要 1.5.32 或更新固件，请先升级并读取状态");if(ELinkProtocol.largeDates[action]?.compactEnglish&&!s.compact_english_calendar)return ui("此固件不支持新版英文大字日历");if(ELinkProtocol.largeDates[action]?.red&&!s.large_date_red)return ui("红色日期数字需要 1.5.31 或更新固件，请升级并读取状态");if(ELinkProtocol.largeDates[action]?.theme==="large_en"&&!s.large_date_en)return ui("英文大字日历需要 1.5.29 或更新固件，请升级并读取状态");if(action.startsWith("large_")&&!s.large_date)return ui("大字日历需要 1.5.28 或更新固件，请升级并读取状态");if((action==="album"||action==="album_stop")&&!s.offline_album)return ui("离线图库需要1.5.8，请先升级并读取状态");if(action==="album"&&(s.album?.protocol_version||0)<2)return s.album?ui("保存图库需1.5.8分步写入固件，请升级并读取状态"):ui("请读取状态，确认图库设置");if(action==="album"&&!s.album_minute_tick)return ui("离线轮播需升级1.5.9，修复换图计时");if(action==="photo_calendar"&&!s.photo_calendar_wide)return ui("新版宽图日历需要1.5.9固件");if(action==="album"&&albumSelection.length>(s.album_capacity||4))return ui("此固件最多 {0} 张，请减少选图", s.album_capacity||4);const cap={default:"default_page",resume:"bold_clock",calendar:"embedded_calendar",photo_calendar:"photo_calendar",reminder:"reminder_summary",overview:"reminder_summary"}[action];if(cap&&!s[cap])return action==="photo_calendar"&&["d78aa415","6c3279f4","14271ec2"].includes(s.firmware_id)?ui("请先读取状态以识别图片日历能力"):ui("所选页面需要升级固件");if(action==="photo_calendar"&&!s.photo_calendar_native_digits)return s.firmware_id==="14271ec2"?ui("请先读取状态以识别新版日历"):ui("新图片日历需要1.5.6，请先升级固件");return action==="resume"&&$("clock-timezone").value==="Europe/Amsterdam"&&!s.timezone_clock?ui("欧洲时钟需要 1.3.0 或更新固件，请先升级或读取状态"):"";}
 function transferTiming(r){
     if(!Number.isFinite(r?.transfer_seconds))return "";
     const send=r.transfer_seconds.toFixed(1),refresh=(r.refresh_seconds??0).toFixed(1);
@@ -424,7 +424,7 @@ function screenContent(d){
     }
     return modeLabel(s);
 }
-function modeLabel(s){const layout=ELinkProtocol.largeDateMode(s.display_mode);return s.busy?ui("正在刷新"):s.display_mode===0?(!s.time_initialized?ui("画面待确认"):s.bold_clock?ui("新版时钟"):ui("旧版时钟")):layout?ui("大字日历 · {0}", ELinkI18n.diagnostic(layout.title)):({1:ui("正在接收图片"),2:ui("图片 / 任务提醒"),26:ui("周历 · 经典式"),27:ui("周历 · 台历式"),28:ui("每日英语"),3:ui("整月月历"),17:ui("英文月历"),18:ui("英文图片日历"),19:ui("英文离线图片日历"),4:ui("默认界面"),5:ui("今日任务汇总"),6:ui("图片日历"),7:ui("离线图片图库"),8:ui("离线图片日历"),33:ui("正在接收 API 推送"),34:ui("API 推送")}[s.display_mode]||ui("待读取"));}
+function modeLabel(s){const layout=ELinkProtocol.largeDateMode(s.display_mode);return s.busy?ui("正在刷新"):s.display_mode===0?(!s.time_initialized?ui("画面待确认"):s.bold_clock?ui("新版时钟"):ui("旧版时钟")):layout?ui("大字日历 · {0}", ELinkI18n.diagnostic(layout.title)):({1:ui("正在接收图片"),2:ui("图片 / 任务提醒"),26:ui("周历 · 经典式"),27:ui("周历 · 台历式"),28:ui("每日英语"),29:ui("TV 令牌"),3:ui("整月月历"),17:ui("英文月历"),18:ui("英文图片日历"),19:ui("英文离线图片日历"),4:ui("默认界面"),5:ui("今日任务汇总"),6:ui("图片日历"),7:ui("离线图片图库"),8:ui("离线图片日历"),33:ui("正在接收 API 推送"),34:ui("API 推送")}[s.display_mode]||ui("待读取"));}
 function pageAction(){const page=document.querySelector('[name="page"]:checked').value;if(page!=="calendar")return page;const theme=$("calendar-theme").value;if(theme==="weekly")return ELinkI18n.language==="en"?"week_en":"week_zh";return Object.hasOwn(ELinkProtocol.largeDates,theme)&&$("date-color").value==="red"?theme+"_red":theme;}
 function usesClassicCalendar(s){return !!s?.calendar_en&&!s.compact_english_calendar;}
 function usesYellowPaper(s){const v=firmwareVersions[s?.firmware_id];return !!(s?.four_color&&v&&v.localeCompare("1.5.54","en",{numeric:true})>=0);}
@@ -445,7 +445,8 @@ function largeDatePreview(){
     image.hidden=!choice&&!month&&!photo;
     const s=selected()?.state;
     const reminderPreview=$("reminder-page-preview");
-    const reminderImage=s?.firmware_id&&["1.5.58","1.5.59","1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(firmwareVersions[s.firmware_id])&&[1,3,5].includes(s.hardware_code)?"assets/"+({1:"ZKC21V",3:"ZKC21S",5:"ZKC21B"})[s.hardware_code]+"-reminders-"+firmwareVersions[s.firmware_id]+".png":usesYellowPaper(s)?"assets/ZKC21B-reminders-1.5.54.png":usesInsetStatus(s)?"page-reminders-1.5.48.png":usesLargePanelText(s)?"page-reminders-1.5.46.png":usesNewPanelFonts(s)?"page-reminders-1.5.45.png":firmwareVersions[s?.firmware_id]==="1.5.44"?"page-reminders-1.5.44.png":"page-reminders.png";
+    const exampleVersion=v=>v?.startsWith("3.")?(s.hardware_code===3?"2.0.1":"2.0.2"):v;
+    const reminderImage=s?.firmware_id&&["1.5.58","1.5.59","1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(firmwareVersions[s.firmware_id])&&[1,3,5].includes(s.hardware_code)?"assets/"+({1:"ZKC21V",3:"ZKC21S",5:"ZKC21B"})[s.hardware_code]+"-reminders-"+exampleVersion(firmwareVersions[s.firmware_id])+".png":usesYellowPaper(s)?"assets/ZKC21B-reminders-1.5.54.png":usesInsetStatus(s)?"page-reminders-1.5.48.png":usesLargePanelText(s)?"page-reminders-1.5.46.png":usesNewPanelFonts(s)?"page-reminders-1.5.45.png":firmwareVersions[s?.firmware_id]==="1.5.44"?"page-reminders-1.5.44.png":"page-reminders.png";
     if(visiblePagePreviews.has(reminderPreview)&&reminderPreview.getAttribute("src")!==reminderImage)reminderPreview.src=reminderImage;
     const thumb=document.querySelector('.page-choices input[value="calendar"] ~ img');
     let zone;
@@ -457,7 +458,7 @@ function largeDatePreview(){
     if(visiblePagePreviews.has(boot)){
         const version=firmwareVersions[s?.firmware_id], paired=ELinkProtocol.hardwareBranch(s,firmwareVersions);
         const bootImage=!s?.firmware_id?"assets/ZKC21V-OM6626-2.0.2.png":version&&version.localeCompare("1.5.49","en",{numeric:true})>=0&&paired&&(s.hardware_code===1||s.hardware_code===3||s.hardware_code===5)
-            ? "assets/"+paired.label.replace(" / ","-")+"-"+version+".png" : usesInsetStatus(s)?"page-default-1.5.48.png":s?.firmware_id==="4e0b27e3"?"page-default-1.5.47.png":usesLargePanelText(s)?"page-default-1.5.46.png":"page-default.png";
+            ? "assets/"+paired.label.replace(" / ","-")+"-"+exampleVersion(version)+".png" : usesInsetStatus(s)?"page-default-1.5.48.png":s?.firmware_id==="4e0b27e3"?"page-default-1.5.47.png":usesLargePanelText(s)?"page-default-1.5.46.png":"page-default.png";
         if(boot.getAttribute("src")!==bootImage)boot.src=bootImage;
     }
     if(theme==="week_en"||theme==="week_zh"){
@@ -574,7 +575,7 @@ function liveJobs(){
     $("live-count").textContent=active.length?ui("{0} 项任务未完成", active.length):operationBusy()?ui("正在准备操作"):ui("暂无执行中的任务");
     if(!jobs.length){host.replaceChildren();const p=document.createElement("p");p.className="hint";p.textContent=state.operation?.scanning?ui("正在查找屏幕…"):operationBusy()?ui("正在准备…"):ui("当前没有待执行任务。");host.append(p);return;}
     for(const p of host.querySelectorAll(':scope>p'))p.remove();for(const [id,row] of rows)if(!jobs.some(j=>j.id===id))row.remove();
-    for(const j of jobs){let row=rows.get(j.id);if(!row){row=document.createElement("div");row.className="live-job";row.dataset.jobId=j.id;const title=document.createElement("strong"),detail=document.createElement("span"),time=document.createElement("small"),progress=document.createElement("progress"),cancel=document.createElement("button");progress.max=100;cancel.textContent=ui("取消");cancel.onclick=()=>perform(cancel,async()=>{await api(j.pending_reminder?"/api/reminders/cancel-pending":"/api/cancel",{id:j.pending_reminder||j.id});await refresh();});row.append(title,detail,time,progress,cancel);row.view={title,detail,time,progress,cancel};host.append(row);}const v=row.view,percent=j.status==="succeeded"?100:Math.min(99,Math.max(0,Number(j.progress)||0));v.title.textContent=active.length===1&&unfinished.includes(j.status)?screenName(j.address):screenName(j.address)+" · "+(actions[j.action]||j.action)+" · "+labels[j.status];v.detail.textContent=j.phase===ui("查找标签广播")&&!j.error?ui("正在查找屏幕…"):j.error||(j.status==="succeeded"?(transferTiming(j.receipt)||ui("管理端已取得完成回执")):j.phase)||(j.status==="queued"?ui("等待前一台任务完成"):ui("等待设备回执"));if(unfinished.includes(j.status)&&!j.error)v.detail.textContent=ui("步骤：{0}", v.detail.textContent);v.title.hidden=false;v.time.hidden=["failed","delivery_unknown"].includes(j.status)||j.receipt?.result==="ota_begin_rejected";v.progress.hidden=v.time.hidden||percent===0;v.time.textContent=" "+percent+"%";v.progress.value=percent;v.progress.setAttribute("aria-label",ui("{0} 进度 {1}%", screenName(j.address), percent));v.cancel.hidden=!["queued","waiting"].includes(j.status);row.dataset.status=j.status;}
+    for(const j of jobs){let row=rows.get(j.id);if(!row){row=document.createElement("div");row.className="live-job";row.dataset.jobId=j.id;const title=document.createElement("strong"),detail=document.createElement("span"),time=document.createElement("small"),progress=document.createElement("progress"),cancel=document.createElement("button");progress.max=100;cancel.textContent=ui("取消");cancel.onclick=()=>perform(cancel,async()=>{await api(j.pending_reminder?"/api/reminders/cancel-pending":"/api/cancel",{id:j.pending_reminder||j.id});await refresh();});row.append(title,detail,time,progress,cancel);row.view={title,detail,time,progress,cancel};host.append(row);}const v=row.view,percent=j.status==="succeeded"?100:Math.min(99,Math.max(0,Number(j.progress)||0));v.title.textContent=active.length===1&&unfinished.includes(j.status)?screenName(j.address):screenName(j.address)+" · "+(actions[j.action]||j.action)+" · "+labels[j.status];v.detail.textContent=j.phase===ui("查找标签广播")&&!j.error?ui("正在查找屏幕…"):j.error||(j.status==="succeeded"?(j.receipt?.boot_verified?j.phase:transferTiming(j.receipt)||ui("管理端已取得完成回执")):j.phase)||(j.status==="queued"?ui("等待前一台任务完成"):ui("等待设备回执"));if(unfinished.includes(j.status)&&!j.error)v.detail.textContent=ui("步骤：{0}", v.detail.textContent);v.title.hidden=false;v.time.hidden=["failed","delivery_unknown"].includes(j.status)||j.receipt?.result==="ota_begin_rejected";v.progress.hidden=v.time.hidden||percent===0;v.time.textContent=" "+percent+"%";v.progress.value=percent;v.progress.setAttribute("aria-label",ui("{0} 进度 {1}%", screenName(j.address), percent));v.cancel.hidden=!["queued","waiting"].includes(j.status);row.dataset.status=j.status;}
 }
 async function batch(action,payload={}){
     const devices=state.devices.filter(d=>targets.has(d.address));if(!devices.length)throw Error(ui("请先选择屏幕"));
@@ -650,7 +651,7 @@ function jobsTable(force=false){
         if(v.status.textContent!==status)v.status.textContent=status;
         v.status.className=job.status==="succeeded"?"job-success":["failed","delivery_unknown"].includes(job.status)?"job-error":"";
         v.progress.value=job.progress;v.progress.setAttribute("aria-label",ui("任务进度 {0}%", job.progress));
-        const text=job.error||(job.receipt?.result==="busy_completed"?(transferTiming(job.receipt)||ui("设备 BUSY 已结束，实际画面需查看屏幕")):job.status==="succeeded"?ui("操作已确认"):"");
+        const text=job.error||(job.receipt?.result==="busy_completed"?(transferTiming(job.receipt)||ui("设备 BUSY 已结束，实际画面需查看屏幕")):job.status==="succeeded"?(job.receipt?.boot_verified?job.phase:ui("操作已确认")):"");
         if(v.text.textContent!==(text||job.phase||""))v.text.textContent=text||job.phase||"";
         const receipt=job.receipt&&Object.keys(job.receipt).length?JSON.stringify(job.receipt,null,2):"";
         v.details.hidden=!receipt;if(v.pre.textContent!==receipt)v.pre.textContent=receipt;
@@ -809,6 +810,7 @@ function openTab(id){
     if(id==="help")filterGuide();else cancelNfcCheck();
     window.scrollTo(0,0);
     if(id==="screens")pageControls();
+    if(id==="tv")ELinkBLE.syncActivation();
     if(id==="firmware"){
         if(!targets.size&&state.devices.length===1)selectDevice(state.devices[0].address);
         renderUpgrade();
@@ -920,9 +922,11 @@ function upgradeChoice(d){
     const info={image,board,current,version};
     function show(action,label,detail,tone=""){return {...info,action,label,detail,tone};}
     if(!d)return state.devices.length?show("","请选择屏幕","每次只升级一台屏幕。"):show("scan","搜索并连接屏幕","连接后将自动匹配固件。");
+    const tvJob=state.jobs.find(j=>j.address===d.address&&j.action==="ota"&&unfinished.includes(j.status)&&j.receipt?.firmware_id===daTV);
+    if(tvJob)return show("","正在升级",tvJob.phase||"等待原屏重启");
     if(!otaLinkReady(d))return show("connect","连接并检查版本","连接后将自动匹配固件。");
     if(s.protocol!==1||!board)return show("","暂不支持升级","此硬件分支尚无可用 OTA","error");
-    if(!Object.hasOwn(upgradeTargets,s.firmware_id)&&!Object.values(upgradeTargets).some(o=>o.source.includes(s.firmware_id)&&o.hardware===s.hardware_code))return show("","不适用","未匹配此型号或固件标识。ZKC21S 支持 1.5.63 至 1.5.66，ZKC21V 和 ZKC21B 支持 1.5.63 至 1.5.67、2.0.0 和 2.0.1。","error");
+    if(!Object.hasOwn(upgradeTargets,s.firmware_id)&&!Object.values(upgradeTargets).some(o=>o.source.includes(s.firmware_id)&&o.hardware===s.hardware_code))return show("","不适用","未匹配此型号或固件标识。本页 ZKC21S 支持 2.0.1、3.0.2、3.0.3 或能启动的 3.0.4、3.0.5、3.0.6、3.0.7，ZKC21V 和 ZKC21B 支持 1.5.63 至 1.5.67、2.0.0 和 2.0.1。","error");
     const job=state.jobs.find(j=>j.address===d.address&&j.action==="ota"&&unfinished.includes(j.status));
     if(job)return show("","正在升级",job.phase||"正在升级");
     if(upgradeLoading)return show("","正在校验","正在加载并验证升级包…");
@@ -935,10 +939,10 @@ function upgradeChoice(d){
        (s.hardware_code===3?!!s.om_app_ota:!s.om_app_ota))return show("","型号不匹配","此型号、原版本或文件校验值与内置升级包不匹配。","error");
     if(s.firmware_id===image.firmware_id)return show("","已是当前版本","屏幕固件与升级包一致，无需重复升级。","ok");
     if(current&&version&&current.localeCompare(version,"en",{numeric:true})>0)return show("","设备版本较新","已阻止安装较低版本的固件。","error");
-    if(board===ELinkOTA.da&&(!upgradeTargets[image.firmware_id]?.source.includes(s.firmware_id)||image.firmware_id!==da201||s.hardware_code!==3||s.om_app_ota||image.sha256!==upgradeTargets[da201].sha256))return show("","型号不匹配","未匹配 ZKC21S 专用固件。","error");
+    if(board===ELinkOTA.da&&(!upgradeTargets[image.firmware_id]?.source.includes(s.firmware_id)||image.firmware_id!==daTV||s.hardware_code!==3||s.om_app_ota||image.sha256!==upgradeTargets[daTV].sha256))return show("","型号不匹配","未匹配 ZKC21S 专用固件。","error");
     if(s.archive_denied)return show("install",ui("升级至 V{0}",version),"旧资源区不可用，可直接升级到 2.0.2。升级将清空屏上旧数据。");
     if(s.busy||(s.display_mode&31)===1)return show("probe","重新检查","屏幕正在刷新或接收画面，请待完成后重新检查。");
-    if(board===ELinkOTA.da)return show("install",ui("升级至 V{0}",version),"已匹配 ZKC21S / DA14585 三色屏。将写入备用固件区并逐块读回校验，升级后清空屏上旧数据。","ok");
+    if(board===ELinkOTA.da)return show("install",ui("升级至 V{0}",version),"已匹配 ZKC21S 三色屏。升级将写入备用固件区，逐块读回校验。TV 令牌已集成在同一固件内。","ok");
     return show("install",ui("升级至 V{0}",version),s.error===1&&s.om_app_ota?
         "检测到上次指令的错误码 1。开始前会重新检查存储和设备状态。":"型号与固件校验通过，确认后开始升级。","ok");
 }
@@ -963,8 +967,8 @@ function renderUpgrade(){
     if(live&&!manual&&!otaPackage&&!upgradeLoading&&!upgradeError&&ELinkProtocol.otaBoard(s,firmwareVersions))void loadOTAPackage();
     const plan=upgradeChoice(d),link=$("ota-link");
     const info=$("space-info");
-    info.hidden=!live||(!Object.hasOwn(omStorageVersions,s.firmware_id)&&s.firmware_id!==da201)||!s.storage_message;
-    info.textContent=info.hidden?"":s.storage_message;
+    info.hidden=!live||(!Object.hasOwn(omStorageVersions,s.firmware_id)&&![da201,da302,da303,da304,da305,da306,da306rc,da307,daTV].includes(s.firmware_id))||!s.storage_message;
+    info.textContent=info.hidden?"":ELinkI18n.diagnostic(s.storage_message);
     link.textContent=ui(live?"已连接":"未连接");link.dataset.live=String(live);
     const parts=[ELinkProtocol.branches[s.hardware_code]?.label];
     if(parts[0])parts.push(ui(s.hardware_code===5?"四色屏":"三色屏"));
@@ -976,7 +980,7 @@ function renderUpgrade(){
     $("ota-changes").hidden=manual;$("ota-custom-note").hidden=!manual;
     const releaseLabel=document.querySelector(".upgrade-release");
     releaseLabel.hidden=manual;
-    releaseLabel.textContent=({1:"ZKC21V · V2.0.2",5:"ZKC21B · V2.0.2",3:"ZKC21S · V2.0.1"})[s.hardware_code]||"ZKC21V / B · 2.0.2　ZKC21S · 2.0.1";
+    releaseLabel.textContent=({1:"ZKC21V · V2.0.2",5:"ZKC21B · V2.0.2",3:"ZKC21S · TV 3.0.8"})[s.hardware_code]||"ZKC21V / B · 2.0.2　ZKC21S · TV 3.0.8";
     $("om-specific").hidden=s.hardware_code===3;
     $("classic-specific").hidden=[1,5].includes(s.hardware_code);
     document.querySelector(".upgrade-guide h2").textContent=ui(manual?"手动升级":"本次更新");
@@ -984,7 +988,7 @@ function renderUpgrade(){
     $("ota-diagnostics").hidden=!live||(!s.om_app_ota&&s.hardware_code!==3);
     $("ota-online").hidden=!upgradeError||manual;$("ota-online").disabled=busy||upgradeLoading;
     $("ota-rescan").hidden=!state.devices.length||live;$("ota-rescan").disabled=busy;
-    $("ota-package").textContent=ui(plan.detail);$("ota-package").dataset.tone=plan.tone;
+    $("ota-package").textContent=ELinkI18n.diagnostic(plan.detail);$("ota-package").dataset.tone=plan.tone;
     $("ota-install").textContent=ui(plan.label);$("ota-install").disabled=busy||!plan.action;
 }
 async function loadOTAPackage(file){
@@ -1029,7 +1033,7 @@ $("ota-install").onclick=()=>perform($("ota-install"),async()=>{
     if(plan.action!=="install"||operationBusy())return;
     const candidate=otaPackage,session=portable.session,source=d.state.firmware_id;
     const model=ELinkProtocol.branches[d.state.hardware_code]?.label||plan.board;
-    if(!await confirmAction(ui("将为 {0}（{1}）安装兼容测试版 {2}。预计数分钟，提交后重启一次。会写入固件并更新启动记录。升级将永久清空本屏的图库、提醒、名称和设置，停用这台屏的旧计划。不会删除浏览器原图。请保持供电并关闭其他蓝牙控制台。重启后继续等待资源安装完成。",screenName(d.address),model,plan.version),"UPDATE"))return;
+    if(!await confirmAction(ui(d.state.hardware_code===3?"为 {0}（{1}）安装 TV 令牌 {2}。升级前请备份重要内容。名称和设置可能重置，资源不完整时会清理旧数据。请保持供电和连接，直到确认新固件已启动。3.0.6 或 3.0.7 屏若已有身份，请在输入 UPDATE 后等待屏幕显示六位升级码，再在本页确认。":"将为 {0}（{1}）安装兼容测试版 {2}。预计数分钟，提交后重启一次。会写入固件并更新启动记录。升级将永久清空本屏的图库、提醒、名称和设置，停用这台屏的旧计划。不会删除浏览器原图。请保持供电并关闭其他蓝牙控制台。重启后继续等待资源安装完成。",screenName(d.address),model,plan.version),"UPDATE"))return;
     const target=singleDevice();
     if(target.address!==d.address||candidate!==otaPackage||session!==portable.session||source!==target.state?.firmware_id||
        !otaLinkReady(target)||operationBusy()||upgradeChoice(target).action!=="install")throw Error(ui("升级对象或升级包已变化，请重新确认"));
@@ -1147,6 +1151,8 @@ $("console-language").onchange=async event=>{
     const art=galleryByPath.get(originalPath);
     const theme=$("calendar-theme").value;
     ELinkI18n.select(event.target.value);
+    delete $("ota-device").dataset.list;
+    ELinkBLE.syncActivation();
     renderStaticLanguage();
     setMenuLayout();syncMenuState();
     if(!$("help").hidden){$("page-caption").textContent=ui("设备连接、使用和故障排查");filterGuide();}
@@ -1220,7 +1226,7 @@ $("go-ota").onclick=()=>{openTab("firmware");
 
 function otaPowerInfo(result,sourceId){
     const en=ELinkI18n.language==="en", current=firmwareVersions[sourceId];
-    const known=["1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(current),limit=known?2800:2900;
+    const known=["1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(current),limit=[da201,da302,da303,da304,da305,da306,da306rc,da307,daTV].includes(sourceId)?2850:known?2800:2900;
     const sampled=result.guard_mv,latest=result.battery_mv_after_rejection;
     const why=known?(sampled? (en?"Measured "+sampled+" mV at the OTA check.":"升级检查读到 "+sampled+" mV。"):(en?"No valid ADC sample at the OTA check.":"升级检查没有有效的 ADC 读数。")):
         (en?"The receiver reported a low or unavailable reading. It does not return the exact OTA sample.":"设备报告电压偏低或采样无效。旧固件未返回检查瞬间的读数。");
@@ -1235,7 +1241,7 @@ $("check-volts").onclick=async()=>{
         const d=singleDevice(),s=d.state;
         if(!otaLinkReady(d))throw Error(en?"Connect one display and read its status first.":"请先连接一台屏幕并读取状态。");
         if(!ELinkProtocol.otaBoard(s,firmwareVersions))throw Error(en?"Unsupported display.":"未识别屏幕型号。");
-        const version=firmwareVersions[s.firmware_id],limit=["1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2"].includes(version)?2800:2900,readings=[];
+        const version=firmwareVersions[s.firmware_id],limit=["1.5.60","1.5.61","1.5.62","1.5.63","1.5.64","1.5.65","1.5.66","1.5.67","2.0.0","2.0.1","2.0.2","3.0.2","3.0.3","3.0.4","3.0.5","3.0.6","3.0.7","3.0.8"].includes(version)?(s.hardware_code===3?2850:2800):2900,readings=[];
         const who=(screenName(d.address))+" · "+(version||"—")+" · "+(s.hardware_code===3?(en?"Console minimum ":"网页升级门槛 "):(en?"Receiver limit ":"当前固件门槛 "))+limit+" mV";
         for(let i=0;i<10;i++){
             if(i)await new Promise(r=>setTimeout(r,1050));

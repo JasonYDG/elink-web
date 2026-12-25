@@ -1,21 +1,21 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ELINK 2.13 · 2.0.2 · 屏幕管理 · Web 1.4.12</title>
-<link rel="stylesheet" href="assets/tokens.css?v=1.4.12">
-<link rel="stylesheet" href="style.css?v=1.4.12">
-<link rel="preload" as="fetch" href="config.json?v=1.4.12" crossorigin>
-<script defer src="messages-en.js?v=1.4.12"></script>
-<script defer src="i18n.js?v=1.4.12"></script>
-<script defer src="protocol.js?v=1.4.12"></script>
-<script defer src="ota.js?v=1.4.12"></script>
-<script defer src="render.js?v=1.4.12"></script>
-<script defer src="render-1.5.45.js?v=1.4.12"></script>
-<script defer src="local.js?v=1.4.12"></script>
-<script defer src="gallery.js?v=1.4.12"></script>
-<script defer src="operation.js?v=1.4.12"></script>
-<script defer src="panel-preview.js?v=1.4.12"></script>
-<script defer src="app.js?v=1.4.12"></script>
-<script defer src="browser-ble.js?v=1.4.12"></script>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ELINK · ZKC21S TV 令牌 3.0.8 · 网页控制台 · 手动激活版</title>
+<link rel="stylesheet" href="assets/tokens.css?v=1.4.13">
+<link rel="stylesheet" href="style.css?v=1.4.13">
+<link rel="preload" as="fetch" href="config.json?v=1.4.13" crossorigin>
+<script defer src="messages-en.js?v=1.4.13"></script>
+<script defer src="i18n.js?v=1.4.13"></script>
+<script defer src="protocol.js?v=1.4.13"></script>
+<script defer src="ota.js?v=1.4.13"></script>
+<script defer src="render.js?v=1.4.13"></script>
+<script defer src="render-1.5.45.js?v=1.4.13"></script>
+<script defer src="local.js?v=1.4.13"></script>
+<script defer src="gallery.js?v=1.4.13"></script>
+<script defer src="operation.js?v=1.4.13"></script>
+<script defer src="panel-preview.js?v=1.4.13"></script>
+<script defer src="app.js?v=1.4.13"></script>
+<script defer src="browser-ble.js?v=1.4.13"></script>
 </head><body>
 <aside id="elink-sidebar">
  <div class="brand">
@@ -30,18 +30,18 @@
   </button>
  </div>
  <nav id="elink-menu" aria-label="主菜单">
- <div class="menu-label">常用功能</div><button type="button" data-tab="screens" class="active" aria-current="page"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span class="menu-text">我的屏幕</span></button><button type="button" data-tab="reminders"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 7h16c0-1-2-2-2-7M10 20a2 2 0 0 0 4 0"/></svg><span class="menu-text">离线提醒</span></button><button type="button" data-tab="api-push"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M8 11H5a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2h-3"/></svg><span class="menu-text">API 推送</span></button><button type="button" data-tab="content"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg><span class="menu-text">图片管理</span></button><div class="menu-label">维护与支持</div><button type="button" data-tab="firmware"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m14 0h3M2 15h3m14 0h3M12 15V9m-3 3 3-3 3 3"/></svg><span class="menu-text">固件升级</span></button><button type="button" data-tab="history"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6M12 7v5l3 2"/></svg><span class="menu-text">任务记录</span></button><button type="button" data-tab="backup"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3.25"/><path d="M4 5.5v13c0 4.2 16 4.2 16 0v-13M4 12c0 4.2 16 4.2 16 0"/></svg><span class="menu-text">备份恢复</span></button><button type="button" data-tab="help"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.25 9a2.85 2.85 0 1 1 4.25 2.6c-1 .6-1.5 1-1.5 2M12 17h.01"/></svg><span class="menu-text">使用帮助</span></button></nav>
+ <div class="menu-label">常用功能</div><button type="button" data-tab="screens" class="active" aria-current="page"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span class="menu-text">我的屏幕</span></button><button type="button" id="go-tv" data-tab="tv" aria-controls="tv"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="15" rx="2.5"/><path d="m8 2 4 4 4-4M8 13l3 3 5-5"/></svg><span class="menu-text">TV 激活</span></button><button type="button" data-tab="reminders"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 7h16c0-1-2-2-2-7M10 20a2 2 0 0 0 4 0"/></svg><span class="menu-text">离线提醒</span></button><button type="button" data-tab="api-push"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M8 11H5a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2h-3"/></svg><span class="menu-text">API 推送</span></button><button type="button" data-tab="content"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg><span class="menu-text">图片管理</span></button><div class="menu-label">维护与支持</div><button type="button" data-tab="firmware"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m14 0h3M2 15h3m14 0h3M12 15V9m-3 3 3-3 3 3"/></svg><span class="menu-text">固件升级</span></button><button type="button" data-tab="history"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6M12 7v5l3 2"/></svg><span class="menu-text">任务记录</span></button><button type="button" data-tab="backup"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3.25"/><path d="M4 5.5v13c0 4.2 16 4.2 16 0v-13M4 12c0 4.2 16 4.2 16 0"/></svg><span class="menu-text">备份恢复</span></button><button type="button" data-tab="help"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.25 9a2.85 2.85 0 1 1 4.25 2.6c-1 .6-1.5 1-1.5 2M12 17h.01"/></svg><span class="menu-text">使用帮助</span></button></nav>
  <div class="side-note">
    <div class="menu-status"><i id="menu-dot" aria-hidden="true"></i><span id="menu-status">未连接屏幕</span></div>
-   <div class="menu-edition">网页控制台 · 1.4.12</div>
+   <div class="menu-edition">TV 网页控制台 · 3.0.8</div>
    <span id="version" hidden></span>
  </div>
 </aside>
 <main>
-<header><div><h1 id="page-title">我的屏幕</h1><p><span id="page-caption">选择 ELINK 开头的设备</span></p></div><div class="header-actions"><span id="health">正在连接</span><select id="console-language" aria-label="Language / 语言"><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select></div></header>
+<header><div><h1 id="page-title">我的屏幕</h1><p><span id="page-caption">选择 ELINK 开头的设备</span></p></div><div class="header-actions"><span id="health">正在连接</span><select id="console-language" aria-label="语言"><option value="en">英语</option><option value="zh-CN">简体中文</option></select></div></header>
 <div id="message" role="status" aria-live="polite" hidden></div>
 <section id="screens" class="tab">
-<div id="release-note" hidden><div><strong>ZKC21V / B · 2.0.2　ZKC21S · 2.0.1</strong><p>按型号匹配升级包。升级会清空图片、提醒和个人设置，请勿断电。</p></div><div class="actions"><button type="button" data-guide="changes">更新内容</button><button type="button" id="go-ota">前往固件升级</button></div></div>
+<div id="release-note" hidden><div><strong>ZKC21V / B · 2.0.2　ZKC21S · TV 3.0.8</strong><p>新版 TV 令牌页突出授权状态和绑定台数。支持从 3.0.7 直接升级，保留原证书。</p></div><div class="actions"><button type="button" data-guide="changes">更新内容</button><button type="button" id="go-ota">前往固件升级</button></div></div>
 <article class="fleet-panel"><div class="section-title"><h2>我的屏幕 <span id="fleet-count">0 台</span></h2><div class="actions"><button id="scan" class="primary" disabled>搜索并连接屏幕</button><button id="rename" type="button" aria-expanded="false" aria-controls="rename-panel"><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" fill="none" aria-hidden="true"><path d="m4 16-1 5 5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16Zm11-11 5 5M13 21h8"/></svg>重命名</button><button id="select-all">全选</button><button id="select-none">取消选择</button></div></div><div id="rename-panel" hidden><div class="rename-head"><strong>重命名<span id="rename-target"></span></strong><button type="button" class="rename-help" data-guide="name">改名帮助</button><button type="button" class="rename-close" id="rename-close">收起</button></div><div id="name-prompt"><p id="name-reason"></p><button type="button" id="name-next"></button></div><div id="name-editor" hidden>
 <div class="alias-line">
 <label class="alias-box" for="name-tail"><span id="name-prefix"></span><input id="name-tail" aria-label="名称后缀" type="text" inputmode="text" required maxlength="10" pattern="[A-Za-z0-9]{1,10}" autocomplete="off" autocapitalize="off" spellcheck="false"><small id="name-length"></small></label>
@@ -50,6 +50,7 @@
 <p class="hint">后缀为 1～10 位英文字母或数字，区分大小写。设备重启或重新装电池后恢复为 MAC 后六位。</p>
 <p id="name-feedback" role="status" aria-live="polite"></p>
 </div></div><p class="hint">选择屏幕后自动连接。网页 3 分钟无操作会断开蓝牙，固件升级期间暂停计时。</p><p id="portable-status" class="hint" role="status" aria-live="polite"></p><div id="fleet" class="fleet" aria-label="选择要管理的屏幕"><p>扫描或登记标签后，可选择多块屏幕。</p></div><select id="device" hidden aria-label="当前单台设置对象"><option value="">请选择设备</option></select></article>
+
 <div id="display-controls"><div class="display-layout">
   <article class="page-panel">
     <div class="section-title"><h2>选择显示页面</h2><span id="selection-count">已选择 0 台</span></div>
@@ -139,6 +140,63 @@
 <article id="clock-settings" hidden><div class="section-title"><h2>时钟设置</h2><span id="settings-note">设置待读取</span></div><div class="actions"><button id="sync">同步时间</button><button id="probe">读取状态</button></div><details class="advanced" id="clock-advanced"><summary>高级：刷新与省电</summary><label>设备时间（时钟与日历共用）<select id="clock-timezone"><option value="local">当前手机 / 电脑本地时间</option><option value="Europe/Amsterdam">欧洲时间（荷兰 / 德国）· 自动夏令时</option></select></label><p class="hint" id="clock-zone-hint" hidden></p><label>时钟画面更新频率<select id="refresh-minutes"><option value="5" selected>每 5 分钟 · 对齐 05 / 10 / 15…（默认）</option><option value="15">每 15 分钟 · 对齐 00 / 15 / 30 / 45</option><option value="60">每 1 小时 · 整点更新</option><option value="1">每分钟 · 高耗电</option></select></label><p id="minute-warning" class="minute-warning" role="alert" hidden>每分钟刷新会增加屏幕驱动次数，影响屏幕寿命和待机时间。长期电池使用建议每 5 分钟或更长。</p><label>时钟刷新方式<select id="refresh-mode"><option value="0" hidden disabled>全屏刷新</option><option value="2" selected>加深笔画局刷（默认）</option><option value="1">平衡笔画局刷</option></select></label><label>每隔多少次刷新执行一次全刷<input id="full-every" type="number" min="1" max="60" value="60"></label><div class="rule"></div><p class="hint">蓝牙持续可发现，屏幕失联时可重新连接。</p><input id="connection-mode" type="hidden" value="continuous"><input id="advertise-minutes" type="hidden" value="1"><div id="receive-window" hidden><input id="window-seconds" type="hidden" value="60"></div><div class="actions"><button id="settings" class="primary" data-elk>保存设置</button></div><p id="clock-refresh-readback" class="hint" hidden></p><p id="settings-result" class="hint" role="status" aria-live="polite"></p><p class="hint">长期电池展示推荐日历、图片，或使用默认每 5 分钟或更长的时钟更新间隔。</p><button type="button" class="guide-action" data-guide="clock">了解刷新与省电</button></details></article></div>
 <div class="screen-actions actions" aria-label="屏幕操作"><button id="apply-page" class="primary">显示到屏幕</button><button id="probe-selected">读取所选屏幕状态</button><span id="page-readiness" class="hint"></span></div><p id="batch-result" class="hint" role="status"></p>
 </div></section>
+<section id="tv" class="tab" aria-labelledby="go-tv" hidden>
+<article id="tvbox" aria-labelledby="tvtitle">
+<div class="tv-head">
+  <div><div class="tv-line"><h2 id="tvtitle">激活状态</h2><strong id="tvbadge">未连接</strong></div>
+  <p id="tvdevice">ZKC21S · DA14585 · TV 3.0.8</p></div>
+  <div class="tv-line"><button id="tvpick">我的屏幕</button><button id="tvscan">搜索并连接</button><button id="tvcheck">读取状态</button></div>
+</div>
+<div id="tvsteps">
+  <div class="tv-step">
+    <h3><span>1</span>申请证书</h3>
+    <p>将导出的 <bdi>.k3req</bdi> 文件发给管理员。已有证书可直接进行第 2 步。</p>
+    <button id="tvreq">导出授权申请</button>
+    <button id="tvdownload" hidden>再次下载申请</button>
+  </div>
+  <div class="tv-step">
+    <h3><span>2</span>核对证书</h3>
+    <p>选择管理员发回的 <bdi>.k3cert</bdi> 原文件。控制台将核验签名和屏幕身份。</p>
+    <button id="tvload">导入证书</button>
+    <input id="tvcert" type="file" accept=".k3cert" hidden>
+  </div>
+  <div class="tv-step">
+    <h3><span>3</span>手动激活</h3>
+    <p id="tvreview">核对通过后，点击下方按钮将证书写入当前屏幕。</p>
+    <button id="tvapply" class="primary" disabled>确认激活</button>
+  </div>
+</div>
+<div class="tv-feedback" role="status" aria-live="polite">
+  <p id="tvmsg">请搜索并连接一块 ZKC21S，或在“我的屏幕”中选择已登记的屏幕。</p>
+  <span id="tvtime" hidden></span>
+  <button id="tvretry" hidden>重新尝试</button><button id="tvcancel" hidden>停止操作</button>
+</div>
+<div class="tv-tools">
+  <button id="tvshow">显示令牌页</button><button id="tvleave">断开，交给 TV</button>
+  <button id="tvupgrade">打开固件升级</button>
+</div>
+<details id="tvhistory" hidden><summary>激活记录</summary><pre id="tvlog"></pre></details>
+
+<dialog id="tvpin" aria-labelledby="tvpinTitle" style="max-width:min(410px,88vw);border:1px solid #d8d4cb;border-radius:14px;padding:24px">
+<form method="dialog">
+<h3 id="tvpinTitle">确认原屏升级码</h3>
+<p style="line-height:1.6">请等墨水屏刷新，输入原屏上的六位升级码。请保持蓝牙连接。</p>
+<label for="tvcode">升级码</label>
+<input id="tvcode" name="code" type="text" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" style="letter-spacing:.35em;width:100%;font-size:24px;margin:8px 0" autofocus>
+<p id="tvremain"></p>
+<div class="actions"><button type="submit" class="primary" value="ok">确认升级</button><button type="submit" value="cancel" formnovalidate>取消</button></div>
+</form></dialog>
+<details style="margin-top:12px"><summary style="cursor:pointer">首次授权、升级和连接帮助</summary>
+<ol style="line-height:1.8;padding-left:22px"><li>仅限 2.13 寸 ZKC21S 三色五触点版。2.0.1 可直接升级。从 3.0.2 或 3.0.3 升级仍需原屏的六位码。升级前确认电压至少 2.85 V，按提示输入大写 UPDATE。</li>
+<li>从 3.0.6 或 3.0.7 升级，已建立身份的屏幕会显示六位升级码，即使上次签发未完成也需要输入。未建立身份的新屏只需输入 UPDATE。已授权的屏幕仍需六位码。</li>
+<li>在“TV 激活”中导出 .k3req 并发给管理员。收到管理员提供的 .k3cert 后，重新连接申请时的屏幕，导入证书并点击“确认激活”。证书仅适用于该屏。</li>
+<li>断开网页蓝牙，在 TV 应用的“令牌管理”中绑定。按屏幕显示输入六位码。可绑定三台设备，换设备前请先解绑。</li>
+<li>若 3.0.2 无法显示升级码，或 3.0.3 至 3.0.5 上电后搜不到蓝牙，请断开本页，用 ZKC21S 专用 3.0.8 线刷工具恢复。R6 工具会先备份，双应用版仅更新应用区。请先修复已刷过的屏幕。</li>
+<li>提交后先留出 12 秒重启时间，再自动重连原屏，最多等待 5 分钟核对启动。若原屏已是 3.0.8，直接读取状态，无需重刷。</li>
+<li>临时断线会自动重试。请保持页面在前台，点击“停止操作”可取消后续重试。</li>
+<li>看到“申请已导出”但浏览器没有开始下载时，点击“再次下载申请”，无需重新读取屏幕。若提示存储芯片不匹配或身份区异常，请保留错误信息，不要擦除屏幕。</li></ol>
+</details></article>
+</section>
 <section id="firmware" class="tab" hidden>
 <div class="upgrade-layout">
 <article id="ota-panel" tabindex="-1" aria-labelledby="ota-title">
@@ -155,7 +213,7 @@
   <p id="ota-package" role="status" aria-live="polite"></p>
   <div class="upgrade-buttons">
     <button type="button" class="primary" id="ota-install" disabled>搜索并连接屏幕</button>
-    <button type="button" id="ota-online" data-package="firmware/ELink-OM-2.0.2.ota.json" data-da-package="firmware/ELink-ZKC21S-2.0.1.ota.json" data-version="2.0.2" data-da-version="2.0.1" hidden>重新校验</button>
+    <button type="button" id="ota-online" data-package="firmware/ELink-OM-2.0.2.ota.json" data-da-package="firmware/ELink-ZKC21S-3.0.8.ota.json" data-version="2.0.2" data-da-version="3.0.8" hidden>重新校验</button>
     <button type="button" id="ota-rescan" hidden>连接其他屏幕</button>
   </div>
   <details id="ota-advanced"><summary>高级选项</summary>
@@ -168,10 +226,10 @@
   <div class="upgrade-heading"><h2>本次更新</h2><span class="upgrade-release">OM6626 · V2.0.2</span></div>
   <div id="ota-changes">
     <div id="om-specific"><h3>ZKC21V 和 ZKC21B 指示灯</h3><p>灯 1 绿、灯 2 红、灯 3 蓝。可在「灯光控制」中选择识别色。已使用 V2.0.2 的屏幕无需再升级。</p></div>
-    <div id="classic-specific"><h3>ZKC21S 指示灯</h3><p>灯 1 红、灯 2 绿、灯 3 蓝。V2.0.1 已支持三路灯光控制，无需再升级。</p></div>
+    <div id="classic-specific"><h3>ZKC21S 3.0.8 令牌页</h3><p>授权状态和三台绑定名额集中显示，完整 MAC 地址仅保留一处。升级后可点“显示令牌页”查看，已有证书无需重签。无法连接的旧屏需先用 R6 线刷工具。升级后，在“TV 激活”导出授权申请。收到管理员提供的证书后，导入并点击“确认激活”。回读成功后断开网页蓝牙，再到 TV 令牌管理中绑定。</p></div>
     <h3>每日英语</h3><p>18 个起始类目可选，屏幕单独保存进度。ZKC21B 使用黄底黑字突出单词，例句中的目标词标红。</p>
-    <h3>适用屏幕</h3><p>ZKC21S / DA14585 三色屏可从 1.5.63 至 1.5.66 直接升级。ZKC21V 三色与 ZKC21B 四色的 OM6626 版支持 1.5.63 至 1.5.67、2.0.0 和 2.0.1。预计几分钟，重启一次。</p>
-    <h3>升级会清空屏幕数据</h3><p>旧图片、提醒、名称和设置将清除，自动换图会停止。浏览器原图保留。新固件跳过预留分区和归属不明的数据，再安装字库和每日英语。</p>
+    <h3>适用屏幕</h3><p>TV 令牌适用于 ZKC21S / DA14585 三色屏。请从 2.0.1、3.0.2、3.0.3 或能启动的 3.0.4、3.0.5、3.0.6、3.0.7 升级，旧版先用原控制台升级至 2.0.1。ZKC21V 三色与 ZKC21B 四色的 OM6626 版支持 1.5.63 至 1.5.67、2.0.0 和 2.0.1。预计几分钟，重启一次。</p>
+    <h3>升级前请备份重要内容</h3><p>21S 从完整的 2.0.1 升级时沿用字库、图片和提醒分区。断电重启可能重置名称、页面和个人设置。旧版本迁移或资源缺失时仍会清理旧数据。升级时请保持供电和连接。</p>
     <h3>可用空间</h3><p>ZKC21S 使用独立的 DA14585 升级程序，提交前会逐块读回固件。三款均最多保存 3 张图片。OM6626 空间紧张时会减少图库张数，或停用图库和离线提醒。如果连 9 个空白扇区也没有，基础字库仅装入内存，每次断电后需用本页重连。</p>
   </div>
   <p id="ota-custom-note" hidden>手动升级仅适用于与当前屏幕型号匹配的 JSON 升级包，请核对来源和版本。</p>
